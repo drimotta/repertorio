@@ -309,6 +309,7 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 // expired, and are not bound to a soft-deleted band.
 func (s *SQLiteStore) ListPendingInvites(ctx context.Context) ([]Invite, error) {
 	now := unixNow()
+	// Invite tokens are random, so rowid breaks ties between same-second invites.
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT i.token, i.band_id, b.name, i.email, i.expires_at, i.created_at
 		FROM invites i
@@ -316,7 +317,7 @@ func (s *SQLiteStore) ListPendingInvites(ctx context.Context) ([]Invite, error) 
 		WHERE i.used_at IS NULL
 		  AND i.expires_at > ?
 		  AND (i.band_id IS NULL OR (b.id IS NOT NULL AND b.deleted_at IS NULL))
-		ORDER BY i.created_at DESC
+		ORDER BY i.created_at DESC, i.rowid DESC
 	`, now)
 	if err != nil {
 		return nil, fmt.Errorf("list pending invites: %w", err)

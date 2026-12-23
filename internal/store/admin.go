@@ -168,7 +168,7 @@ func (s *SQLiteStore) AdminListUsers(ctx context.Context) ([]AdminUser, error) {
 		LEFT JOIN band_members bm ON bm.user_id = u.id
 		LEFT JOIN bands b ON b.id = bm.band_id
 		GROUP BY u.id
-		ORDER BY u.created_at DESC, u.name ASC
+		ORDER BY u.created_at DESC, u.id DESC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("admin list users: %w", err)
@@ -394,7 +394,7 @@ func (s *SQLiteStore) AdminListBands(ctx context.Context) ([]AdminBand, error) {
 		       (SELECT COUNT(*) FROM band_members bm JOIN users u ON u.id = bm.user_id WHERE bm.band_id = b.id AND bm.deleted_at IS NULL AND u.deleted_at IS NULL) AS member_count,
 		       (SELECT COUNT(*) FROM songs s WHERE s.band_id = b.id AND s.deleted_at IS NULL) AS song_count
 		FROM bands b
-		ORDER BY b.created_at DESC, b.name ASC
+		ORDER BY b.created_at DESC, b.id DESC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("admin list bands: %w", err)
@@ -750,7 +750,7 @@ func (s *SQLiteStore) AdminListSongs(ctx context.Context) ([]AdminSong, error) {
 		       s.created_at, s.updated_at, s.deleted_at
 		FROM songs s
 		LEFT JOIN bands b ON b.id = s.band_id
-		ORDER BY s.position ASC, s.created_at DESC
+		ORDER BY s.position ASC, s.created_at DESC, s.id DESC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("admin list songs: %w", err)

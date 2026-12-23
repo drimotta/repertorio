@@ -258,7 +258,7 @@ func (s *SQLiteStore) ListBandsForUser(ctx context.Context, userID string) ([]au
 		  AND b.deleted_at IS NULL
 		  AND m.deleted_at IS NULL
 		  AND u.deleted_at IS NULL
-		ORDER BY b.created_at ASC
+		ORDER BY b.created_at ASC, b.id ASC
 	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list bands: %w", err)

@@ -199,7 +199,7 @@ func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.deleted_at IS NULL AND b.deleted_at IS NULL
-		ORDER BY s.position ASC, s.created_at ASC
+		ORDER BY s.position ASC, s.created_at ASC, s.id ASC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("list songs: %w", err)
@@ -217,7 +217,7 @@ func (s *SQLiteStore) ListByBand(ctx context.Context, bandID string) ([]song.Son
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.band_id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
-		ORDER BY s.position ASC, s.created_at ASC
+		ORDER BY s.position ASC, s.created_at ASC, s.id ASC
 	`, bandID)
 	if err != nil {
 		return nil, fmt.Errorf("list songs by band: %w", err)
@@ -602,7 +602,8 @@ func (s *SQLiteStore) getByID(ctx context.Context, id string) (song.Song, error)
 	return item, nil
 }
 
-// newID generates a time-ordered UUIDv7 identifier (RFC 9562).
+// newID generates a time-ordered UUIDv7 identifier (RFC 9562). Listings rely on
+// that ordering to break ties between rows created within the same second.
 func newID() (string, error) {
 	id, err := uuid.NewV7()
 	if err != nil {

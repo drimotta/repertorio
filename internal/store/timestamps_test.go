@@ -690,3 +690,77 @@ func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
 		t.Fatalf("expected restored song DeletedAt empty, got %+v", restoredSong)
 	}
 }
+
+// TestSQLiteStore_SameSecondRowsKeepCreationOrder verifies that rows created
+// within one clock second, whose created_at values tie, still list in creation
+// order. The names sort against creation order so a name tiebreak would fail.
+func TestSQLiteStore_SameSecondRowsKeepCreationOrder(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "ties.db")
+	st, err := store.OpenSQLite(dbPath)
+	if err != nil {
+		t.Fatalf("OpenSQLite: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	first, err := st.CreateUser(ctx, "first@example.com", "", "A First", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser first: %v", err)
+	}
+	second, err := st.CreateUser(ctx, "second@example.com", "", "B Second", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser second: %v", err)
+	}
+	older, err := st.CreateBand(ctx, first.ID, "A Older")
+	if err != nil {
+		t.Fatalf("CreateBand older: %v", err)
+	}
+	newer, err := st.CreateBand(ctx, first.ID, "B Newer")
+	if err != nil {
+		t.Fatalf("CreateBand newer: %v", err)
+	}
+	// Enough invites that random tokens cannot fall into creation order by luck.
+	var tokens []string
+	for range 8 {
+		inv, err := st.CreateInvite(ctx, older.ID, "", time.Hour)
+		if err != nil {
+			t.Fatalf("CreateInvite: %v", err)
+		}
+		tokens = append(tokens, inv.Token)
+	}
+
+	// Force the tie rather than relying on the inserts sharing a clock second.
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = rawDB.Close() })
+	for _, tbl := range []string{"users", "bands", "invites"} {
+		if _, err := rawDB.Exec(`UPDATE ` + tbl + ` SET created_at = 1767225600`); err != nil {
+			t.Fatalf("tie %s: %v", tbl, err)
+		}
+	}
+
+	users, err := st.AdminListUsers(ctx)
+	if err != nil || len(users) != 2 || users[0].ID != second.ID {
+		t.Errorf("AdminListUsers = (%+v, %v), want newest user first", users, err)
+	}
+	bands, err := st.AdminListBands(ctx)
+	if err != nil || len(bands) != 2 || bands[0].ID != newer.ID {
+		t.Errorf("AdminListBands = (%+v, %v), want newest band first", bands, err)
+	}
+	mine, err := st.ListBandsForUser(ctx, first.ID)
+	if err != nil || len(mine) != 2 || mine[0].ID != older.ID {
+		t.Errorf("ListBandsForUser = (%+v, %v), want oldest band first", mine, err)
+	}
+	invites, err := st.ListPendingInvites(ctx)
+	if err != nil || len(invites) != len(tokens) {
+		t.Fatalf("ListPendingInvites = (%+v, %v), want %d", invites, err, len(tokens))
+	}
+	for i, inv := range invites {
+		if want := tokens[len(tokens)-1-i]; inv.Token != want {
+			t.Errorf("pending invite %d = %s, want %s (newest first)", i, inv.Token, want)
+		}
+	}
+}
