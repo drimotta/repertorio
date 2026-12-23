@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "strconv"
+
+// IconPlus renders a minimalist "+" SVG icon sized in pixels with a
+// configurable stroke width so both the idle composer cue and the circular
+// submit button share one vector definition.
+templ IconPlus(size int, strokeWidth string) {
+	<svg viewBox="0 0 24 24" width={ strconv.Itoa(size) } height={ strconv.Itoa(size) } fill="none" stroke="currentColor" stroke-width={ strokeWidth } stroke-linecap="round">
+		<line x1="12" y1="5" x2="12" y2="19"></line>
+		<line x1="5" y1="12" x2="19" y2="12"></line>
+	</svg>
+}
+
+// IconChevronDown renders a downward caret SVG used to indicate expandable
+// combobox controls such as the musical key picker.
+templ IconChevronDown() {
+	<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<polyline points="4 6 8 10 12 6"></polyline>
+	</svg>
+}
+
+// IconTrash renders a minimalist trash can SVG used for destructive clear and
+// delete actions.
+templ IconTrash() {
+	<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+		<path d="M4 7h16"></path>
+		<path d="M9 7V4.75A.75.75 0 0 1 9.75 4h4.5a.75.75 0 0 1 .75.75V7"></path>
+		<path d="M6.5 7l.85 12.1A1.5 1.5 0 0 0 8.85 20.5h6.3a1.5 1.5 0 0 0 1.5-1.4L17.5 7"></path>
+	</svg>
+}
+
+// IconGoogleDrive renders the triangular Google Drive glyph used on the
+// attachment menu button in the song details view.
+templ IconGoogleDrive() {
+	<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true">
+		<path d="M8.5 4h7l6.5 11-3.5 6h-13L2 15 8.5 4z"></path>
+		<path d="M8.5 4l6.5 11"></path>
+		<path d="M2 15h20"></path>
+		<path d="M15.5 4L5.5 21"></path>
+	</svg>
+}
