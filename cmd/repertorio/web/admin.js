@@ -25,7 +25,19 @@
     songs: "Músicas"
   };
 
-  let toastTimer = null;
+  function sectionLabel(section) {
+    const keyMap = {
+      overview: "admin.overview",
+      users: "admin.users",
+      bands: "admin.bands",
+      songs: "admin.songs"
+    };
+    const key = keyMap[section];
+    if (key && global.RepertorioI18n && typeof global.RepertorioI18n.t === "function") {
+      return global.RepertorioI18n.t(key);
+    }
+    return SECTION_LABELS[section] || section;
+  }
 
   // =========================================================================
   // API Helpers
@@ -330,7 +342,7 @@
     document.querySelectorAll(".admin-section").forEach(function (sec) {
       sec.classList.toggle("is-visible", sec.id === "section-" + section);
     });
-    document.getElementById("topbar-section-title").textContent = SECTION_LABELS[section] || section;
+    document.getElementById("topbar-section-title").textContent = sectionLabel(section);
     closeMobileSidebar();
   }
 
@@ -771,6 +783,13 @@
       }
     });
   }
+
+  let toastTimer = null;
+
+  global.addEventListener("repertorio:lang", function () {
+    const titleEl = document.getElementById("topbar-section-title");
+    if (titleEl) titleEl.textContent = sectionLabel(state.section);
+  });
 
   document.addEventListener("DOMContentLoaded", function () {
     bindEvents();
