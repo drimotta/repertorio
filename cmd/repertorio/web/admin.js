@@ -78,9 +78,15 @@
     }, 3200);
   }
 
-  function formatDate(iso) {
-    if (!iso) return "—";
-    const d = new Date(iso);
+  /**
+   * Formats an API timestamp as a pt-BR calendar date, or an em dash if unset.
+   * @param {number} unixSeconds Unix timestamp in seconds.
+   * @returns {string}
+   */
+  function formatDate(unixSeconds) {
+    if (!unixSeconds) return "—";
+    // The API sends seconds; Date expects milliseconds.
+    const d = new Date(unixSeconds * 1000);
     if (Number.isNaN(d.getTime())) return "—";
     return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
   }
