@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Package server exposes the Repertório JSON API and serves static frontend
+// assets via Go's standard net/http ServeMux.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/http"
+
+	"software.drimotta.dev/repertorio/internal/song"
+	"software.drimotta.dev/repertorio/internal/store"
+)
+
+// Repository defines the persistence operations required by the HTTP handlers.
+type Repository interface {
+	List(ctx context.Context) ([]song.Song, error)
+	Create(ctx context.Context, raw song.CreateInput) (song.Song, error)
+	UpdateField(ctx context.Context, id, field, rawValue string) (song.Song, error)
+	GetDetails(ctx context.Context, id string) (song.Details, error)
+	UpdateDetails(ctx context.Context, id string, in song.Details) (song.Details, error)
+	Reorder(ctx context.Context, orderedIDs []string) error
+	Delete(ctx context.Context, id string) (song.Song, error)
+	Restore(ctx context.Context, item song.Song) error
+	ResetDemo(ctx context.Context) error
+}
+
+// Server wires HTTP routes to a Repository and static web asset filesystem.
+type Server struct {
+	repo     Repository
+	staticFS fs.FS
+}
+
+// New creates a new Server instance.
+func New(repo Repository, staticFS fs.FS) *Server {
+	return &Server{
+		repo:     repo,
+		staticFS: staticFS,
+	}
+}
+
+// Handler returns the configured http.Handler for the Repertório web app.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/songs", s.handleListSongs)
+	mux.HandleFunc("POST /api/songs", s.handleCreateSong)
+	mux.HandleFunc("PUT /api/songs/reorder", s.handleReorderSongs)
+	mux.HandleFunc("POST /api/songs/restore", s.handleRestoreSong)
+	mux.HandleFunc("POST /api/songs/reset", s.handleResetDemo)
+	mux.HandleFunc("GET /api/songs/{id}", s.handleGetSongDetails)
+	mux.HandleFunc("PUT /api/songs/{id}/details", s.handleUpdateSongDetails)
+	mux.HandleFunc("PATCH /api/songs/{id}", s.handleUpdateSongField)
+	mux.HandleFunc("DELETE /api/songs/{id}", s.handleDeleteSong)
+
+	if s.staticFS != nil {
+		mux.Handle("/", http.FileServer(http.FS(s.staticFS)))
+	}
+	return mux
+}
+
+func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
+	items, err := s.repo.List(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"songs":   items,
+		"summary": song.ComputeSummary(items),
+	})
+}
+
+func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
+	var in song.CreateInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	created, err := s.repo.Create(r.Context(), in)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleGetSongDetails(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	details, err := s.repo.GetDetails(r.Context(), id)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, details)
+}
+
+func (s *Server) handleUpdateSongDetails(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var payload song.Details
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	updated, err := s.repo.UpdateDetails(r.Context(), id, payload)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleUpdateSongField(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var payload struct {
+		Field string `json:"field"`
+		Value string `json:"value"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	updated, err := s.repo.UpdateField(r.Context(), id, payload.Field, payload.Value)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleReorderSongs(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		OrderedIDs []string `json:"orderedIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	if err := s.repo.Reorder(r.Context(), payload.OrderedIDs); err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleDeleteSong(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	removed, err := s.repo.Delete(r.Context(), id)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, removed)
+}
+
+func (s *Server) handleRestoreSong(w http.ResponseWriter, r *http.Request) {
+	var item song.Song
+	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	if err := s.repo.Restore(r.Context(), item); err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, item)
+}
+
+func (s *Server) handleResetDemo(w http.ResponseWriter, r *http.Request) {
+	if err := s.repo.ResetDemo(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "", "Erro ao restaurar o exemplo.")
+		return
+	}
+	items, err := s.repo.List(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"songs":   items,
+		"summary": song.ComputeSummary(items),
+	})
+}
+
+func handleRepoError(w http.ResponseWriter, err error) {
+	var valErr *song.ValidationError
+	if errors.As(err, &valErr) {
+		writeError(w, http.StatusBadRequest, valErr.Field, valErr.Message)
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "", "Música não encontrada.")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "", "Erro interno ao acessar o banco de dados.")
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeError(w http.ResponseWriter, status int, field, message string) {
+	writeJSON(w, status, map[string]string{
+		"field": field,
+		"error": message,
+	})
+}
