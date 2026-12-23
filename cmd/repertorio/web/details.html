@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalhes — Repertório</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="page details-page">
+    <header class="page-header details-header">
+      <div class="details-title-group">
+        <a href="./index.html" class="back-link" aria-label="Voltar para o repertório">← Repertório</a>
+        <h1 class="page-title">Detalhes</h1>
+      </div>
+      <div class="details-actions">
+        <span id="save-status" class="page-meta" aria-live="polite"></span>
+        <button type="button" id="save-details-btn" class="save-button">Salvar</button>
+      </div>
+    </header>
+
+    <!--
+      Rounded details card modeled after docs/details.jpg and docs/google-drive-dropdown.jpg:
+      Row 1: Nome da música | Cover? toggle (+ original artist input when checked)
+      Row 2: MM:SS | BPM | Tom (searchable dropdown) | Afinação (e.g. Drop F#)
+      Row 3: Link Spotify/Deezer | GDRIVE dropdown button
+      Row 4: Letra | Anotações / Links e arquivos
+    -->
+    <form id="details-form" class="details-card" novalidate>
+      <!-- Row 1: Nome da música | Cover? -->
+      <div class="details-row details-row--top">
+        <div class="details-cell details-cell--name">
+          <label for="detail-name" class="sr-only">Nome da música</label>
+          <input
+            id="detail-name"
+            type="text"
+            class="details-input details-input--title"
+            placeholder="Nome da música"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="details-cell details-cell--cover" id="cover-cell">
+          <label class="cover-toggle">
+            <input type="checkbox" id="detail-is-cover">
+            <span>Cover?</span>
+          </label>
+          <div class="cover-artist-wrap" id="cover-artist-wrap" hidden>
+            <input
+              id="detail-cover-artist"
+              type="text"
+              class="details-input"
+              placeholder="Artista original (ex: Leandro &amp; Leonardo)"
+              autocomplete="off"
+            >
+            <button type="button" id="clear-cover-btn" class="delete-button" title="Limpar artista" aria-label="Limpar artista">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16"></path>
+                <path d="M9 7V4.75A.75.75 0 0 1 9.75 4h4.5a.75.75 0 0 1 .75.75V7"></path>
+                <path d="M6.5 7l.85 12.1A1.5 1.5 0 0 0 8.85 20.5h6.3a1.5 1.5 0 0 0 1.5-1.4L17.5 7"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: MM:SS | BPM | Tom | Afinação -->
+      <div class="details-row details-row--meta">
+        <div class="details-cell">
+          <label for="detail-duration" class="sr-only">Duração (MM:SS)</label>
+          <input
+            id="detail-duration"
+            type="text"
+            class="details-input details-input--center details-input--tabular"
+            placeholder="00:00"
+            maxlength="5"
+            inputmode="numeric"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="details-cell details-cell--bpm">
+          <label for="detail-bpm" class="sr-only">BPM</label>
+          <input
+            id="detail-bpm"
+            type="text"
+            class="details-input details-input--center details-input--tabular"
+            placeholder="120"
+            maxlength="4"
+            inputmode="numeric"
+            autocomplete="off"
+          >
+          <span class="unit-label">bpm</span>
+        </div>
+
+        <div class="details-cell">
+          <label for="detail-key" class="sr-only">Tom</label>
+          <input
+            id="detail-key"
+            type="text"
+            class="details-input details-input--center"
+            placeholder="Tom (ex: F#m)"
+            autocomplete="off"
+            list="details-key-list"
+          >
+          <datalist id="details-key-list"></datalist>
+        </div>
+
+        <div class="details-cell">
+          <label for="detail-tuning" class="sr-only">Afinação</label>
+          <input
+            id="detail-tuning"
+            type="text"
+            class="details-input details-input--center"
+            placeholder="Drop F#"
+            autocomplete="off"
+          >
+        </div>
+      </div>
+
+      <!-- Row 3: Link Spotify / Deezer | GDRIVE dropdown -->
+      <div class="details-row details-row--links">
+        <div class="details-cell details-cell--streaming">
+          <label for="detail-streaming" class="sr-only">Link Spotify / Deezer</label>
+          <input
+            id="detail-streaming"
+            type="url"
+            class="details-input"
+            placeholder="Link Spotify / Deezer"
+            autocomplete="off"
+          >
+          <a id="streaming-open-link" class="streaming-open" href="#" target="_blank" rel="noopener noreferrer" hidden title="Abrir link">↗</a>
+        </div>
+
+        <div class="details-cell details-cell--gdrive">
+          <div class="gdrive-menu-wrap">
+            <button type="button" id="gdrive-btn" class="gdrive-button" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8.5 4h7l6.5 11-3.5 6h-13L2 15 8.5 4z"></path>
+                <path d="M8.5 4l6.5 11"></path>
+                <path d="M2 15h20"></path>
+                <path d="M15.5 4L5.5 21"></path>
+              </svg>
+              <span>GDRIVE</span>
+            </button>
+
+            <div id="gdrive-dropdown" class="gdrive-dropdown" role="menu" hidden>
+              <button type="button" class="gdrive-item" role="menuitem" data-category="tab/partitura">
+                <span aria-hidden="true">↑</span>
+                <span>tab/partitura</span>
+              </button>
+              <button type="button" class="gdrive-item" role="menuitem" data-category="gravação">
+                <span aria-hidden="true">↑</span>
+                <span>gravação</span>
+              </button>
+              <button type="button" class="gdrive-item" role="menuitem" data-category="ideias">
+                <span aria-hidden="true">↑</span>
+                <span>ideias</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 4: Letra | Anotações / Links e arquivos -->
+      <div class="details-body">
+        <div class="details-pane details-pane--lyrics">
+          <label for="detail-lyrics" class="details-label">Letra</label>
+          <textarea
+            id="detail-lyrics"
+            class="details-textarea"
+            placeholder="Cole ou escreva a letra aqui..."
+          ></textarea>
+        </div>
+
+        <div class="details-pane details-pane--side">
+          <div class="details-subpane details-subpane--notes">
+            <label for="detail-notes" class="details-label">Anotações</label>
+            <textarea
+              id="detail-notes"
+              class="details-textarea"
+              placeholder="Arranjos, entradas, dinâmica..."
+            ></textarea>
+          </div>
+
+          <div class="details-subpane details-subpane--attachments">
+            <h2 class="details-label">Links e arquivos</h2>
+            <ul id="attachments-list" class="attachments-list"></ul>
+          </div>
+        </div>
+      </div>
+    </form>
+  </main>
+
+  <script defer src="./store.js"></script>
+  <script defer src="./details.js"></script>
+</body>
+</html>
