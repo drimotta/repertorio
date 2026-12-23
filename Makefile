@@ -7,14 +7,17 @@ BUILD_DIR   := target/build
 RELEASE_DIR := target/release
 ARCHIVE     := $(RELEASE_DIR)/$(TIMESTAMP).tgz
 
-.PHONY: all test build-linux-amd64 package clean
+.PHONY: all generate test build-linux-amd64 package clean
 
 all: package
 
-test:
+generate:
+	go tool templ generate
+
+test: generate
 	go test ./...
 
-build-linux-amd64:
+build-linux-amd64: generate
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(APP_NAME) ./cmd/repertorio
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(CLI_NAME) ./cmd/repertorio-cli
