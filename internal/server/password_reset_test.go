@@ -96,6 +96,25 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// Extract token from the sent email link.
 	token := extractTokenFromBody(t, msgs[0].Body)
 
+	// 1b. Recovery pages render cleanly for /forgot-password and /reset-password.
+	forgotPageRec := httptest.NewRecorder()
+	h.ServeHTTP(forgotPageRec, httptest.NewRequest(http.MethodGet, "/forgot-password", nil))
+	if forgotPageRec.Code != http.StatusOK || !strings.Contains(forgotPageRec.Body.String(), `id="forgot-form"`) {
+		t.Fatalf("GET /forgot-password = %d, expected forgot-form", forgotPageRec.Code)
+	}
+
+	resetPageRec := httptest.NewRecorder()
+	h.ServeHTTP(resetPageRec, httptest.NewRequest(http.MethodGet, "/reset-password?token="+token, nil))
+	if resetPageRec.Code != http.StatusOK || !strings.Contains(resetPageRec.Body.String(), `id="reset-form"`) {
+		t.Fatalf("GET /reset-password (valid) = %d, expected reset-form", resetPageRec.Code)
+	}
+
+	invalidPageRec := httptest.NewRecorder()
+	h.ServeHTTP(invalidPageRec, httptest.NewRequest(http.MethodGet, "/reset-password?token=bogus", nil))
+	if invalidPageRec.Code != http.StatusOK || strings.Contains(invalidPageRec.Body.String(), `id="reset-form"`) {
+		t.Fatalf("GET /reset-password (invalid) = %d, should not render reset-form", invalidPageRec.Code)
+	}
+
 	// 2. Weak password (< 8 chars) is rejected with 400.
 	shortRec := httptest.NewRecorder()
 	h.ServeHTTP(shortRec, httptest.NewRequest(http.MethodPost, "/api/auth/reset-password",

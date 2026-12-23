@@ -124,6 +124,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
+	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
+	mux.HandleFunc("GET /reset-password", s.handleResetPasswordPage)
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
@@ -166,6 +168,21 @@ func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.ForgotPasswordPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	valid := false
+	if token != "" && s.resetRepo != nil {
+		if _, err := s.resetRepo.ValidatePasswordResetToken(r.Context(), token); err == nil {
+			valid = true
+		}
+	}
+	s.renderPage(w, r, view.ResetPasswordPage(s.requestLocale(r), token, valid))
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {

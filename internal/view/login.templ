@@ -45,6 +45,11 @@ templ LoginPage(locale string) {
 					<button type="submit" id="login-submit" class="save-button login-submit" data-i18n="login.submit">
 						{ i18n.T(locale, "login.submit") }
 					</button>
+					<div class="login-footer">
+						<a href="/forgot-password" id="forgot-password-link" class="login-link" data-i18n="login.forgot_password">
+							{ i18n.T(locale, "login.forgot_password") }
+						</a>
+					</div>
 				</div>
 			</form>
 		</main>
