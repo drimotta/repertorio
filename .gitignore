@@ -2,7 +2,7 @@
 target/
 
 # Local binaries and SQLite databases
-repertorio
+/repertorio
 *.db
 *.db-shm
 *.db-wal

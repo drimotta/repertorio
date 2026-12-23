@@ -10,6 +10,7 @@ import (
 	"flag"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,8 +27,10 @@ var embeddedWeb embed.FS
 func main() {
 	defaultAddr := envOrDefault("REPERTORIO_ADDR", "127.0.0.1:8080")
 	defaultDB := envOrDefault("REPERTORIO_DB", "repertorio.db")
+	defaultSocket := envOrDefault("REPERTORIO_SOCKET", "")
 
-	addr := flag.String("addr", defaultAddr, "HTTP listen address")
+	addr := flag.String("addr", defaultAddr, "HTTP listen address (ignored when -socket is set)")
+	socketPath := flag.String("socket", defaultSocket, "Unix domain socket path (e.g. /run/repertorio/repertorio.sock)")
 	dbPath := flag.String("db", defaultDB, "SQLite database file path")
 	seed := flag.Bool("seed", true, "Seed sample songs when the database is empty")
 	flag.Parse()
@@ -70,6 +73,23 @@ func main() {
 		defer cancel()
 		_ = srv.Shutdown(ctx)
 	}()
+
+	if *socketPath != "" {
+		_ = os.Remove(*socketPath)
+		ln, err := net.Listen("unix", *socketPath)
+		if err != nil {
+			log.Fatalf("listen unix socket %s: %v", *socketPath, err)
+		}
+		if err := os.Chmod(*socketPath, 0o660); err != nil {
+			log.Fatalf("chmod unix socket %s: %v", *socketPath, err)
+		}
+		defer os.Remove(*socketPath)
+		log.Printf("Repertório listening on unix:%s (db: %s)", *socketPath, *dbPath)
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server error: %v", err)
+		}
+		return
+	}
 
 	log.Printf("Repertório listening on http://%s (db: %s)", *addr, *dbPath)
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
