@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path/filepath"
+
+	"software.drimotta.dev/repertorio/internal/auth"
+	"software.drimotta.dev/repertorio/internal/song"
+	"software.drimotta.dev/repertorio/internal/store"
+)
+
+// AdminRepository defines the maintenance CRUD operations exposed under
+// /api/admin/* for users with is_admin=true.
+type AdminRepository interface {
+	AdminGetStats(ctx context.Context) (store.AdminStats, error)
+
+	AdminListUsers(ctx context.Context) ([]store.AdminUser, error)
+	AdminCreateUser(ctx context.Context, in store.AdminUserCreateInput) (store.AdminUser, error)
+	AdminUpdateUser(ctx context.Context, id string, in store.AdminUserUpdateInput) (store.AdminUser, error)
+	AdminDeleteUser(ctx context.Context, id string) error
+
+	AdminListBands(ctx context.Context) ([]store.AdminBand, error)
+	AdminCreateBand(ctx context.Context, name, ownerUserID string) (store.AdminBand, error)
+	AdminUpdateBand(ctx context.Context, id, name string) (store.AdminBand, error)
+	AdminDeleteBand(ctx context.Context, id string) error
+	AdminListBandMembers(ctx context.Context, bandID string) ([]store.AdminBandMember, error)
+	AdminUpsertBandMember(ctx context.Context, bandID, userID, role string) error
+	AdminRemoveBandMember(ctx context.Context, bandID, userID string) error
+
+	AdminListSongs(ctx context.Context) ([]store.AdminSong, error)
+	AdminCreateSong(ctx context.Context, in store.AdminSongInput) (store.AdminSong, error)
+	AdminUpdateSong(ctx context.Context, id string, in store.AdminSongInput) (store.AdminSong, error)
+	AdminDeleteSong(ctx context.Context, id string) error
+}
+
+// registerAdminRoutes mounts the /admin UI, its dedicated static assets, and
+// all /api/admin/* CRUD endpoints behind requireAdmin (which returns 404 for
+// unauthenticated or non-admin callers).
+func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /admin", s.requireAdmin(s.handleAdminAsset("admin.html")))
+	mux.HandleFunc("GET /admin/", s.requireAdmin(s.handleAdminAsset("admin.html")))
+	// Explicitly shadow admin static assets so the root FileServer cannot leak
+	// them to unauthenticated or non-admin requests.
+	mux.HandleFunc("GET /admin.html", s.requireAdmin(s.handleAdminAsset("admin.html")))
+	mux.HandleFunc("GET /admin.js", s.requireAdmin(s.handleAdminAsset("admin.js")))
+	mux.HandleFunc("GET /admin.css", s.requireAdmin(s.handleAdminAsset("admin.css")))
+
+	mux.HandleFunc("GET /api/admin/stats", s.requireAdmin(s.handleAdminStats))
+
+	mux.HandleFunc("GET /api/admin/users", s.requireAdmin(s.handleAdminListUsers))
+	mux.HandleFunc("POST /api/admin/users", s.requireAdmin(s.handleAdminCreateUser))
+	mux.HandleFunc("PUT /api/admin/users/{id}", s.requireAdmin(s.handleAdminUpdateUser))
+	mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
+
+	mux.HandleFunc("GET /api/admin/bands", s.requireAdmin(s.handleAdminListBands))
+	mux.HandleFunc("POST /api/admin/bands", s.requireAdmin(s.handleAdminCreateBand))
+	mux.HandleFunc("PUT /api/admin/bands/{id}", s.requireAdmin(s.handleAdminUpdateBand))
+	mux.HandleFunc("DELETE /api/admin/bands/{id}", s.requireAdmin(s.handleAdminDeleteBand))
+	mux.HandleFunc("GET /api/admin/bands/{id}/members", s.requireAdmin(s.handleAdminListBandMembers))
+	mux.HandleFunc("PUT /api/admin/bands/{id}/members/{userId}", s.requireAdmin(s.handleAdminUpsertBandMember))
+	mux.HandleFunc("DELETE /api/admin/bands/{id}/members/{userId}", s.requireAdmin(s.handleAdminRemoveBandMember))
+
+	mux.HandleFunc("GET /api/admin/songs", s.requireAdmin(s.handleAdminListSongs))
+	mux.HandleFunc("POST /api/admin/songs", s.requireAdmin(s.handleAdminCreateSong))
+	mux.HandleFunc("PUT /api/admin/songs/{id}", s.requireAdmin(s.handleAdminUpdateSong))
+	mux.HandleFunc("DELETE /api/admin/songs/{id}", s.requireAdmin(s.handleAdminDeleteSong))
+}
+
+// requireAdmin enforces that the request belongs to an authenticated user with
+// is_admin=true. Non-admins and unauthenticated callers receive 404 Not Found
+// so the existence of the maintenance panel is not disclosed.
+func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.adminRepo == nil {
+			http.NotFound(w, r)
+			return
+		}
+		user, ok := s.currentUser(r)
+		if !ok || !user.IsAdmin {
+			http.NotFound(w, r)
+			return
+		}
+		ctx := context.WithValue(r.Context(), userContextKey{}, user)
+		next(w, r.WithContext(ctx))
+	}
+}
+
+// handleAdminAsset serves a single embedded admin asset file from staticFS.
+func (s *Server) handleAdminAsset(filename string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.staticFS == nil {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := fs.ReadFile(s.staticFS, filename)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if ct := mime.TypeByExtension(filepath.Ext(filename)); ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(data)
+	}
+}
+
+func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	stats, err := s.adminRepo.AdminGetStats(r.Context())
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
+}
+
+func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
+	users, err := s.adminRepo.AdminListUsers(r.Context())
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"users": users})
+}
+
+func (s *Server) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
+	var in store.AdminUserCreateInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	created, err := s.adminRepo.AdminCreateUser(r.Context(), in)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var in store.AdminUserUpdateInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	if actor, ok := r.Context().Value(userContextKey{}).(auth.User); ok && actor.ID == id && !in.IsAdmin {
+		writeError(w, http.StatusBadRequest, "isAdmin", "Você não pode remover seu próprio acesso de administrador.")
+		return
+	}
+	updated, err := s.adminRepo.AdminUpdateUser(r.Context(), id, in)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if actor, ok := r.Context().Value(userContextKey{}).(auth.User); ok && actor.ID == id {
+		writeError(w, http.StatusBadRequest, "", "Você não pode excluir sua própria conta.")
+		return
+	}
+	if err := s.adminRepo.AdminDeleteUser(r.Context(), id); err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAdminListBands(w http.ResponseWriter, r *http.Request) {
+	bands, err := s.adminRepo.AdminListBands(r.Context())
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"bands": bands})
+}
+
+func (s *Server) handleAdminCreateBand(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Name        string `json:"name"`
+		OwnerUserID string `json:"ownerUserId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	created, err := s.adminRepo.AdminCreateBand(r.Context(), payload.Name, payload.OwnerUserID)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleAdminUpdateBand(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var payload struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	updated, err := s.adminRepo.AdminUpdateBand(r.Context(), id, payload.Name)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleAdminDeleteBand(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := s.adminRepo.AdminDeleteBand(r.Context(), id); err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAdminListBandMembers(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	members, err := s.adminRepo.AdminListBandMembers(r.Context(), id)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"members": members})
+}
+
+func (s *Server) handleAdminUpsertBandMember(w http.ResponseWriter, r *http.Request) {
+	bandID := r.PathValue("id")
+	userID := r.PathValue("userId")
+	var payload struct {
+		Role string `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	if err := s.adminRepo.AdminUpsertBandMember(r.Context(), bandID, userID, payload.Role); err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAdminRemoveBandMember(w http.ResponseWriter, r *http.Request) {
+	bandID := r.PathValue("id")
+	userID := r.PathValue("userId")
+	if err := s.adminRepo.AdminRemoveBandMember(r.Context(), bandID, userID); err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleAdminListSongs(w http.ResponseWriter, r *http.Request) {
+	songs, err := s.adminRepo.AdminListSongs(r.Context())
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"songs": songs})
+}
+
+func (s *Server) handleAdminCreateSong(w http.ResponseWriter, r *http.Request) {
+	var in store.AdminSongInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	created, err := s.adminRepo.AdminCreateSong(r.Context(), in)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, created)
+}
+
+func (s *Server) handleAdminUpdateSong(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var in store.AdminSongInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		return
+	}
+	updated, err := s.adminRepo.AdminUpdateSong(r.Context(), id, in)
+	if err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
+}
+
+func (s *Server) handleAdminDeleteSong(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := s.adminRepo.AdminDeleteSong(r.Context(), id); err != nil {
+		handleAdminRepoError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func handleAdminRepoError(w http.ResponseWriter, err error) {
+	var valErr *song.ValidationError
+	if errors.As(err, &valErr) {
+		writeError(w, http.StatusBadRequest, valErr.Field, valErr.Message)
+		return
+	}
+	if errors.Is(err, store.ErrConflict) {
+		writeError(w, http.StatusConflict, "email", "Já existe um registro com este valor.")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "", "Registro não encontrado.")
+		return
+	}
+	writeError(w, http.StatusInternalServerError, "", "Erro interno ao acessar o banco de dados.")
+}

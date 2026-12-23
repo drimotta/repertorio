@@ -38,14 +38,15 @@ type Repository interface {
 type Server struct {
 	repo          Repository
 	authRepo      AuthRepository
+	adminRepo     AdminRepository
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
 	assets        *AssetManifest
 }
 
-// New creates a new Server instance. If repo also implements AuthRepository,
-// authentication endpoints are enabled automatically.
+// New creates a new Server instance. If repo also implements AuthRepository or
+// AdminRepository, authentication and admin endpoints are enabled automatically.
 func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
@@ -55,6 +56,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if ar, ok := repo.(AuthRepository); ok {
 		s.authRepo = ar
+	}
+	if adm, ok := repo.(AdminRepository); ok {
+		s.adminRepo = adm
 	}
 	return s
 }
@@ -96,6 +100,8 @@ func (s *Server) Handler() http.Handler {
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
+
+	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
 		mux.Handle("/", s.assets.Middleware(http.FileServer(http.FS(s.staticFS))))
