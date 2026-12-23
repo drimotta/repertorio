@@ -463,73 +463,32 @@
   }
 
   /* ========================================================================
-     SVG Icons & Row Construction
+     Font Awesome Icons & Row Construction
      ======================================================================== */
 
   /**
-   * Builds the subtle 6-dot drag handle icon for reordering songs.
+   * Builds the Font Awesome grip icon for drag-reordering song rows.
    *
-   * @returns {SVGElement}
+   * @returns {HTMLElement}
    */
   function createDragHandleIcon() {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", "0 0 12 18");
-    svg.setAttribute("width", "12");
-    svg.setAttribute("height", "16");
-    svg.setAttribute("fill", "currentColor");
-    svg.setAttribute("aria-hidden", "true");
-
-    const points = [
-      [3.5, 4],
-      [8.5, 4],
-      [3.5, 9],
-      [8.5, 9],
-      [3.5, 14],
-      [8.5, 14]
-    ];
-    points.forEach(function (pt) {
-      const circle = document.createElementNS(svgNS, "circle");
-      circle.setAttribute("cx", String(pt[0]));
-      circle.setAttribute("cy", String(pt[1]));
-      circle.setAttribute("r", "1.35");
-      svg.appendChild(circle);
-    });
-    return svg;
+    const icon = document.createElement("i");
+    icon.className = "fa-solid fa-grip-vertical";
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
   }
 
   /**
-   * Builds the minimalist trash can SVG matching the row icon in
-   * docs/input-with-listing.jpg.
+   * Builds the Font Awesome outline trash can icon matching the row action
+   * in docs/input-with-listing.jpg.
    *
-   * @returns {SVGElement}
+   * @returns {HTMLElement}
    */
   function createTrashIcon() {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("width", "17");
-    svg.setAttribute("height", "17");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "1.75");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-
-    const paths = [
-      "M4 7h16",
-      "M9 7V4.75A.75.75 0 0 1 9.75 4h4.5a.75.75 0 0 1 .75.75V7",
-      "M6.5 7l.85 12.1A1.5 1.5 0 0 0 8.85 20.5h6.3a1.5 1.5 0 0 0 1.5-1.4L17.5 7"
-    ];
-
-    paths.forEach(function (d) {
-      const path = document.createElementNS(svgNS, "path");
-      path.setAttribute("d", d);
-      svg.appendChild(path);
-    });
-
-    return svg;
+    const icon = document.createElement("i");
+    icon.className = "fa-regular fa-trash-can";
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
   }
 
   /**
@@ -949,7 +908,7 @@
 
       const detailsLink = document.createElement("a");
       detailsLink.className = "details-link";
-      detailsLink.href = "./details.html?id=" + encodeURIComponent(song.id);
+      detailsLink.href = "/details?id=" + encodeURIComponent(song.id);
       detailsLink.title = "Abrir detalhes";
       detailsLink.setAttribute("aria-label", "Detalhes de " + song.name);
       detailsLink.textContent = "↗";
