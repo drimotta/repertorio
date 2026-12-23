@@ -95,7 +95,72 @@ func OpenSQLite(path string) (*SQLiteStore, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate sqlite schema: %w", err)
 	}
+	if err := ensureColumnMigrations(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("apply column migrations: %w", err)
+	}
 	return &SQLiteStore{db: db}, nil
+}
+
+// ensureColumnMigrations adds newly introduced columns to pre-existing SQLite
+// tables that were created with an earlier schema version.
+func ensureColumnMigrations(db *sql.DB) error {
+	migrations := []struct {
+		table  string
+		column string
+		ddl    string
+	}{
+		{"users", "is_admin", `ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0`},
+		{"songs", "band_id", `ALTER TABLE songs ADD COLUMN band_id TEXT NOT NULL DEFAULT ''`},
+		{"songs", "is_cover", `ALTER TABLE songs ADD COLUMN is_cover INTEGER NOT NULL DEFAULT 0`},
+		{"songs", "cover_artist", `ALTER TABLE songs ADD COLUMN cover_artist TEXT NOT NULL DEFAULT ''`},
+		{"songs", "bpm", `ALTER TABLE songs ADD COLUMN bpm TEXT NOT NULL DEFAULT ''`},
+		{"songs", "tuning", `ALTER TABLE songs ADD COLUMN tuning TEXT NOT NULL DEFAULT ''`},
+		{"songs", "streaming_url", `ALTER TABLE songs ADD COLUMN streaming_url TEXT NOT NULL DEFAULT ''`},
+		{"songs", "lyrics", `ALTER TABLE songs ADD COLUMN lyrics TEXT NOT NULL DEFAULT ''`},
+		{"songs", "notes", `ALTER TABLE songs ADD COLUMN notes TEXT NOT NULL DEFAULT ''`},
+		{"songs", "attachments_json", `ALTER TABLE songs ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'`},
+	}
+
+	for _, m := range migrations {
+		exists, err := columnExists(db, m.table, m.column)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		if _, err := db.Exec(m.ddl); err != nil {
+			return fmt.Errorf("add %s.%s: %w", m.table, m.column, err)
+		}
+	}
+	return nil
+}
+
+func columnExists(db *sql.DB, table, column string) (bool, error) {
+	rows, err := db.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return false, fmt.Errorf("pragma table_info(%s): %w", table, err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			colType    string
+			notNull    int
+			defaultVal sql.NullString
+			pk         int
+		)
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultVal, &pk); err != nil {
+			return false, fmt.Errorf("scan table_info(%s): %w", table, err)
+		}
+		if name == column {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 // Close closes the underlying SQL database handle.
