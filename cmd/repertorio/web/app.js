@@ -463,32 +463,59 @@
   }
 
   /* ========================================================================
-     Font Awesome Icons & Row Construction
+     Lucide-style Inline SVG Icons & Row Construction
      ======================================================================== */
 
   /**
-   * Builds the Font Awesome grip icon for drag-reordering song rows.
+   * Builds a crisp Lucide-style grip icon for drag-reordering song rows.
    *
-   * @returns {HTMLElement}
+   * @returns {SVGSVGElement}
    */
   function createDragHandleIcon() {
-    const icon = document.createElement("i");
-    icon.className = "fa-solid fa-grip-vertical";
-    icon.setAttribute("aria-hidden", "true");
-    return icon;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icon icon-grip");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML =
+      '<circle cx="9" cy="12" r="1"></circle>' +
+      '<circle cx="9" cy="5" r="1"></circle>' +
+      '<circle cx="9" cy="19" r="1"></circle>' +
+      '<circle cx="15" cy="12" r="1"></circle>' +
+      '<circle cx="15" cy="5" r="1"></circle>' +
+      '<circle cx="15" cy="19" r="1"></circle>';
+    return svg;
   }
 
   /**
-   * Builds the Font Awesome outline trash can icon matching the row action
-   * in docs/input-with-listing.jpg.
+   * Builds an outline trash can icon matching the row action in
+   * docs/input-with-listing.jpg and the admin tables.
    *
-   * @returns {HTMLElement}
+   * @returns {SVGSVGElement}
    */
   function createTrashIcon() {
-    const icon = document.createElement("i");
-    icon.className = "fa-regular fa-trash-can";
-    icon.setAttribute("aria-hidden", "true");
-    return icon;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icon icon-trash");
+    svg.setAttribute("width", "15");
+    svg.setAttribute("height", "15");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML =
+      '<path d="M3 6h18"></path>' +
+      '<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>' +
+      '<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>';
+    return svg;
   }
 
   /**

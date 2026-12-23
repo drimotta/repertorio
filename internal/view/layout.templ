@@ -1,36 +1,50 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package view provides type-safe templ HTML layouts, Font Awesome icon
-// helpers, and localized page components for the Repertório web application.
+// Package view provides type-safe templ HTML layouts, inline Lucide-style SVG
+// icon helpers, and localized page components for the Repertório web application.
 package view
 
-// Layout renders the shared HTML5 document shell for all Repertório pages,
-// including the resolved document language, Font Awesome icon stylesheet,
-// global app styles, slotted page content, and deferred page scripts.
+// Layout renders the shared HTML5 document shell for standard Repertório pages,
+// including the resolved document language, global app styles, slotted page
+// content, and deferred page scripts.
 //
 // Asset paths are root-relative ("/styles.css", "/app.js", etc.) so pages
-// served on any clean route ("/", "/details", "/login") resolve static assets
-// consistently without depending on relative URL depth.
+// served on any clean route ("/", "/details", "/login", "/admin") resolve
+// static assets consistently without depending on relative URL depth.
 templ Layout(locale, title string, scripts ...string) {
+	@DocumentShell(locale, title, "", nil, scripts...) {
+		{ children... }
+	}
+}
+
+// DocumentShell renders the HTML5 document shell with an optional body class
+// and additional stylesheets (such as /admin.css) before deferred scripts.
+templ DocumentShell(locale, title, bodyClass string, extraStyles []string, scripts ...string) {
 	<!DOCTYPE html>
 	<html lang={ locale }>
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<title>{ title }</title>
-			<link
-				rel="stylesheet"
-				href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
-				crossorigin="anonymous"
-				referrerpolicy="no-referrer"
-			/>
 			<link rel="stylesheet" href={ assetURL(ctx, "/styles.css") }/>
-		</head>
-		<body>
-			{ children... }
-			for _, src := range scripts {
-				<script defer src={ assetURL(ctx, src) }></script>
+			for _, href := range extraStyles {
+				<link rel="stylesheet" href={ assetURL(ctx, href) }/>
 			}
-		</body>
+		</head>
+		if bodyClass != "" {
+			<body class={ bodyClass }>
+				{ children... }
+				for _, src := range scripts {
+					<script defer src={ assetURL(ctx, src) }></script>
+				}
+			</body>
+		} else {
+			<body>
+				{ children... }
+				for _, src := range scripts {
+					<script defer src={ assetURL(ctx, src) }></script>
+				}
+			</body>
+		}
 	</html>
 }

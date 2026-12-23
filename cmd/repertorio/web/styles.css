@@ -1340,33 +1340,46 @@ body {
 }
 
 /* ==========================================================================
-   Font Awesome Icon Proportions
+   Inline SVG Icon Proportions
    ========================================================================== */
 
-.composer-idle-plus i {
-  font-size: 1.25rem;
+.icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
-.composer-submit i {
-  font-size: 1rem;
+.composer-idle-plus .icon {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
-.key-caret i {
-  font-size: 0.72rem;
+.composer-submit .icon {
+  width: 1rem;
+  height: 1rem;
 }
 
-.delete-button i {
-  font-size: 0.95rem;
+.key-caret .icon {
+  width: 0.85rem;
+  height: 0.85rem;
 }
 
-.drag-handle i {
-  font-size: 0.85rem;
+.delete-button .icon {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
-.gdrive-button i {
-  font-size: 1.05rem;
+.drag-handle .icon {
+  width: 0.9rem;
+  height: 0.9rem;
 }
 
-.gdrive-item i {
-  font-size: 0.8rem;
+.gdrive-button .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.gdrive-item .icon {
+  width: 0.85rem;
+  height: 0.85rem;
 }
