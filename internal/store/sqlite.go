@@ -103,6 +103,37 @@ func (s *SQLiteStore) Close() error {
 	return s.db.Close()
 }
 
+// DumpSchema returns the SQL DDL statements for all user tables and indexes
+// in the SQLite database (suitable for writing to structure.sql).
+func (s *SQLiteStore) DumpSchema(ctx context.Context) (string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT sql
+		FROM sqlite_master
+		WHERE sql IS NOT NULL
+		  AND type IN ('table', 'index')
+		  AND name NOT LIKE 'sqlite_%'
+		ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name ASC
+	`)
+	if err != nil {
+		return "", fmt.Errorf("dump schema: %w", err)
+	}
+	defer rows.Close()
+
+	var b strings.Builder
+	for rows.Next() {
+		var stmt string
+		if err := rows.Scan(&stmt); err != nil {
+			return "", fmt.Errorf("scan schema statement: %w", err)
+		}
+		b.WriteString(strings.TrimSpace(stmt))
+		b.WriteString(";\n\n")
+	}
+	if err := rows.Err(); err != nil {
+		return "", fmt.Errorf("iterate schema: %w", err)
+	}
+	return b.String(), nil
+}
+
 // SeedIfEmpty populates the database with song.SeedSongs only when the table
 // has zero rows, preserving user data across restarts.
 func (s *SQLiteStore) SeedIfEmpty(ctx context.Context) error {

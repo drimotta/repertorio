@@ -34,13 +34,21 @@ func main() {
 
 	switch cmd {
 	case "create", "migrate":
+		structurePath := fs.String("structure", "structure.sql", "Path to write the SQL schema dump")
 		_ = fs.Parse(os.Args[2:])
 		st, err := store.OpenSQLite(*dbPath)
 		if err != nil {
 			log.Fatalf("%s database: %v", cmd, err)
 		}
-		_ = st.Close()
-		fmt.Printf("Database ready and migrated: %s\n", *dbPath)
+		defer st.Close()
+		schema, err := st.DumpSchema(ctx)
+		if err != nil {
+			log.Fatalf("dump schema: %v", err)
+		}
+		if err := os.WriteFile(*structurePath, []byte(schema), 0o644); err != nil {
+			log.Fatalf("write %s: %v", *structurePath, err)
+		}
+		fmt.Printf("Database ready and migrated: %s (schema dumped to %s)\n", *dbPath, *structurePath)
 
 	case "seed":
 		_ = fs.Parse(os.Args[2:])
