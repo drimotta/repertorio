@@ -26,7 +26,8 @@ import (
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
 
-// ErrNotFound is returned when a requested song ID does not exist in SQL.
+// ErrNotFound is returned when a requested record does not exist (or has been
+// soft-deleted in public-facing queries).
 var ErrNotFound = errors.New("song not found")
 
 // SQLiteStore wraps a database/sql handle configured for Repertório.
@@ -120,8 +121,9 @@ func (s *SQLiteStore) DumpSchema(ctx context.Context) (string, error) {
 	return b.String(), nil
 }
 
-// SeedIfEmpty populates the database with song.SeedSongs only when the table
-// has zero rows, preserving user data across restarts.
+// SeedIfEmpty populates the database with song.SeedSongs only when the songs
+// table has zero rows, preserving user data (including soft-deleted rows)
+// across restarts.
 func (s *SQLiteStore) SeedIfEmpty(ctx context.Context) error {
 	var count int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM songs`).Scan(&count); err != nil {
@@ -133,8 +135,9 @@ func (s *SQLiteStore) SeedIfEmpty(ctx context.Context) error {
 	return s.ResetDemo(ctx)
 }
 
-// ResetDemo ensures the default demo band exists and replaces its seed songs
-// inside a single transaction so there are never any orphaned songs.
+// ResetDemo ensures the default demo band is active, soft-deletes any currently
+// active songs, and upserts song.SeedSongs inside a single transaction so no
+// records are hard-deleted and no orphaned songs exist.
 func (s *SQLiteStore) ResetDemo(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -144,40 +147,60 @@ func (s *SQLiteStore) ResetDemo(ctx context.Context) error {
 
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO bands (id, name, created_at)
-		VALUES (?, ?, ?)
-		ON CONFLICT(id) DO NOTHING
-	`, DefaultSeedBandID, DefaultSeedBandName, now); err != nil {
+		INSERT INTO bands (id, name, created_at, updated_at, deleted_at)
+		VALUES (?, ?, ?, ?, NULL)
+		ON CONFLICT(id) DO UPDATE SET
+			name = excluded.name,
+			updated_at = excluded.updated_at,
+			deleted_at = NULL
+	`, DefaultSeedBandID, DefaultSeedBandName, now, now); err != nil {
 		return fmt.Errorf("ensure seed band: %w", err)
 	}
 
-	if _, err := tx.ExecContext(ctx, `DELETE FROM songs`); err != nil {
-		return fmt.Errorf("clear songs: %w", err)
+	// Soft-delete existing active songs instead of issuing DELETE FROM songs so
+	// previously created tracks remain recoverable in the database.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE songs
+		SET deleted_at = ?, updated_at = ?
+		WHERE deleted_at IS NULL
+	`, now, now); err != nil {
+		return fmt.Errorf("soft-clear songs: %w", err)
 	}
 
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at, deleted_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+		ON CONFLICT(id) DO UPDATE SET
+			band_id = excluded.band_id,
+			name = excluded.name,
+			duration = excluded.duration,
+			key_sig = excluded.key_sig,
+			position = excluded.position,
+			updated_at = excluded.updated_at,
+			deleted_at = NULL
 	`)
 	if err != nil {
-		return fmt.Errorf("prepare seed insert: %w", err)
+		return fmt.Errorf("prepare seed upsert: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, item := range song.SeedSongs {
-		if _, err := stmt.ExecContext(ctx, item.ID, DefaultSeedBandID, item.Name, item.Duration, item.Key, i, now); err != nil {
-			return fmt.Errorf("insert seed song %s: %w", item.ID, err)
+		if _, err := stmt.ExecContext(ctx, item.ID, DefaultSeedBandID, item.Name, item.Duration, item.Key, i, now, now); err != nil {
+			return fmt.Errorf("upsert seed song %s: %w", item.ID, err)
 		}
 	}
 	return tx.Commit()
 }
 
-// List returns all songs ordered by their stored manual position.
+// List returns all non-deleted songs belonging to non-deleted bands, ordered
+// by their stored manual position.
 func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, band_id, name, duration, key_sig, position
-		FROM songs
-		ORDER BY position ASC, created_at ASC
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		FROM songs s
+		JOIN bands b ON b.id = s.band_id
+		WHERE s.deleted_at IS NULL AND b.deleted_at IS NULL
+		ORDER BY s.position ASC, s.created_at ASC
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("list songs: %w", err)
@@ -187,13 +210,15 @@ func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 	return scanSongs(rows)
 }
 
-// ListByBand returns all songs belonging to bandID ordered by position.
+// ListByBand returns all non-deleted songs belonging to an active bandID,
+// ordered by position.
 func (s *SQLiteStore) ListByBand(ctx context.Context, bandID string) ([]song.Song, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, band_id, name, duration, key_sig, position
-		FROM songs
-		WHERE band_id = ?
-		ORDER BY position ASC, created_at ASC
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		FROM songs s
+		JOIN bands b ON b.id = s.band_id
+		WHERE s.band_id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
+		ORDER BY s.position ASC, s.created_at ASC
 	`, bandID)
 	if err != nil {
 		return nil, fmt.Errorf("list songs by band: %w", err)
@@ -203,12 +228,15 @@ func (s *SQLiteStore) ListByBand(ctx context.Context, bandID string) ([]song.Son
 	return scanSongs(rows)
 }
 
+// scanSongs materializes public song rows into song.Song values.
 func scanSongs(rows *sql.Rows) ([]song.Song, error) {
-
 	out := make([]song.Song, 0)
 	for rows.Next() {
 		var item song.Song
-		if err := rows.Scan(&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key, &item.Position); err != nil {
+		if err := rows.Scan(
+			&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key,
+			&item.Position, &item.CreatedAt, &item.UpdatedAt,
+		); err != nil {
 			return nil, fmt.Errorf("scan song: %w", err)
 		}
 		out = append(out, item)
@@ -219,7 +247,22 @@ func scanSongs(rows *sql.Rows) ([]song.Song, error) {
 	return out, nil
 }
 
-// Create validates and appends a new band-scoped song at the end of the repertoire.
+// requireActiveBand verifies that bandID exists and has not been soft-deleted.
+func (s *SQLiteStore) requireActiveBand(ctx context.Context, bandID string) error {
+	var exists int
+	err := s.db.QueryRowContext(ctx, `
+		SELECT 1 FROM bands WHERE id = ? AND deleted_at IS NULL
+	`, bandID).Scan(&exists)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("check active band: %w", err)
+	}
+	return nil
+}
+
+// Create validates and appends a new band-scoped song at the end of the active repertoire.
 func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.Song, error) {
 	clean, err := song.ValidateCreateInput(raw)
 	if err != nil {
@@ -231,7 +274,7 @@ func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.So
 			Message: "Selecione uma banda para a música.",
 		}
 	}
-	if _, err := s.adminGetBandByID(ctx, clean.BandID); err != nil {
+	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
 		return song.Song{}, &song.ValidationError{
 			Field:   "bandId",
 			Message: "Banda não encontrada.",
@@ -239,7 +282,9 @@ func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.So
 	}
 
 	var maxPos int
-	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(position), -1) FROM songs`).Scan(&maxPos); err != nil {
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(position), -1) FROM songs WHERE deleted_at IS NULL
+	`).Scan(&maxPos); err != nil {
 		return song.Song{}, fmt.Errorf("read max position: %w", err)
 	}
 
@@ -251,24 +296,26 @@ func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.So
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, id, clean.BandID, clean.Name, clean.Duration, clean.Key, pos, now); err != nil {
+		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, id, clean.BandID, clean.Name, clean.Duration, clean.Key, pos, now, now); err != nil {
 		return song.Song{}, fmt.Errorf("insert song: %w", err)
 	}
 
 	return song.Song{
-		ID:       id,
-		BandID:   clean.BandID,
-		Name:     clean.Name,
-		Duration: clean.Duration,
-		Key:      clean.Key,
-		Position: pos,
+		ID:        id,
+		BandID:    clean.BandID,
+		Name:      clean.Name,
+		Duration:  clean.Duration,
+		Key:       clean.Key,
+		Position:  pos,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}, nil
 }
 
 // UpdateField validates and updates a single column ("name", "duration", or "key")
-// on an existing song row.
+// on an existing non-deleted song row, advancing updated_at.
 func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue string) (song.Song, error) {
 	var (
 		col string
@@ -305,7 +352,15 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 		}
 	}
 
-	res, err := s.db.ExecContext(ctx, fmt.Sprintf(`UPDATE songs SET %s = ? WHERE id = ?`, col), val, id)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	query := fmt.Sprintf(`
+		UPDATE songs
+		SET %s = ?, updated_at = ?
+		WHERE id = ?
+		  AND deleted_at IS NULL
+		  AND band_id IN (SELECT id FROM bands WHERE deleted_at IS NULL)
+	`, col)
+	res, err := s.db.ExecContext(ctx, query, val, now, id)
 	if err != nil {
 		return song.Song{}, fmt.Errorf("update song %s: %w", field, err)
 	}
@@ -320,7 +375,8 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 	return s.getByID(ctx, id)
 }
 
-// GetDetails fetches the full song record including extended details and attachments.
+// GetDetails fetches the full non-deleted song record including extended details
+// and attachments, hiding rows whose song or parent band is soft-deleted.
 func (s *SQLiteStore) GetDetails(ctx context.Context, id string) (song.Details, error) {
 	var (
 		d               song.Details
@@ -328,12 +384,13 @@ func (s *SQLiteStore) GetDetails(ctx context.Context, id string) (song.Details, 
 		attachmentsJSON string
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, band_id, name, duration, key_sig, position,
-		       is_cover, cover_artist, bpm, tuning, streaming_url, lyrics, notes, attachments_json
-		FROM songs
-		WHERE id = ?
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at,
+		       s.is_cover, s.cover_artist, s.bpm, s.tuning, s.streaming_url, s.lyrics, s.notes, s.attachments_json
+		FROM songs s
+		JOIN bands b ON b.id = s.band_id
+		WHERE s.id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
 	`, id).Scan(
-		&d.ID, &d.BandID, &d.Name, &d.Duration, &d.Key, &d.Position,
+		&d.ID, &d.BandID, &d.Name, &d.Duration, &d.Key, &d.Position, &d.CreatedAt, &d.UpdatedAt,
 		&isCoverInt, &d.CoverArtist, &d.BPM, &d.Tuning, &d.StreamingURL, &d.Lyrics, &d.Notes, &attachmentsJSON,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -350,7 +407,8 @@ func (s *SQLiteStore) GetDetails(ctx context.Context, id string) (song.Details, 
 	return d, nil
 }
 
-// UpdateDetails validates and saves all extended details for a song.
+// UpdateDetails validates and saves all extended details for an active song,
+// advancing updated_at.
 func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Details) (song.Details, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
@@ -384,15 +442,19 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 		return song.Details{}, fmt.Errorf("marshal attachments: %w", err)
 	}
 
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET name = ?, duration = ?, key_sig = ?,
 		    is_cover = ?, cover_artist = ?, bpm = ?, tuning = ?,
-		    streaming_url = ?, lyrics = ?, notes = ?, attachments_json = ?
+		    streaming_url = ?, lyrics = ?, notes = ?, attachments_json = ?,
+		    updated_at = ?
 		WHERE id = ?
+		  AND deleted_at IS NULL
+		  AND band_id IN (SELECT id FROM bands WHERE deleted_at IS NULL)
 	`, name, dur, key,
 		isCoverInt, coverArtist, strings.TrimSpace(in.BPM), strings.TrimSpace(in.Tuning),
-		strings.TrimSpace(in.StreamingURL), in.Lyrics, in.Notes, string(attBytes), id)
+		strings.TrimSpace(in.StreamingURL), in.Lyrics, in.Notes, string(attBytes), now, id)
 	if err != nil {
 		return song.Details{}, fmt.Errorf("update song details: %w", err)
 	}
@@ -406,8 +468,8 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 	return s.GetDetails(ctx, id)
 }
 
-// Reorder updates the stored position column for every ID listed in orderedIDs
-// inside a single transaction.
+// Reorder updates the stored position column and updated_at timestamp for every
+// active song ID listed in orderedIDs inside a single transaction.
 func (s *SQLiteStore) Reorder(ctx context.Context, orderedIDs []string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -415,34 +477,55 @@ func (s *SQLiteStore) Reorder(ctx context.Context, orderedIDs []string) error {
 	}
 	defer tx.Rollback()
 
-	stmt, err := tx.PrepareContext(ctx, `UPDATE songs SET position = ? WHERE id = ?`)
+	stmt, err := tx.PrepareContext(ctx, `
+		UPDATE songs SET position = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+	`)
 	if err != nil {
 		return fmt.Errorf("prepare reorder update: %w", err)
 	}
 	defer stmt.Close()
 
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	for i, id := range orderedIDs {
-		if _, err := stmt.ExecContext(ctx, i, id); err != nil {
+		if _, err := stmt.ExecContext(ctx, i, now, id); err != nil {
 			return fmt.Errorf("reorder song %s: %w", id, err)
 		}
 	}
 	return tx.Commit()
 }
 
-// Delete removes a song by ID and returns the removed record so the client
-// can offer single-click undo via Restore.
+// Delete soft-deletes an active song by setting deleted_at and updated_at,
+// returning the soft-deleted record so the client can offer single-click undo
+// via Restore without losing extended metadata.
 func (s *SQLiteStore) Delete(ctx context.Context, id string) (song.Song, error) {
 	item, err := s.getByID(ctx, id)
 	if err != nil {
 		return song.Song{}, err
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM songs WHERE id = ?`, id); err != nil {
-		return song.Song{}, fmt.Errorf("delete song: %w", err)
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE songs
+		SET deleted_at = ?, updated_at = ?
+		WHERE id = ? AND deleted_at IS NULL
+	`, now, now, id)
+	if err != nil {
+		return song.Song{}, fmt.Errorf("soft-delete song: %w", err)
 	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return song.Song{}, fmt.Errorf("soft-delete song rows affected: %w", err)
+	}
+	if affected == 0 {
+		return song.Song{}, ErrNotFound
+	}
+	item.UpdatedAt = now
+	item.DeletedAt = now
 	return item, nil
 }
 
-// Restore re-inserts a previously deleted song using its original ID, band, and position.
+// Restore clears deleted_at on a soft-deleted song (preserving its original
+// created_at and extended metadata such as lyrics and attachments), or inserts
+// a new row if no persisted record exists yet for item.ID.
 func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 	clean, err := song.ValidateCreateInput(song.CreateInput{
 		BandID:   item.BandID,
@@ -459,37 +542,58 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 			Message: "Selecione uma banda para a música.",
 		}
 	}
-	if _, err := s.adminGetBandByID(ctx, clean.BandID); err != nil {
+	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
 		return &song.ValidationError{
 			Field:   "bandId",
 			Message: "Banda não encontrada.",
 		}
 	}
+
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	id := strings.TrimSpace(item.ID)
-	if id == "" {
+	if id != "" {
+		// Clearing deleted_at in place keeps extended song details (lyrics, BPM,
+		// notes, attachments) intact across public delete + undo.
+		res, err := s.db.ExecContext(ctx, `
+			UPDATE songs
+			SET band_id = ?, name = ?, duration = ?, key_sig = ?, position = ?,
+			    deleted_at = NULL, updated_at = ?
+			WHERE id = ?
+		`, clean.BandID, clean.Name, clean.Duration, clean.Key, item.Position, now, id)
+		if err != nil {
+			return fmt.Errorf("restore soft-deleted song: %w", err)
+		}
+		if affected, _ := res.RowsAffected(); affected > 0 {
+			return nil
+		}
+	} else {
 		id, err = newID()
 		if err != nil {
 			return err
 		}
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, id, clean.BandID, clean.Name, clean.Duration, clean.Key, item.Position, now); err != nil {
-		return fmt.Errorf("restore song: %w", err)
+		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, id, clean.BandID, clean.Name, clean.Duration, clean.Key, item.Position, now, now); err != nil {
+		return fmt.Errorf("restore song insert: %w", err)
 	}
 	return nil
 }
 
-// getByID fetches a single song record by primary key.
+// getByID fetches a single non-deleted song record belonging to an active band.
 func (s *SQLiteStore) getByID(ctx context.Context, id string) (song.Song, error) {
 	var item song.Song
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, band_id, name, duration, key_sig, position
-		FROM songs
-		WHERE id = ?
-	`, id).Scan(&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key, &item.Position)
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		FROM songs s
+		JOIN bands b ON b.id = s.band_id
+		WHERE s.id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
+	`, id).Scan(
+		&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key,
+		&item.Position, &item.CreatedAt, &item.UpdatedAt,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return song.Song{}, ErrNotFound
 	}

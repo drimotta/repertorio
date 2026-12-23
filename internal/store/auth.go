@@ -29,6 +29,8 @@ func (s *SQLiteStore) CreateAdminUser(ctx context.Context, email, phone, name, p
 	return s.createUser(ctx, email, phone, name, password, true)
 }
 
+// createUser validates input, hashes the password, and inserts an active user row
+// with matching created_at and updated_at timestamps.
 func (s *SQLiteStore) createUser(ctx context.Context, email, phone, name, password string, isAdmin bool) (auth.User, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	normName := strings.TrimSpace(name)
@@ -57,22 +59,25 @@ func (s *SQLiteStore) createUser(ctx context.Context, email, phone, name, passwo
 	}
 
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`, id, normEmail, normPhone, normName, hash, adminInt, now); err != nil {
+		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, id, normEmail, normPhone, normName, hash, adminInt, now, now); err != nil {
 		return auth.User{}, fmt.Errorf("create user: %w", err)
 	}
 
 	return auth.User{
-		ID:      id,
-		Email:   normEmail,
-		Phone:   normPhone,
-		Name:    normName,
-		IsAdmin: isAdmin,
+		ID:        id,
+		Email:     normEmail,
+		Phone:     normPhone,
+		Name:      normName,
+		IsAdmin:   isAdmin,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}, nil
 }
 
-// AuthenticateUser verifies an email/password pair and returns the matching user.
+// AuthenticateUser verifies an email/password pair against non-deleted users
+// and returns the matching active user.
 func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password string) (auth.User, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	var (
@@ -81,10 +86,10 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 		adminInt int
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, email, phone, name, is_admin, password_hash
+		SELECT id, email, phone, name, is_admin, password_hash, created_at, updated_at
 		FROM users
-		WHERE email = ?
-	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &hash)
+		WHERE email = ? AND deleted_at IS NULL
+	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &hash, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
@@ -98,23 +103,26 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 	return u, nil
 }
 
-// CreateSession creates a new persisted session token for userID.
+// CreateSession creates a new persisted session token for userID, computing
+// expires_at directly from created_at + sessionTTL.
 func (s *SQLiteStore) CreateSession(ctx context.Context, userID string) (string, error) {
 	token, err := auth.NewSessionToken()
 	if err != nil {
 		return "", err
 	}
-	expires := time.Now().UTC().Add(sessionTTL).Format(time.RFC3339Nano)
+	createdAt := time.Now().UTC()
+	expiresAt := createdAt.Add(sessionTTL)
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO sessions (token, user_id, expires_at)
-		VALUES (?, ?, ?)
-	`, token, userID, expires); err != nil {
+		INSERT INTO sessions (token, user_id, created_at, expires_at)
+		VALUES (?, ?, ?, ?)
+	`, token, userID, createdAt.Format(time.RFC3339Nano), expiresAt.Format(time.RFC3339Nano)); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
 	return token, nil
 }
 
-// GetUserBySession resolves a valid, non-expired session token to its user.
+// GetUserBySession resolves a valid, non-expired session token to its active
+// (non-deleted) user.
 func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.User, error) {
 	if strings.TrimSpace(token) == "" {
 		return auth.User{}, ErrUnauthorized
@@ -125,11 +133,11 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 		expiresAt string
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.email, u.phone, u.name, u.is_admin, s.expires_at
+		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.created_at, u.updated_at, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
-		WHERE s.token = ?
-	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &expiresAt)
+		WHERE s.token = ? AND u.deleted_at IS NULL
+	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.CreatedAt, &u.UpdatedAt, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
@@ -153,13 +161,19 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, token string) error {
 	return nil
 }
 
-// GetSessionBand returns the current_band_id stored on a session token, or empty string if unset.
+// GetSessionBand returns the current_band_id stored on a session token when the
+// referenced band is still active, or empty string if unset or soft-deleted.
 func (s *SQLiteStore) GetSessionBand(ctx context.Context, token string) (string, error) {
 	if strings.TrimSpace(token) == "" {
 		return "", nil
 	}
 	var bandID sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT current_band_id FROM sessions WHERE token = ?`, token).Scan(&bandID)
+	err := s.db.QueryRowContext(ctx, `
+		SELECT CASE WHEN b.deleted_at IS NULL THEN s.current_band_id ELSE NULL END
+		FROM sessions s
+		LEFT JOIN bands b ON b.id = s.current_band_id
+		WHERE s.token = ?
+	`, token).Scan(&bandID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -207,16 +221,16 @@ func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO bands (id, name, created_at)
-		VALUES (?, ?, ?)
-	`, id, normName, now); err != nil {
+		INSERT INTO bands (id, name, created_at, updated_at)
+		VALUES (?, ?, ?, ?)
+	`, id, normName, now, now); err != nil {
 		return auth.Band{}, fmt.Errorf("insert band: %w", err)
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role)
-		VALUES (?, ?, 'owner')
-	`, creatorUserID, id); err != nil {
+		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at)
+		VALUES (?, ?, 'owner', ?, ?)
+	`, creatorUserID, id, now, now); err != nil {
 		return auth.Band{}, fmt.Errorf("add band owner: %w", err)
 	}
 
@@ -224,16 +238,27 @@ func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string
 		return auth.Band{}, fmt.Errorf("commit create band tx: %w", err)
 	}
 
-	return auth.Band{ID: id, Name: normName, Role: "owner"}, nil
+	return auth.Band{
+		ID:        id,
+		Name:      normName,
+		Role:      "owner",
+		CreatedAt: now,
+		UpdatedAt: now,
+	}, nil
 }
 
-// ListBandsForUser returns every band that userID belongs to.
+// ListBandsForUser returns every non-deleted band that an active userID belongs
+// to via an active membership.
 func (s *SQLiteStore) ListBandsForUser(ctx context.Context, userID string) ([]auth.Band, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT b.id, b.name, m.role
+		SELECT b.id, b.name, m.role, b.created_at, b.updated_at
 		FROM bands b
 		JOIN band_members m ON m.band_id = b.id
+		JOIN users u ON u.id = m.user_id
 		WHERE m.user_id = ?
+		  AND b.deleted_at IS NULL
+		  AND m.deleted_at IS NULL
+		  AND u.deleted_at IS NULL
 		ORDER BY b.created_at ASC
 	`, userID)
 	if err != nil {
@@ -244,7 +269,7 @@ func (s *SQLiteStore) ListBandsForUser(ctx context.Context, userID string) ([]au
 	out := make([]auth.Band, 0)
 	for rows.Next() {
 		var b auth.Band
-		if err := rows.Scan(&b.ID, &b.Name, &b.Role); err != nil {
+		if err := rows.Scan(&b.ID, &b.Name, &b.Role, &b.CreatedAt, &b.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan band: %w", err)
 		}
 		out = append(out, b)
@@ -252,15 +277,21 @@ func (s *SQLiteStore) ListBandsForUser(ctx context.Context, userID string) ([]au
 	return out, rows.Err()
 }
 
-// AddBandMemberByEmail attaches an existing user (found by email) to bandID.
+// AddBandMemberByEmail attaches an existing active user (found by email) to an
+// active bandID, reviving a previously soft-deleted membership if present.
 func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, role string) error {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	if role != "owner" && role != "member" {
 		role = "member"
 	}
+	if err := s.requireActiveBand(ctx, bandID); err != nil {
+		return err
+	}
 
 	var userID string
-	err := s.db.QueryRowContext(ctx, `SELECT id FROM users WHERE email = ?`, normEmail).Scan(&userID)
+	err := s.db.QueryRowContext(ctx, `
+		SELECT id FROM users WHERE email = ? AND deleted_at IS NULL
+	`, normEmail).Scan(&userID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -268,21 +299,33 @@ func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, r
 		return fmt.Errorf("find user by email: %w", err)
 	}
 
+	now := time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role)
-		VALUES (?, ?, ?)
-		ON CONFLICT(user_id, band_id) DO UPDATE SET role = excluded.role
-	`, userID, bandID, role); err != nil {
+		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
+		VALUES (?, ?, ?, ?, ?, NULL)
+		ON CONFLICT(user_id, band_id) DO UPDATE SET
+			role = excluded.role,
+			updated_at = excluded.updated_at,
+			deleted_at = NULL
+	`, userID, bandID, role, now, now); err != nil {
 		return fmt.Errorf("add band member: %w", err)
 	}
 	return nil
 }
 
-// IsUserInBand reports whether userID is a member of bandID.
+// IsUserInBand reports whether an active userID holds an active membership in
+// an active bandID.
 func (s *SQLiteStore) IsUserInBand(ctx context.Context, userID, bandID string) (bool, error) {
 	var exists int
 	err := s.db.QueryRowContext(ctx, `
-		SELECT 1 FROM band_members WHERE user_id = ? AND band_id = ?
+		SELECT 1
+		FROM band_members m
+		JOIN bands b ON b.id = m.band_id
+		JOIN users u ON u.id = m.user_id
+		WHERE m.user_id = ? AND m.band_id = ?
+		  AND m.deleted_at IS NULL
+		  AND b.deleted_at IS NULL
+		  AND u.deleted_at IS NULL
 	`, userID, bandID).Scan(&exists)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

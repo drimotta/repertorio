@@ -3,13 +3,16 @@
 package store_test
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
 
+	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
@@ -348,3 +351,277 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		t.Errorf("migrated session current_band_id = %q, want b1", sessBand)
 	}
 }
+
+// TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances verifies
+// that public song deletion sets deleted_at instead of removing the SQL row,
+// hides the song from public queries, preserves extended details on Restore,
+// and advances updated_at on mutations.
+func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "soft_songs.db")
+
+	st, err := store.OpenSQLite(dbPath)
+	if err != nil {
+		t.Fatalf("OpenSQLite: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+
+	band, err := st.AdminCreateBand(ctx, "Banda Soft", "")
+	if err != nil {
+		t.Fatalf("AdminCreateBand: %v", err)
+	}
+
+	created, err := st.Create(ctx, song.CreateInput{
+		BandID:   band.ID,
+		Name:     "Música Original",
+		Duration: "03:20",
+		Key:      "Am",
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if created.CreatedAt == "" || created.UpdatedAt == "" || created.DeletedAt != "" {
+		t.Fatalf("expected CreatedAt and UpdatedAt set and DeletedAt empty, got %+v", created)
+	}
+
+	// Ensure a measurable clock tick before updating so updated_at > created_at.
+	time.Sleep(2 * time.Millisecond)
+
+	detailed, err := st.UpdateDetails(ctx, created.ID, song.Details{
+		Song:   song.Song{Name: "Música Editada", Duration: "03:45", Key: "Em"},
+		Lyrics: "Letra preservada no soft delete",
+		Notes:  "Arranjo acústico",
+		BPM:    "112",
+	})
+	if err != nil {
+		t.Fatalf("UpdateDetails: %v", err)
+	}
+	if detailed.UpdatedAt <= created.UpdatedAt {
+		t.Errorf("expected UpdatedAt to advance on UpdateDetails: before=%s after=%s", created.UpdatedAt, detailed.UpdatedAt)
+	}
+
+	// Soft-delete via public Delete method.
+	time.Sleep(2 * time.Millisecond)
+	removed, err := st.Delete(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if removed.DeletedAt == "" {
+		t.Errorf("expected Delete to populate DeletedAt on returned song, got %+v", removed)
+	}
+
+	// Public queries must hide the soft-deleted song.
+	publicAll, err := st.List(ctx)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(publicAll) != 0 {
+		t.Fatalf("expected 0 public songs after soft delete, got %+v", publicAll)
+	}
+	byBand, err := st.ListByBand(ctx, band.ID)
+	if err != nil {
+		t.Fatalf("ListByBand: %v", err)
+	}
+	if len(byBand) != 0 {
+		t.Fatalf("expected 0 band songs after soft delete, got %+v", byBand)
+	}
+	if _, err := st.GetDetails(ctx, created.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected GetDetails on soft-deleted song to return ErrNotFound, got %v", err)
+	}
+	if _, err := st.UpdateField(ctx, created.ID, "name", "Ghost"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected UpdateField on soft-deleted song to return ErrNotFound, got %v", err)
+	}
+
+	// Underlying SQL row must still exist with deleted_at set.
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = rawDB.Close() })
+
+	var rawDeletedAt sql.NullString
+	if err := rawDB.QueryRow(`SELECT deleted_at FROM songs WHERE id = ?`, created.ID).Scan(&rawDeletedAt); err != nil {
+		t.Fatalf("expected soft-deleted song row to remain in SQLite: %v", err)
+	}
+	if !rawDeletedAt.Valid || rawDeletedAt.String == "" {
+		t.Fatalf("expected deleted_at to be non-null in SQLite")
+	}
+
+	// Admin listing must still include the soft-deleted song with DeletedAt set.
+	adminSongs, err := st.AdminListSongs(ctx)
+	if err != nil {
+		t.Fatalf("AdminListSongs: %v", err)
+	}
+	if len(adminSongs) != 1 || adminSongs[0].DeletedAt == "" {
+		t.Fatalf("expected AdminListSongs to include soft-deleted song with DeletedAt, got %+v", adminSongs)
+	}
+
+	// Restoring via public undo (Restore) clears deleted_at and preserves lyrics/notes.
+	if err := st.Restore(ctx, removed); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+	restoredDetails, err := st.GetDetails(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("GetDetails after Restore: %v", err)
+	}
+	if restoredDetails.Lyrics != "Letra preservada no soft delete" || restoredDetails.BPM != "112" {
+		t.Errorf("expected Restore to preserve extended details, got %+v", restoredDetails)
+	}
+	if restoredDetails.CreatedAt != created.CreatedAt {
+		t.Errorf("expected Restore to preserve original CreatedAt (%s), got %s", created.CreatedAt, restoredDetails.CreatedAt)
+	}
+}
+
+// TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle verifies soft deletion and
+// restoration for users, bands, band_members, and songs, ensuring soft-deleted
+// rows are hidden from public/auth flows while remaining visible in admin lists.
+func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := newTestStore(t)
+
+	owner, err := st.CreateUser(ctx, "owner@example.com", "", "Owner", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser owner: %v", err)
+	}
+	member, err := st.CreateUser(ctx, "member@example.com", "", "Member", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser member: %v", err)
+	}
+
+	band, err := st.CreateBand(ctx, owner.ID, "Banda Principal")
+	if err != nil {
+		t.Fatalf("CreateBand: %v", err)
+	}
+	if err := st.AddBandMemberByEmail(ctx, band.ID, member.Email, "member"); err != nil {
+		t.Fatalf("AddBandMemberByEmail: %v", err)
+	}
+
+	track, err := st.Create(ctx, song.CreateInput{
+		BandID:   band.ID,
+		Name:     "Faixa 1",
+		Duration: "04:00",
+		Key:      "G",
+	})
+	if err != nil {
+		t.Fatalf("Create song: %v", err)
+	}
+
+	// 1. Soft-delete band membership: hidden from public ListBandsForUser & IsUserInBand,
+	// visible in AdminListBandMembers with DeletedAt set, and restorable.
+	if err := st.AdminRemoveBandMember(ctx, band.ID, member.ID); err != nil {
+		t.Fatalf("AdminRemoveBandMember: %v", err)
+	}
+	inBand, err := st.IsUserInBand(ctx, member.ID, band.ID)
+	if err != nil || inBand {
+		t.Fatalf("IsUserInBand after soft-remove = (%v, %v), want (false, nil)", inBand, err)
+	}
+	memberBands, err := st.ListBandsForUser(ctx, member.ID)
+	if err != nil || len(memberBands) != 0 {
+		t.Fatalf("ListBandsForUser after soft-remove = (%+v, %v), want empty", memberBands, err)
+	}
+	adminMembers, err := st.AdminListBandMembers(ctx, band.ID)
+	if err != nil || len(adminMembers) != 2 {
+		t.Fatalf("AdminListBandMembers = (%+v, %v), want 2 rows including soft-deleted", adminMembers, err)
+	}
+	var foundDeletedMember bool
+	for _, m := range adminMembers {
+		if m.UserID == member.ID && m.DeletedAt != "" && m.CreatedAt != "" && m.UpdatedAt != "" {
+			foundDeletedMember = true
+		}
+	}
+	if !foundDeletedMember {
+		t.Fatalf("expected member %s to carry CreatedAt/UpdatedAt/DeletedAt in AdminListBandMembers: %+v", member.ID, adminMembers)
+	}
+	if err := st.AdminRestoreBandMember(ctx, band.ID, member.ID); err != nil {
+		t.Fatalf("AdminRestoreBandMember: %v", err)
+	}
+	if inBand, _ := st.IsUserInBand(ctx, member.ID, band.ID); !inBand {
+		t.Fatalf("expected member to be back in band after AdminRestoreBandMember")
+	}
+
+	// 2. Soft-delete user: blocks AuthenticateUser, GetUserBySession, and CreatePasswordReset;
+	// remains visible in AdminListUsers with DeletedAt set; restorable via AdminRestoreUser.
+	sessTok, err := st.CreateSession(ctx, member.ID)
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if err := st.AdminDeleteUser(ctx, member.ID); err != nil {
+		t.Fatalf("AdminDeleteUser: %v", err)
+	}
+	if _, err := st.AuthenticateUser(ctx, member.Email, "Str0ng!Pass"); !errors.Is(err, store.ErrUnauthorized) {
+		t.Fatalf("expected soft-deleted user login to return ErrUnauthorized, got %v", err)
+	}
+	if _, err := st.GetUserBySession(ctx, sessTok); !errors.Is(err, store.ErrUnauthorized) {
+		t.Fatalf("expected soft-deleted user session to fail, got %v", err)
+	}
+	if _, _, err := st.CreatePasswordReset(ctx, member.Email); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected CreatePasswordReset for soft-deleted user to return ErrNotFound, got %v", err)
+	}
+	adminUsers, err := st.AdminListUsers(ctx)
+	if err != nil || len(adminUsers) != 2 {
+		t.Fatalf("AdminListUsers = (%+v, %v), want 2 users", adminUsers, err)
+	}
+	restoredUser, err := st.AdminRestoreUser(ctx, member.ID)
+	if err != nil {
+		t.Fatalf("AdminRestoreUser: %v", err)
+	}
+	if restoredUser.DeletedAt != "" {
+		t.Fatalf("expected restored user DeletedAt empty, got %+v", restoredUser)
+	}
+	if _, err := st.AuthenticateUser(ctx, member.Email, "Str0ng!Pass"); err != nil {
+		t.Fatalf("expected restored user to authenticate again: %v", err)
+	}
+
+	// 3. Soft-delete band: hides band from ListBandsForUser, hides its songs from List/ListByBand,
+	// hides bound invites from GetInvite, keeps band & song visible in AdminList* as soft-deleted,
+	// and AdminRestoreBand brings the band and its cascade-deleted song back.
+	inv, err := st.CreateInvite(ctx, band.ID, "", time.Hour)
+	if err != nil {
+		t.Fatalf("CreateInvite for band: %v", err)
+	}
+	if err := st.AdminDeleteBand(ctx, band.ID); err != nil {
+		t.Fatalf("AdminDeleteBand: %v", err)
+	}
+	if ownerBands, _ := st.ListBandsForUser(ctx, owner.ID); len(ownerBands) != 0 {
+		t.Fatalf("expected soft-deleted band hidden from ListBandsForUser, got %+v", ownerBands)
+	}
+	if songs, _ := st.ListByBand(ctx, band.ID); len(songs) != 0 {
+		t.Fatalf("expected soft-deleted band songs hidden from ListByBand, got %+v", songs)
+	}
+	if _, err := st.GetInvite(ctx, inv.Token); !errors.Is(err, store.ErrInviteNotFound) {
+		t.Fatalf("expected invite bound to soft-deleted band to return ErrInviteNotFound, got %v", err)
+	}
+	// Restoring a song while its band is still soft-deleted must be rejected with ValidationError.
+	if _, err := st.AdminRestoreSong(ctx, track.ID); err == nil {
+		t.Fatalf("expected AdminRestoreSong while parent band is soft-deleted to fail")
+	}
+
+	restoredBand, err := st.AdminRestoreBand(ctx, band.ID)
+	if err != nil {
+		t.Fatalf("AdminRestoreBand: %v", err)
+	}
+	if restoredBand.DeletedAt != "" || restoredBand.SongCount != 1 {
+		t.Fatalf("expected restored band to have DeletedAt empty and SongCount=1, got %+v", restoredBand)
+	}
+	if songs, _ := st.ListByBand(ctx, band.ID); len(songs) != 1 || songs[0].ID != track.ID {
+		t.Fatalf("expected cascade-deleted song to reappear after AdminRestoreBand, got %+v", songs)
+	}
+
+	// 4. Individual song soft-delete and restore in admin.
+	if err := st.AdminDeleteSong(ctx, track.ID); err != nil {
+		t.Fatalf("AdminDeleteSong: %v", err)
+	}
+	if songs, _ := st.ListByBand(ctx, band.ID); len(songs) != 0 {
+		t.Fatalf("expected AdminDeleteSong to hide song from public ListByBand")
+	}
+	restoredSong, err := st.AdminRestoreSong(ctx, track.ID)
+	if err != nil {
+		t.Fatalf("AdminRestoreSong: %v", err)
+	}
+	if restoredSong.DeletedAt != "" {
+		t.Fatalf("expected restored song DeletedAt empty, got %+v", restoredSong)
+	}
+}
+

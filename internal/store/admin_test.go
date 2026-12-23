@@ -153,7 +153,8 @@ func TestSQLiteStore_AdminBandsAndMembersCRUD(t *testing.T) {
 		t.Fatalf("unexpected updated band: %+v", updated)
 	}
 
-	// Remove member.
+	// Remove member (soft-deletes membership; admin list retains row with DeletedAt set,
+	// while active memberCount drops to 1).
 	if err := s.AdminRemoveBandMember(ctx, band.ID, u2.ID); err != nil {
 		t.Fatalf("AdminRemoveBandMember failed: %v", err)
 	}
@@ -161,8 +162,17 @@ func TestSQLiteStore_AdminBandsAndMembersCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdminListBandMembers after remove: %v", err)
 	}
-	if len(members) != 1 {
-		t.Fatalf("len(members) = %d, want 1", len(members))
+	if len(members) != 2 {
+		t.Fatalf("len(members) = %d, want 2 (1 active + 1 soft-deleted)", len(members))
+	}
+	activeMembers := 0
+	for _, m := range members {
+		if m.DeletedAt == "" {
+			activeMembers++
+		}
+	}
+	if activeMembers != 1 {
+		t.Fatalf("activeMembers = %d, want 1", activeMembers)
 	}
 
 	// List bands.

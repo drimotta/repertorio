@@ -53,20 +53,26 @@ const (
 	keyBytes         = 32
 )
 
-// User represents a registered account in Repertório.
+// User represents a registered account in Repertório along with lifecycle timestamps.
 type User struct {
-	ID      string `json:"id"`
-	Email   string `json:"email"`
-	Phone   string `json:"phone,omitempty"`
-	Name    string `json:"name"`
-	IsAdmin bool   `json:"isAdmin"`
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	Phone     string `json:"phone,omitempty"`
+	Name      string `json:"name"`
+	IsAdmin   bool   `json:"isAdmin"`
+	CreatedAt string `json:"createdAt,omitempty"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	DeletedAt string `json:"deletedAt,omitempty"`
 }
 
-// Band represents a musical group that owns a set of songs (1-n).
+// Band represents a musical group that owns a set of songs (1-n) along with lifecycle timestamps.
 type Band struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Role      string `json:"role,omitempty"`
+	CreatedAt string `json:"createdAt,omitempty"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	DeletedAt string `json:"deletedAt,omitempty"`
 }
 
 // HashPassword hashes a plaintext password with a random salt using PBKDF2-HMAC-SHA256.

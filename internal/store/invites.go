@@ -17,7 +17,8 @@ import (
 )
 
 var (
-	// ErrInviteNotFound is returned when an invite token does not exist.
+	// ErrInviteNotFound is returned when an invite token does not exist (or its
+	// target band has been soft-deleted).
 	ErrInviteNotFound = errors.New("invite not found")
 	// ErrInviteExpired is returned when an invite token has passed its expiration time.
 	ErrInviteExpired = errors.New("invite expired")
@@ -98,18 +99,25 @@ func (s *SQLiteStore) CreateInvite(ctx context.Context, bandID, email string, tt
 	return s.CreateInviteBy(ctx, bandID, email, "", ttl)
 }
 
-// CreateInviteBy creates a new persisted invite token and records createdBy (optional user ID).
+// CreateInviteBy creates a new persisted invite token, computing expires_at from
+// created_at + ttl and recording createdBy (optional user ID).
 func (s *SQLiteStore) CreateInviteBy(ctx context.Context, bandID, email, createdBy string, ttl time.Duration) (Invite, error) {
 	if ttl <= 0 {
 		ttl = defaultInviteTTL
 	}
+	normBand := strings.TrimSpace(bandID)
+	if normBand != "" {
+		if err := s.requireActiveBand(ctx, normBand); err != nil {
+			return Invite{}, err
+		}
+	}
+
 	token, err := newInviteToken()
 	if err != nil {
 		return Invite{}, err
 	}
-	now := time.Now().UTC()
-	expires := now.Add(ttl)
-	normBand := strings.TrimSpace(bandID)
+	createdAt := time.Now().UTC()
+	expiresAt := createdAt.Add(ttl)
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	normCreator := strings.TrimSpace(createdBy)
 
@@ -123,16 +131,17 @@ func (s *SQLiteStore) CreateInviteBy(ctx context.Context, bandID, email, created
 	}
 
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO invites (token, band_id, email, created_by, expires_at, created_at)
+		INSERT INTO invites (token, band_id, email, created_by, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-	`, token, bandArg, normEmail, creatorArg, expires.Format(time.RFC3339Nano), now.Format(time.RFC3339Nano)); err != nil {
+	`, token, bandArg, normEmail, creatorArg, createdAt.Format(time.RFC3339Nano), expiresAt.Format(time.RFC3339Nano)); err != nil {
 		return Invite{}, fmt.Errorf("create invite: %w", err)
 	}
 
 	return s.GetInvite(ctx, token)
 }
 
-// GetInvite loads an invite by token and validates that it has not been used or expired.
+// GetInvite loads an invite by token and validates that it has not been used,
+// has not expired, and (if bound to a band) targets a non-deleted band.
 func (s *SQLiteStore) GetInvite(ctx context.Context, token string) (Invite, error) {
 	normToken := strings.TrimSpace(token)
 	if normToken == "" {
@@ -140,22 +149,30 @@ func (s *SQLiteStore) GetInvite(ctx context.Context, token string) (Invite, erro
 	}
 
 	var (
-		inv      Invite
-		bandID   sql.NullString
-		bandName sql.NullString
-		usedAt   sql.NullString
+		inv           Invite
+		bandID        sql.NullString
+		bandName      sql.NullString
+		bandDeletedAt sql.NullString
+		usedAt        sql.NullString
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT i.token, i.band_id, b.name, i.email, i.expires_at, i.used_at, i.created_at
+		SELECT i.token, i.band_id, b.name, b.deleted_at, i.email, i.expires_at, i.used_at, i.created_at
 		FROM invites i
 		LEFT JOIN bands b ON b.id = i.band_id
 		WHERE i.token = ?
-	`, normToken).Scan(&inv.Token, &bandID, &bandName, &inv.Email, &inv.ExpiresAt, &usedAt, &inv.CreatedAt)
+	`, normToken).Scan(&inv.Token, &bandID, &bandName, &bandDeletedAt, &inv.Email, &inv.ExpiresAt, &usedAt, &inv.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Invite{}, ErrInviteNotFound
 	}
 	if err != nil {
 		return Invite{}, fmt.Errorf("lookup invite: %w", err)
+	}
+
+	// Hide invites tied to a soft-deleted band on public sign-up pages.
+	if bandID.Valid && strings.TrimSpace(bandID.String) != "" {
+		if !bandName.Valid || (bandDeletedAt.Valid && strings.TrimSpace(bandDeletedAt.String) != "") {
+			return Invite{}, ErrInviteNotFound
+		}
 	}
 
 	if usedAt.Valid && strings.TrimSpace(usedAt.String) != "" {
@@ -225,18 +242,18 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at)
-		VALUES (?, ?, ?, ?, ?, 0, ?)
-	`, userID, normEmail, normPhone, normName, hash, now); err != nil {
+		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+	`, userID, normEmail, normPhone, normName, hash, now, now); err != nil {
 		return auth.User{}, auth.Band{}, fmt.Errorf("create user from invite: %w", err)
 	}
 
 	var band auth.Band
 	if inv.BandID != "" {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role)
-			VALUES (?, ?, 'member')
-		`, userID, inv.BandID); err != nil {
+			INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
+			VALUES (?, ?, 'member', ?, ?, NULL)
+		`, userID, inv.BandID, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add invited user to band: %w", err)
 		}
 		band = auth.Band{ID: inv.BandID, Name: inv.BandName, Role: "member"}
@@ -250,18 +267,18 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 			targetName = normName
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO bands (id, name, created_at)
-			VALUES (?, ?, ?)
-		`, bandID, targetName, now); err != nil {
+			INSERT INTO bands (id, name, created_at, updated_at)
+			VALUES (?, ?, ?, ?)
+		`, bandID, targetName, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("create band from invite: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role)
-			VALUES (?, ?, 'owner')
-		`, userID, bandID); err != nil {
+			INSERT INTO band_members (user_id, band_id, role, created_at, updated_at)
+			VALUES (?, ?, 'owner', ?, ?)
+		`, userID, bandID, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add owner to new band: %w", err)
 		}
-		band = auth.Band{ID: bandID, Name: targetName, Role: "owner"}
+		band = auth.Band{ID: bandID, Name: targetName, Role: "owner", CreatedAt: now, UpdatedAt: now}
 	}
 
 	res, err := tx.ExecContext(ctx, `
@@ -279,21 +296,26 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	}
 
 	return auth.User{
-		ID:    userID,
-		Email: normEmail,
-		Phone: normPhone,
-		Name:  normName,
+		ID:        userID,
+		Email:     normEmail,
+		Phone:     normPhone,
+		Name:      normName,
+		CreatedAt: now,
+		UpdatedAt: now,
 	}, band, nil
 }
 
-// ListPendingInvites returns all invites that have not been used and have not yet expired.
+// ListPendingInvites returns all invites that have not been used, have not yet
+// expired, and are not bound to a soft-deleted band.
 func (s *SQLiteStore) ListPendingInvites(ctx context.Context) ([]Invite, error) {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT i.token, i.band_id, b.name, i.email, i.expires_at, i.created_at
 		FROM invites i
 		LEFT JOIN bands b ON b.id = i.band_id
-		WHERE i.used_at IS NULL AND i.expires_at > ?
+		WHERE i.used_at IS NULL
+		  AND i.expires_at > ?
+		  AND (i.band_id IS NULL OR (b.id IS NOT NULL AND b.deleted_at IS NULL))
 		ORDER BY i.created_at DESC
 	`, now)
 	if err != nil {

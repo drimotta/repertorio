@@ -13,14 +13,18 @@ import (
 	"unicode"
 )
 
-// Song represents a single entry in a band's musical repertoire.
+// Song represents a single entry in a band's musical repertoire, including
+// lifecycle audit timestamps and optional soft-delete state.
 type Song struct {
-	ID       string `json:"id"`
-	BandID   string `json:"bandId"`
-	Name     string `json:"name"`
-	Duration string `json:"duration"`
-	Key      string `json:"key"`
-	Position int    `json:"position"`
+	ID        string `json:"id"`
+	BandID    string `json:"bandId"`
+	Name      string `json:"name"`
+	Duration  string `json:"duration"`
+	Key       string `json:"key"`
+	Position  int    `json:"position"`
+	CreatedAt string `json:"createdAt,omitempty"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	DeletedAt string `json:"deletedAt,omitempty"`
 }
 
 // Attachment represents a file or link associated with a song (e.g. from the
