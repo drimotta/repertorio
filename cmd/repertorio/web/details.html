@@ -10,12 +10,12 @@
   <main class="page details-page">
     <header class="page-header details-header">
       <div class="details-title-group">
-        <a href="./index.html" class="back-link" aria-label="Voltar para o repertório">← Repertório</a>
-        <h1 class="page-title">Detalhes</h1>
+        <a href="./index.html" class="back-link" aria-label="Voltar para o repertório" data-i18n="details.back">← Repertório</a>
+        <h1 class="page-title" data-i18n="details.title">Detalhes</h1>
       </div>
       <div class="details-actions">
         <span id="save-status" class="page-meta" aria-live="polite"></span>
-        <button type="button" id="save-details-btn" class="save-button">Salvar</button>
+        <button type="button" id="save-details-btn" class="save-button" data-i18n="details.save">Salvar</button>
       </div>
     </header>
 
@@ -43,7 +43,7 @@
         <div class="details-cell details-cell--cover" id="cover-cell">
           <label class="cover-toggle">
             <input type="checkbox" id="detail-is-cover">
-            <span>Cover?</span>
+            <span data-i18n="details.cover">Cover?</span>
           </label>
           <div class="cover-artist-wrap" id="cover-artist-wrap" hidden>
             <input
@@ -165,7 +165,7 @@
       <!-- Row 4: Letra | Anotações / Links e arquivos -->
       <div class="details-body">
         <div class="details-pane details-pane--lyrics">
-          <label for="detail-lyrics" class="details-label">Letra</label>
+          <label for="detail-lyrics" class="details-label" data-i18n="details.lyrics">Letra</label>
           <textarea
             id="detail-lyrics"
             class="details-textarea"
@@ -175,7 +175,7 @@
 
         <div class="details-pane details-pane--side">
           <div class="details-subpane details-subpane--notes">
-            <label for="detail-notes" class="details-label">Anotações</label>
+            <label for="detail-notes" class="details-label" data-i18n="details.notes">Anotações</label>
             <textarea
               id="detail-notes"
               class="details-textarea"
@@ -184,7 +184,7 @@
           </div>
 
           <div class="details-subpane details-subpane--attachments">
-            <h2 class="details-label">Links e arquivos</h2>
+            <h2 class="details-label" data-i18n="details.attachments">Links e arquivos</h2>
             <ul id="attachments-list" class="attachments-list"></ul>
           </div>
         </div>

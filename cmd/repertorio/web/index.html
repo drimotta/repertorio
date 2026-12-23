@@ -10,7 +10,7 @@
   <main class="page">
     <!-- Minimal title bar showcasing Engebrechtre display typography and live repertoire metrics -->
     <header class="page-header">
-      <h1 class="page-title">Repertório</h1>
+      <h1 class="page-title" data-i18n="app.title">Repertório</h1>
       <p class="page-meta" id="repertoire-meta" aria-live="polite"></p>
     </header>
 
@@ -33,7 +33,7 @@
           aria-expanded="false"
           aria-controls="composer-fields"
         >
-          <span class="composer-placeholder">Adicionar música...</span>
+          <span class="composer-placeholder" data-i18n="composer.add_prompt">Adicionar música...</span>
           <span class="composer-idle-plus" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -51,6 +51,7 @@
               type="text"
               class="composer-input composer-input--name"
               placeholder="Nome da música..."
+              data-i18n-placeholder="composer.name_placeholder"
               autocomplete="off"
               maxlength="120"
             >
@@ -83,6 +84,7 @@
               type="text"
               class="composer-input composer-input--key"
               placeholder="Tom"
+              data-i18n-placeholder="composer.key_placeholder"
               autocomplete="off"
               maxlength="12"
               role="combobox"
@@ -132,19 +134,19 @@
         <div class="table-header" role="row">
           <div class="table-cell cell-name" role="columnheader" aria-sort="ascending">
             <button type="button" class="sort-button" data-sort="name" aria-label="Ordenar por nome">
-              <span>Nome</span>
+              <span data-i18n="table.name">Nome</span>
               <span class="sort-indicator" aria-hidden="true">▾</span>
             </button>
           </div>
           <div class="table-cell cell-duration" role="columnheader" aria-sort="none">
             <button type="button" class="sort-button" data-sort="duration" aria-label="Ordenar por duração">
-              <span>Duração</span>
+              <span data-i18n="table.duration">Duração</span>
               <span class="sort-indicator" aria-hidden="true">▾</span>
             </button>
           </div>
           <div class="table-cell cell-key" role="columnheader" aria-sort="none">
             <button type="button" class="sort-button" data-sort="key" aria-label="Ordenar por tom">
-              <span>Tom</span>
+              <span data-i18n="table.key">Tom</span>
               <span class="sort-indicator" aria-hidden="true">▾</span>
             </button>
           </div>
@@ -161,8 +163,8 @@
       </div>
 
       <footer class="listing-footer">
-        <span class="listing-hint">Clique em um campo para editar · Arraste para reordenar</span>
-        <button type="button" id="reset-demo-btn" class="reset-link">Restaurar exemplo</button>
+        <span class="listing-hint" data-i18n="footer.hint">Clique em um campo para editar · Arraste para reordenar</span>
+        <button type="button" id="reset-demo-btn" class="reset-link" data-i18n="footer.reset">Restaurar exemplo</button>
       </footer>
     </section>
   </main>
