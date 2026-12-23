@@ -25,10 +25,11 @@ const (
 
 // User represents a registered account in Repertório.
 type User struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Phone string `json:"phone,omitempty"`
-	Name  string `json:"name"`
+	ID      string `json:"id"`
+	Email   string `json:"email"`
+	Phone   string `json:"phone,omitempty"`
+	Name    string `json:"name"`
+	IsAdmin bool   `json:"isAdmin"`
 }
 
 // Band represents a musical group that owns a set of songs (1-n).

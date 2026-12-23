@@ -18,9 +18,18 @@ var ErrUnauthorized = errors.New("unauthorized")
 
 const sessionTTL = 7 * 24 * time.Hour
 
-// CreateUser registers a new user with a UUIDv7 ID and PBKDF2 password hash.
+// CreateUser registers a new non-admin user with a UUIDv7 ID and PBKDF2 hash.
 // Phone is optional.
 func (s *SQLiteStore) CreateUser(ctx context.Context, email, phone, name, password string) (auth.User, error) {
+	return s.createUser(ctx, email, phone, name, password, false)
+}
+
+// CreateAdminUser registers a new administrator user (is_admin=1).
+func (s *SQLiteStore) CreateAdminUser(ctx context.Context, email, phone, name, password string) (auth.User, error) {
+	return s.createUser(ctx, email, phone, name, password, true)
+}
+
+func (s *SQLiteStore) createUser(ctx context.Context, email, phone, name, password string, isAdmin bool) (auth.User, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	normName := strings.TrimSpace(name)
 	normPhone := strings.TrimSpace(phone)
@@ -42,19 +51,24 @@ func (s *SQLiteStore) CreateUser(ctx context.Context, email, phone, name, passwo
 		return auth.User{}, err
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
+	adminInt := 0
+	if isAdmin {
+		adminInt = 1
+	}
 
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO users (id, email, phone, name, password_hash, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, id, normEmail, normPhone, normName, hash, now); err != nil {
+		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, id, normEmail, normPhone, normName, hash, adminInt, now); err != nil {
 		return auth.User{}, fmt.Errorf("create user: %w", err)
 	}
 
 	return auth.User{
-		ID:    id,
-		Email: normEmail,
-		Phone: normPhone,
-		Name:  normName,
+		ID:      id,
+		Email:   normEmail,
+		Phone:   normPhone,
+		Name:    normName,
+		IsAdmin: isAdmin,
 	}, nil
 }
 
@@ -62,14 +76,15 @@ func (s *SQLiteStore) CreateUser(ctx context.Context, email, phone, name, passwo
 func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password string) (auth.User, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	var (
-		u    auth.User
-		hash string
+		u        auth.User
+		hash     string
+		adminInt int
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, email, phone, name, password_hash
+		SELECT id, email, phone, name, is_admin, password_hash
 		FROM users
 		WHERE email = ?
-	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &hash)
+	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
@@ -79,6 +94,7 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 	if !auth.VerifyPassword(password, hash) {
 		return auth.User{}, ErrUnauthorized
 	}
+	u.IsAdmin = adminInt != 0
 	return u, nil
 }
 
@@ -105,20 +121,22 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 	}
 	var (
 		u         auth.User
+		adminInt  int
 		expiresAt string
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.email, u.phone, u.name, s.expires_at
+		SELECT u.id, u.email, u.phone, u.name, u.is_admin, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token = ?
-	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &expiresAt)
+	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
 	if err != nil {
 		return auth.User{}, fmt.Errorf("lookup session: %w", err)
 	}
+	u.IsAdmin = adminInt != 0
 	exp, err := time.Parse(time.RFC3339Nano, expiresAt)
 	if err != nil || time.Now().UTC().After(exp) {
 		_ = s.DeleteSession(ctx, token)

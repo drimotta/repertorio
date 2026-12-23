@@ -82,3 +82,25 @@ func TestSQLiteStore_UsersBandsAndSessions(t *testing.T) {
 		t.Fatalf("expected deleted session to fail lookup")
 	}
 }
+
+func TestSQLiteStore_UserIsAdmin(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newTestStore(t)
+
+	admin, err := s.CreateAdminUser(ctx, "admin@example.com", "", "Admin", "admin-pass")
+	if err != nil {
+		t.Fatalf("CreateAdminUser failed: %v", err)
+	}
+	if !admin.IsAdmin {
+		t.Fatalf("expected IsAdmin=true for admin user, got %+v", admin)
+	}
+
+	authed, err := s.AuthenticateUser(ctx, "admin@example.com", "admin-pass")
+	if err != nil {
+		t.Fatalf("AuthenticateUser failed: %v", err)
+	}
+	if !authed.IsAdmin {
+		t.Fatalf("expected authenticated admin to have IsAdmin=true, got %+v", authed)
+	}
+}

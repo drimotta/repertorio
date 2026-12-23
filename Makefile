@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 APP_NAME    := repertorio
+CLI_NAME    := repertorio-cli
 TIMESTAMP   := $(shell date -u +%Y%m%dT%H%M%SZ)
 BUILD_DIR   := target/build
 RELEASE_DIR := target/release
@@ -16,12 +17,13 @@ test:
 build-linux-amd64:
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(APP_NAME) ./cmd/repertorio
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(CLI_NAME) ./cmd/repertorio-cli
 
 package: build-linux-amd64
 	@mkdir -p $(RELEASE_DIR)
 	cp LICENSE $(BUILD_DIR)/LICENSE
 	cp deploy/repertorio.service $(BUILD_DIR)/repertorio.service
-	COPYFILE_DISABLE=1 tar --no-xattrs -czf $(ARCHIVE) -C $(BUILD_DIR) $(APP_NAME) LICENSE repertorio.service
+	COPYFILE_DISABLE=1 tar --no-xattrs -czf $(ARCHIVE) -C $(BUILD_DIR) $(APP_NAME) $(CLI_NAME) LICENSE repertorio.service
 	@echo "Packaged $(ARCHIVE)"
 
 clean:
