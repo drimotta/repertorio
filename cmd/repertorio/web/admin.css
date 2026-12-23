@@ -45,6 +45,7 @@
 .admin-shell.is-collapsed .nav-label,
 .admin-shell.is-collapsed .nav-count,
 .admin-shell.is-collapsed .sidebar-back-link span,
+.admin-shell.is-collapsed .sidebar-lang-slot,
 .admin-shell.is-collapsed .account-meta {
   display: none;
 }
@@ -54,7 +55,14 @@
   padding: 9px;
 }
 
-.admin-shell.is-collapsed .sidebar-account {
+.admin-shell.is-collapsed .sidebar-lang-slot {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #F7FDFF;
+  border: 1px solid rgba(137, 207, 243, 0.45);
+}
+
+.sidebar-account {
   justify-content: center;
 }
 
@@ -180,6 +188,13 @@
 .sidebar-back-link:hover {
   background: var(--surface-hover);
   color: var(--ink-primary);
+}
+
+.sidebar-lang-slot {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #F7FDFF;
+  border: 1px solid rgba(137, 207, 243, 0.45);
 }
 
 .sidebar-account {

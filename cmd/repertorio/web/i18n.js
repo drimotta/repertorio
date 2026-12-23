@@ -342,10 +342,17 @@
   }
 
   function mountSwitcher() {
+    const slot = document.getElementById("lang-switcher-slot");
     const bar = document.createElement("nav");
     bar.setAttribute("aria-label", "Language");
-    bar.style.cssText =
-      "display:flex;justify-content:flex-end;gap:10px;max-width:780px;margin:0 auto;padding:12px 24px 0;font-size:0.78rem;";
+    if (slot) {
+      bar.className = "lang-switcher";
+      bar.style.cssText =
+        "display:flex;align-items:center;justify-content:center;gap:8px;font-size:0.78rem;";
+    } else {
+      bar.style.cssText =
+        "display:flex;justify-content:flex-end;gap:10px;max-width:780px;margin:0 auto;padding:12px 24px 0;font-size:0.78rem;";
+    }
 
     [
       { code: "pt-BR", label: "PT" },
@@ -357,14 +364,18 @@
       btn.dataset.langBtn = item.code;
       btn.textContent = item.label;
       btn.style.cssText =
-        "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 4px;";
+        "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;";
       btn.addEventListener("click", function () {
         setLocale(item.code);
       });
       bar.appendChild(btn);
     });
 
-    document.body.prepend(bar);
+    if (slot) {
+      slot.replaceChildren(bar);
+    } else {
+      document.body.prepend(bar);
+    }
     applyDOM();
   }
 

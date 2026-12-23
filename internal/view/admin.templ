@@ -67,6 +67,7 @@ templ adminSidebar(locale string) {
 				@IconArrowLeft()
 				<span data-i18n="admin.back">{ i18n.T(locale, "admin.back") }</span>
 			</a>
+			<div id="lang-switcher-slot" class="sidebar-lang-slot"></div>
 			<div class="sidebar-account">
 				<div class="account-meta">
 					<span id="admin-user-name" class="account-name">{ i18n.T(locale, "admin.administrator") }</span>
