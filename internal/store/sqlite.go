@@ -6,15 +6,14 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 
 	"software.drimotta.dev/repertorio/internal/song"
@@ -394,11 +393,11 @@ func (s *SQLiteStore) getByID(ctx context.Context, id string) (song.Song, error)
 	return item, nil
 }
 
-// newID generates a random 128-bit hex identifier.
+// newID generates a time-ordered UUIDv7 identifier (RFC 9562).
 func newID() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("generate id: %w", err)
+	id, err := uuid.NewV7()
+	if err != nil {
+		return "", fmt.Errorf("generate uuidv7: %w", err)
 	}
-	return hex.EncodeToString(b[:]), nil
+	return id.String(), nil
 }

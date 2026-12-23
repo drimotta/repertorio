@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 )
@@ -158,5 +160,23 @@ func TestSQLiteStore_Details(t *testing.T) {
 	}
 	if fetched.Lyrics != "Letra de exemplo..." || fetched.Notes != "Entrar com violão" {
 		t.Fatalf("unexpected fetched text fields: %+v", fetched)
+	}
+}
+
+func TestSQLiteStore_CreateUsesUUIDv7(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := newTestStore(t)
+
+	created, err := s.Create(ctx, song.CreateInput{Name: "UUIDv7 Song", Duration: "02:30", Key: "C"})
+	if err != nil {
+		t.Fatalf("Create failed: %v", err)
+	}
+	parsed, err := uuid.Parse(created.ID)
+	if err != nil {
+		t.Fatalf("expected valid UUID, got %q: %v", created.ID, err)
+	}
+	if parsed.Version() != 7 {
+		t.Fatalf("expected UUID version 7, got version %d (%q)", parsed.Version(), created.ID)
 	}
 }
