@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 
 	"software.drimotta.dev/repertorio/internal/i18n"
+	"software.drimotta.dev/repertorio/internal/mailer"
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 	"software.drimotta.dev/repertorio/internal/view"
@@ -40,17 +41,23 @@ type Server struct {
 	repo          Repository
 	authRepo      AuthRepository
 	adminRepo     AdminRepository
+	resetRepo     PasswordResetRepository
+	mailer        mailer.Sender
+	baseURL       string
+	resetLimiter  *resetRateLimiter
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
 	assets        *AssetManifest
 }
 
-// New creates a new Server instance. If repo also implements AuthRepository or
-// AdminRepository, authentication and admin endpoints are enabled automatically.
+// New creates a new Server instance. If repo also implements AuthRepository,
+// AdminRepository, or PasswordResetRepository, those endpoints are enabled
+// automatically.
 func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
+		resetLimiter:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
 		secureCookies: true,
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),
@@ -61,6 +68,23 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	if adm, ok := repo.(AdminRepository); ok {
 		s.adminRepo = adm
 	}
+	if pr, ok := repo.(PasswordResetRepository); ok {
+		s.resetRepo = pr
+	}
+	return s
+}
+
+// WithMailer configures the transactional email sender used for password
+// recovery emails.
+func (s *Server) WithMailer(m mailer.Sender) *Server {
+	s.mailer = m
+	return s
+}
+
+// WithBaseURL configures the canonical public origin (e.g.
+// https://repertorio.drimotta.dev) used when generating password reset links.
+func (s *Server) WithBaseURL(baseURL string) *Server {
+	s.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	return s
 }
 
@@ -84,6 +108,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.HandleFunc("POST /api/auth/forgot-password", s.handleForgotPassword)
+	mux.HandleFunc("POST /api/auth/reset-password", s.handleResetPassword)
 
 	mux.HandleFunc("GET /api/songs", s.requireAuth(s.handleListSongs))
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
