@@ -93,6 +93,82 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/songs", s.requireAdmin(s.handleAdminCreateSong))
 	mux.HandleFunc("PUT /api/admin/songs/{id}", s.requireAdmin(s.handleAdminUpdateSong))
 	mux.HandleFunc("DELETE /api/admin/songs/{id}", s.requireAdmin(s.handleAdminDeleteSong))
+
+	mux.HandleFunc("GET /api/admin/invites", s.requireAdmin(s.handleAdminListInvites))
+	mux.HandleFunc("POST /api/admin/invites", s.requireAdmin(s.handleAdminCreateInvite))
+	mux.HandleFunc("DELETE /api/admin/invites/{token}", s.requireAdmin(s.handleAdminExpireInvite))
+}
+
+// handleAdminListInvites returns all pending (unused, unexpired) invite tokens.
+func (s *Server) handleAdminListInvites(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.inviteRepo.(*store.SQLiteStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		return
+	}
+	items, err := st.ListPendingInvites(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "", "Failed to load pending invites.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"invites": items})
+}
+
+// handleAdminExpireInvite immediately expires a pending invite token by hand.
+func (s *Server) handleAdminExpireInvite(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.inviteRepo.(*store.SQLiteStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		return
+	}
+	token := r.PathValue("token")
+	if err := st.ExpireInvite(r.Context(), token); err != nil {
+		if errors.Is(err, store.ErrInviteNotFound) {
+			writeError(w, http.StatusNotFound, "", "Invite not found.")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "", "Failed to expire invite.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleAdminCreateInvite generates a new random 6-character invite link,
+// optionally bound to an existing band or pre-filled email address.
+func (s *Server) handleAdminCreateInvite(w http.ResponseWriter, r *http.Request) {
+	if s.inviteRepo == nil {
+		writeError(w, http.StatusNotImplemented, "", "Invites not configured.")
+		return
+	}
+	var payload struct {
+		BandID string `json:"bandId"`
+		Email  string `json:"email"`
+	}
+	if r.Body != nil {
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+	}
+	st, ok := s.inviteRepo.(*store.SQLiteStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		return
+	}
+	var createdBy string
+	if u, ok := s.currentUser(r); ok {
+		createdBy = u.ID
+	}
+	inv, err := st.CreateInviteBy(r.Context(), payload.BandID, payload.Email, createdBy, 0)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"token":     inv.Token,
+		"url":       "/signup/" + inv.Token,
+		"bandId":    inv.BandID,
+		"bandName":  inv.BandName,
+		"email":     inv.Email,
+		"expiresAt": inv.ExpiresAt,
+	})
 }
 
 // requireAdmin enforces that the request belongs to an authenticated user with

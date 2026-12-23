@@ -35,11 +35,18 @@ type Repository interface {
 	ResetDemo(ctx context.Context) error
 }
 
+// BandSongRepository is optionally implemented by repositories that support
+// scoping song listings to a specific band.
+type BandSongRepository interface {
+	ListByBand(ctx context.Context, bandID string) ([]song.Song, error)
+}
+
 // Server wires HTTP routes to a Repository and static web asset filesystem.
 type Server struct {
 	repo          Repository
 	authRepo      AuthRepository
 	adminRepo     AdminRepository
+	inviteRepo    InviteRepository
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
@@ -60,6 +67,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if adm, ok := repo.(AdminRepository); ok {
 		s.adminRepo = adm
+	}
+	if inv, ok := repo.(InviteRepository); ok {
+		s.inviteRepo = inv
 	}
 	return s
 }
@@ -84,6 +94,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.HandleFunc("POST /api/auth/signup/{token}", s.handleSignupSubmit)
+	mux.HandleFunc("POST /api/invites", s.requireAuth(s.handleCreateBandMateInvite))
 
 	mux.HandleFunc("GET /api/songs", s.requireAuth(s.handleListSongs))
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
@@ -98,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
+	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
@@ -143,7 +156,28 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
-	items, err := s.repo.List(r.Context())
+	var (
+		items []song.Song
+		err   error
+	)
+	if br, ok := s.repo.(BandSongRepository); ok && s.authRequired && s.authRepo != nil {
+		if user, ok := s.currentUser(r); ok {
+			bands, berr := s.authRepo.ListBandsForUser(r.Context(), user.ID)
+			if berr != nil {
+				writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
+				return
+			}
+			if len(bands) == 0 {
+				items = []song.Song{}
+			} else {
+				items, err = br.ListByBand(r.Context(), bands[0].ID)
+			}
+		} else {
+			items = []song.Song{}
+		}
+	} else {
+		items, err = s.repo.List(r.Context())
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
 		return
