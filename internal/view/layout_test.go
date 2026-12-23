@@ -26,23 +26,24 @@ func renderComponent(t *testing.T, c templ.Component) string {
 func TestLayout(t *testing.T) {
 	t.Parallel()
 
-	// Wrap a simple child fragment to verify Layout renders both head metadata
-	// and slotted body content alongside deferred scripts.
+	// Wrap a simple child fragment to verify Layout renders locale, head
+	// metadata, Font Awesome stylesheet, slotted body content, and scripts.
 	child := templ.Raw(`<main id="probe">hello</main>`)
 	ctx := templ.WithChildren(context.Background(), child)
 
 	var buf bytes.Buffer
-	if err := view.Layout("Teste — Repertório", "/i18n.js", "/app.js").Render(ctx, &buf); err != nil {
+	if err := view.Layout("en", "Test — Repertoire", "/i18n.js", "/app.js").Render(ctx, &buf); err != nil {
 		t.Fatalf("Layout.Render failed: %v", err)
 	}
 	html := buf.String()
 
 	required := []string{
 		"<!doctype html>",
-		`<html lang="pt-BR">`,
+		`<html lang="en">`,
 		`<meta charset="UTF-8">`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1.0">`,
-		`<title>Teste — Repertório</title>`,
+		`<title>Test — Repertoire</title>`,
+		`font-awesome`,
 		`<link rel="stylesheet" href="/styles.css">`,
 		`<main id="probe">hello</main>`,
 		`<script defer src="/i18n.js"></script>`,
@@ -61,38 +62,27 @@ func TestIcons(t *testing.T) {
 	cases := []struct {
 		name      string
 		component templ.Component
-		wants     []string
+		wantClass string
 	}{
-		{
-			name:      "IconPlus",
-			component: view.IconPlus(22, "2"),
-			wants:     []string{`<svg`, `width="22"`, `height="22"`, `stroke-width="2"`, `<line`},
-		},
-		{
-			name:      "IconChevronDown",
-			component: view.IconChevronDown(),
-			wants:     []string{`<svg`, `aria-hidden="true"`, `<polyline points="4 6 8 10 12 6">`},
-		},
-		{
-			name:      "IconTrash",
-			component: view.IconTrash(),
-			wants:     []string{`<svg`, `aria-hidden="true"`, `<path d="M4 7h16">`},
-		},
-		{
-			name:      "IconGoogleDrive",
-			component: view.IconGoogleDrive(),
-			wants:     []string{`<svg`, `aria-hidden="true"`, `<path d="M8.5 4h7l6.5 11-3.5 6h-13L2 15 8.5 4z">`},
-		},
+		{"IconPlus", view.IconPlus(), "fa-solid fa-plus"},
+		{"IconChevronDown", view.IconChevronDown(), "fa-solid fa-chevron-down"},
+		{"IconTrash", view.IconTrash(), "fa-regular fa-trash-can"},
+		{"IconGoogleDrive", view.IconGoogleDrive(), "fa-brands fa-google-drive"},
+		{"IconArrowUp", view.IconArrowUp(), "fa-solid fa-arrow-up"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			out := renderComponent(t, tc.component)
-			for _, want := range tc.wants {
-				if !strings.Contains(out, want) {
-					t.Errorf("%s output missing %q\ngot: %s", tc.name, want, out)
-				}
+			if !strings.Contains(out, tc.wantClass) {
+				t.Errorf("%s output missing class %q\ngot: %s", tc.name, tc.wantClass, out)
+			}
+			if !strings.Contains(out, `aria-hidden="true"`) {
+				t.Errorf("%s output missing aria-hidden=\"true\"\ngot: %s", tc.name, out)
+			}
+			if strings.Contains(out, "<svg") {
+				t.Errorf("%s should use Font Awesome instead of hand-drawn SVG\ngot: %s", tc.name, out)
 			}
 		})
 	}

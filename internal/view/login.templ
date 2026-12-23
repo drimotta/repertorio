@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// LoginPage renders the authentication view for Repertório localized for
+// locale.
+//
+// Styling is handled via dedicated login-* classes in styles.css rather than
+// inline style attributes to keep markup maintainable and CSP-friendly.
+templ LoginPage(locale string) {
+	@Layout(locale, i18n.T(locale, "login.page_title"), "/i18n.js", "/login.js") {
+		<main class="page login-page">
+			<header class="page-header login-header">
+				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
+			</header>
+			<form id="login-form" class="details-card login-card" novalidate>
+				<div class="login-fields">
+					<div>
+						<label for="login-email" class="details-label" data-i18n="login.email">{ i18n.T(locale, "login.email") }</label>
+						<input
+							id="login-email"
+							name="email"
+							type="email"
+							required
+							autocomplete="email"
+							placeholder={ i18n.T(locale, "login.email_placeholder") }
+							class="details-input login-input"
+						/>
+					</div>
+					<div>
+						<label for="login-password" class="details-label" data-i18n="login.password">{ i18n.T(locale, "login.password") }</label>
+						<input
+							id="login-password"
+							name="password"
+							type="password"
+							required
+							autocomplete="current-password"
+							placeholder="••••••••"
+							class="details-input login-input"
+						/>
+					</div>
+					<p id="login-error" class="composer-feedback login-error" role="alert" aria-live="polite"></p>
+					<button type="submit" id="login-submit" class="save-button login-submit" data-i18n="login.submit">
+						{ i18n.T(locale, "login.submit") }
+					</button>
+				</div>
+			</form>
+		</main>
+	}
+}

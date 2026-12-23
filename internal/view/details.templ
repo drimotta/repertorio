@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// DetailsPage renders the song details editor localized for locale and modeled
+// after docs/details.jpg and docs/google-drive-dropdown.jpg, including cover
+// attribution, musical metadata, streaming/Drive links, lyrics, notes, and
+// attachments.
+templ DetailsPage(locale string) {
+	@Layout(locale, i18n.T(locale, "details.page_title"), "/i18n.js", "/store.js", "/details.js") {
+		<main class="page details-page">
+			@detailsHeader(locale)
+			<form id="details-form" class="details-card" novalidate>
+				@detailsTopRow(locale)
+				@detailsMetaRow(locale)
+				@detailsLinksRow(locale)
+				@detailsBody(locale)
+			</form>
+		</main>
+	}
+}
+
+// detailsHeader renders the navigation link back to the main repertoire sheet,
+// the page title, and the save status/button group.
+templ detailsHeader(locale string) {
+	<header class="page-header details-header">
+		<div class="details-title-group">
+			<a href="/" class="back-link" aria-label={ i18n.T(locale, "details.back_aria") } data-i18n="details.back">{ i18n.T(locale, "details.back") }</a>
+			<h1 class="page-title" data-i18n="details.title">{ i18n.T(locale, "details.title") }</h1>
+		</div>
+		<div class="details-actions">
+			<span id="save-status" class="page-meta" aria-live="polite"></span>
+			<button type="button" id="save-details-btn" class="save-button" data-i18n="details.save">{ i18n.T(locale, "details.save") }</button>
+		</div>
+	</header>
+}
+
+// detailsTopRow renders Row 1 of the details card: song title and cover
+// toggle with conditional original-artist input.
+templ detailsTopRow(locale string) {
+	<div class="details-row details-row--top">
+		<div class="details-cell details-cell--name">
+			<label for="detail-name" class="sr-only">{ i18n.T(locale, "composer.name_label") }</label>
+			<input
+				id="detail-name"
+				type="text"
+				class="details-input details-input--title"
+				placeholder={ i18n.T(locale, "composer.name_label") }
+				autocomplete="off"
+			/>
+		</div>
+		<div class="details-cell details-cell--cover" id="cover-cell">
+			<label class="cover-toggle">
+				<input type="checkbox" id="detail-is-cover"/>
+				<span data-i18n="details.cover">{ i18n.T(locale, "details.cover") }</span>
+			</label>
+			<div class="cover-artist-wrap" id="cover-artist-wrap" hidden>
+				<input
+					id="detail-cover-artist"
+					type="text"
+					class="details-input"
+					placeholder={ i18n.T(locale, "details.cover_artist_placeholder") }
+					autocomplete="off"
+				/>
+				<button
+					type="button"
+					id="clear-cover-btn"
+					class="delete-button"
+					title={ i18n.T(locale, "details.clear_artist") }
+					aria-label={ i18n.T(locale, "details.clear_artist") }
+				>
+					@IconTrash()
+				</button>
+			</div>
+		</div>
+	</div>
+}
+
+// detailsMetaRow renders Row 2 of the details card: duration, BPM, musical
+// key (backed by a client-populated datalist), and instrument tuning.
+templ detailsMetaRow(locale string) {
+	<div class="details-row details-row--meta">
+		<div class="details-cell">
+			<label for="detail-duration" class="sr-only">{ i18n.T(locale, "composer.duration_label") }</label>
+			<input
+				id="detail-duration"
+				type="text"
+				class="details-input details-input--center details-input--tabular"
+				placeholder="00:00"
+				maxlength="5"
+				inputmode="numeric"
+				autocomplete="off"
+			/>
+		</div>
+		<div class="details-cell details-cell--bpm">
+			<label for="detail-bpm" class="sr-only">{ i18n.T(locale, "details.bpm_label") }</label>
+			<input
+				id="detail-bpm"
+				type="text"
+				class="details-input details-input--center details-input--tabular"
+				placeholder="120"
+				maxlength="4"
+				inputmode="numeric"
+				autocomplete="off"
+			/>
+			<span class="unit-label">bpm</span>
+		</div>
+		<div class="details-cell">
+			<label for="detail-key" class="sr-only">{ i18n.T(locale, "composer.key_label") }</label>
+			<input
+				id="detail-key"
+				type="text"
+				class="details-input details-input--center"
+				placeholder={ i18n.T(locale, "details.key_placeholder") }
+				autocomplete="off"
+				list="details-key-list"
+			/>
+			<datalist id="details-key-list"></datalist>
+		</div>
+		<div class="details-cell">
+			<label for="detail-tuning" class="sr-only">{ i18n.T(locale, "details.tuning_label") }</label>
+			<input
+				id="detail-tuning"
+				type="text"
+				class="details-input details-input--center"
+				placeholder="Drop F#"
+				autocomplete="off"
+			/>
+		</div>
+	</div>
+}
+
+// detailsLinksRow renders Row 3 of the details card: streaming URL input with
+// quick-open link and the Google Drive attachment category menu.
+templ detailsLinksRow(locale string) {
+	<div class="details-row details-row--links">
+		<div class="details-cell details-cell--streaming">
+			<label for="detail-streaming" class="sr-only">{ i18n.T(locale, "details.streaming_label") }</label>
+			<input
+				id="detail-streaming"
+				type="url"
+				class="details-input"
+				placeholder={ i18n.T(locale, "details.streaming_label") }
+				autocomplete="off"
+			/>
+			<a id="streaming-open-link" class="streaming-open" href="#" target="_blank" rel="noopener noreferrer" hidden title={ i18n.T(locale, "details.open_link") }>↗</a>
+		</div>
+		<div class="details-cell details-cell--gdrive">
+			<div class="gdrive-menu-wrap">
+				<button type="button" id="gdrive-btn" class="gdrive-button" aria-haspopup="menu" aria-expanded="false">
+					@IconGoogleDrive()
+					<span>GDRIVE</span>
+				</button>
+				<div id="gdrive-dropdown" class="gdrive-dropdown" role="menu" hidden>
+					@gdriveMenuItem(locale, "tab/partitura", "details.tab_sheet")
+					@gdriveMenuItem(locale, "gravação", "details.recording")
+					@gdriveMenuItem(locale, "ideias", "details.ideas")
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+// gdriveMenuItem renders a single category choice inside the Google Drive
+// attachment menu. data-category keeps the canonical Portuguese identifier
+// expected by the API while the visible label is translated via go-i18n/v2.
+templ gdriveMenuItem(locale, category, i18nKey string) {
+	<button type="button" class="gdrive-item" role="menuitem" data-category={ category }>
+		@IconArrowUp()
+		<span data-i18n={ i18nKey }>{ i18n.T(locale, i18nKey) }</span>
+	</button>
+}
+
+// detailsBody renders Row 4 of the details card: the lyrics textarea on the
+// left and the stacked notes and attachments panes on the right.
+templ detailsBody(locale string) {
+	<div class="details-body">
+		<div class="details-pane details-pane--lyrics">
+			<label for="detail-lyrics" class="details-label" data-i18n="details.lyrics">{ i18n.T(locale, "details.lyrics") }</label>
+			<textarea
+				id="detail-lyrics"
+				class="details-textarea"
+				placeholder={ i18n.T(locale, "details.lyrics_placeholder") }
+			></textarea>
+		</div>
+		<div class="details-pane details-pane--side">
+			<div class="details-subpane details-subpane--notes">
+				<label for="detail-notes" class="details-label" data-i18n="details.notes">{ i18n.T(locale, "details.notes") }</label>
+				<textarea
+					id="detail-notes"
+					class="details-textarea"
+					placeholder={ i18n.T(locale, "details.notes_placeholder") }
+				></textarea>
+			</div>
+			<div class="details-subpane details-subpane--attachments">
+				<h2 class="details-label" data-i18n="details.attachments">{ i18n.T(locale, "details.attachments") }</h2>
+				<ul id="attachments-list" class="attachments-list"></ul>
+			</div>
+		</div>
+	</div>
+}

@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package view provides type-safe templ HTML layouts, icons, and page
-// components for the Repertório web application.
+// Package view provides type-safe templ HTML layouts, Font Awesome icon
+// helpers, and localized page components for the Repertório web application.
 package view
 
 // Layout renders the shared HTML5 document shell for all Repertório pages,
-// including common metadata, the global stylesheet, slotted page content, and
-// page-specific deferred scripts.
+// including the resolved document language, Font Awesome icon stylesheet,
+// global app styles, slotted page content, and deferred page scripts.
 //
 // Asset paths are root-relative ("/styles.css", "/app.js", etc.) so pages
 // served on any clean route ("/", "/details", "/login") resolve static assets
 // consistently without depending on relative URL depth.
-templ Layout(title string, scripts ...string) {
+templ Layout(locale, title string, scripts ...string) {
 	<!DOCTYPE html>
-	<html lang="pt-BR">
+	<html lang={ locale }>
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<title>{ title }</title>
+			<link
+				rel="stylesheet"
+				href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+				crossorigin="anonymous"
+				referrerpolicy="no-referrer"
+			/>
 			<link rel="stylesheet" href="/styles.css"/>
 		</head>
 		<body>
