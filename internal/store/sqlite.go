@@ -184,6 +184,27 @@ func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 	}
 	defer rows.Close()
 
+	return scanSongs(rows)
+}
+
+// ListByBand returns all songs belonging to bandID ordered by position.
+func (s *SQLiteStore) ListByBand(ctx context.Context, bandID string) ([]song.Song, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT id, band_id, name, duration, key_sig, position
+		FROM songs
+		WHERE band_id = ?
+		ORDER BY position ASC, created_at ASC
+	`, bandID)
+	if err != nil {
+		return nil, fmt.Errorf("list songs by band: %w", err)
+	}
+	defer rows.Close()
+
+	return scanSongs(rows)
+}
+
+func scanSongs(rows *sql.Rows) ([]song.Song, error) {
+
 	out := make([]song.Song, 0)
 	for rows.Next() {
 		var item song.Song
