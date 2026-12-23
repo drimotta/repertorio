@@ -17,8 +17,8 @@ func TestIndexPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Repertório</title>`,
 		`<link rel="stylesheet" href="/styles.css">`,
-		`fa-solid fa-plus`,
-		`fa-solid fa-chevron-down`,
+		`icon-plus`,
+		`icon-chevron-down`,
 		`id="repertoire-meta"`,
 		`id="song-composer"`,
 		`id="composer-trigger"`,
@@ -47,8 +47,8 @@ func TestIndexPage(t *testing.T) {
 			t.Errorf("IndexPage(pt-BR) missing %q", want)
 		}
 	}
-	if strings.Contains(ptHTML, "<svg") {
-		t.Errorf("IndexPage should use Font Awesome icons instead of hand-drawn SVGs")
+	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
+		t.Errorf("IndexPage should use inline SVG icons instead of Font Awesome")
 	}
 
 	enHTML := renderComponent(t, view.IndexPage("en"))
@@ -67,8 +67,8 @@ func TestDetailsPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Detalhes — Repertório</title>`,
 		`<a href="/" class="back-link"`,
-		`fa-regular fa-trash-can`,
-		`fa-brands fa-google-drive`,
+		`icon-trash`,
+		`icon-gdrive`,
 		`id="save-status"`,
 		`id="save-details-btn"`,
 		`id="details-form"`,
@@ -105,8 +105,8 @@ func TestDetailsPage(t *testing.T) {
 	if strings.Contains(ptHTML, "index.html") {
 		t.Errorf("DetailsPage should link to clean route '/', not index.html")
 	}
-	if strings.Contains(ptHTML, "<svg") {
-		t.Errorf("DetailsPage should use Font Awesome icons instead of hand-drawn SVGs")
+	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
+		t.Errorf("DetailsPage should use inline SVG icons instead of Font Awesome")
 	}
 
 	enHTML := renderComponent(t, view.DetailsPage("en"))
@@ -147,6 +147,38 @@ func TestLoginPage(t *testing.T) {
 	for _, want := range []string{`<html lang="es">`, `<title>Iniciar sesión — Repertorio</title>`, `Correo`, `Contraseña`} {
 		if !strings.Contains(esHTML, want) {
 			t.Errorf("LoginPage(es) missing localized text %q", want)
+		}
+	}
+}
+
+func TestAdminPage(t *testing.T) {
+	t.Parallel()
+
+	ptHTML := renderComponent(t, view.AdminPage("pt-BR"))
+	for _, want := range []string{
+		`<html lang="pt-BR">`,
+		`<title>Admin — Repertório</title>`,
+		`<link rel="stylesheet" href="/styles.css">`,
+		`<link rel="stylesheet" href="/admin.css">`,
+		`<script defer src="/i18n.js"></script>`,
+		`<script defer src="/admin.js"></script>`,
+		`id="admin-shell"`,
+		`id="section-users"`,
+		`id="section-bands"`,
+		`id="section-songs"`,
+	} {
+		if !strings.Contains(ptHTML, want) {
+			t.Errorf("AdminPage(pt-BR) missing %q", want)
+		}
+	}
+	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
+		t.Errorf("AdminPage should not reference Font Awesome")
+	}
+
+	enHTML := renderComponent(t, view.AdminPage("en"))
+	for _, want := range []string{`<html lang="en">`, `<title>Admin — Repertoire</title>`, `Overview`, `New band`, `New user`} {
+		if !strings.Contains(enHTML, want) {
+			t.Errorf("AdminPage(en) missing localized text %q", want)
 		}
 	}
 }

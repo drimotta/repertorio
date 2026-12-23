@@ -520,7 +520,7 @@
 
     document.getElementById("admin-logout-btn").addEventListener("click", async function () {
       await api("POST", "/api/auth/logout");
-      global.location.href = "/login.html";
+      global.location.href = "/login";
     });
 
     // Filters & search

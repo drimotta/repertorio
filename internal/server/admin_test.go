@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -99,8 +100,8 @@ func TestServer_AdminReturns404ForNonAdmins(t *testing.T) {
 	if adminPageRec.Code != http.StatusOK {
 		t.Fatalf("admin GET /admin = %d, want 200", adminPageRec.Code)
 	}
-	if adminPageRec.Body.String() != "admin-ui" {
-		t.Fatalf("admin GET /admin body = %q, want %q", adminPageRec.Body.String(), "admin-ui")
+	if !strings.Contains(adminPageRec.Body.String(), `id="admin-shell"`) {
+		t.Fatalf("admin GET /admin body missing admin-shell")
 	}
 
 	statsReq := httptest.NewRequest(http.MethodGet, "/api/admin/stats", nil)

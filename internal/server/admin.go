@@ -6,14 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
-	"mime"
 	"net/http"
-	"path/filepath"
+	"strings"
 
 	"software.drimotta.dev/repertorio/internal/auth"
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
+	"software.drimotta.dev/repertorio/internal/view"
 )
 
 // AdminRepository defines the maintenance CRUD operations exposed under
@@ -40,17 +39,40 @@ type AdminRepository interface {
 	AdminDeleteSong(ctx context.Context, id string) error
 }
 
-// registerAdminRoutes mounts the /admin UI, its dedicated static assets, and
-// all /api/admin/* CRUD endpoints behind requireAdmin (which returns 404 for
-// unauthenticated or non-admin callers).
+// registerAdminRoutes mounts the templ-rendered /admin UI, its dedicated
+// static assets (both logical and fingerprinted paths), and all /api/admin/*
+// CRUD endpoints behind requireAdmin (returning 404 for non-admins).
 func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /admin", s.requireAdmin(s.handleAdminAsset("admin.html")))
-	mux.HandleFunc("GET /admin/", s.requireAdmin(s.handleAdminAsset("admin.html")))
-	// Explicitly shadow admin static assets so the root FileServer cannot leak
-	// them to unauthenticated or non-admin requests.
-	mux.HandleFunc("GET /admin.html", s.requireAdmin(s.handleAdminAsset("admin.html")))
-	mux.HandleFunc("GET /admin.js", s.requireAdmin(s.handleAdminAsset("admin.js")))
-	mux.HandleFunc("GET /admin.css", s.requireAdmin(s.handleAdminAsset("admin.css")))
+	mux.HandleFunc("GET /admin", s.requireAdmin(s.handleAdminPage))
+	mux.HandleFunc("GET /admin/", s.requireAdmin(s.handleAdminPage))
+	// Clean routes only: /admin.html is never exposed.
+	mux.HandleFunc("GET /admin.html", http.NotFound)
+
+	// Gate both logical and fingerprinted admin assets behind requireAdmin so
+	// the root FileServer cannot leak them to unauthenticated or non-admin callers.
+	if s.staticFS != nil {
+		assetServer := s.assets.Middleware(http.FileServer(http.FS(s.staticFS)))
+		adminAssetHandler := s.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
+			assetServer.ServeHTTP(w, r)
+		})
+		seen := make(map[string]struct{})
+		for _, logical := range []string{"/admin.js", "/admin.css"} {
+			paths := []string{logical}
+			if resolved := s.assets.URL(logical); resolved != "" {
+				if idx := strings.IndexByte(resolved, '?'); idx >= 0 {
+					resolved = resolved[:idx]
+				}
+				paths = append(paths, resolved)
+			}
+			for _, p := range paths {
+				if _, dup := seen[p]; dup {
+					continue
+				}
+				seen[p] = struct{}{}
+				mux.HandleFunc("GET "+p, adminAssetHandler)
+			}
+		}
+	}
 
 	mux.HandleFunc("GET /api/admin/stats", s.requireAdmin(s.handleAdminStats))
 
@@ -92,24 +114,9 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// handleAdminAsset serves a single embedded admin asset file from staticFS.
-func (s *Server) handleAdminAsset(filename string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if s.staticFS == nil {
-			http.NotFound(w, r)
-			return
-		}
-		data, err := fs.ReadFile(s.staticFS, filename)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		if ct := mime.TypeByExtension(filepath.Ext(filename)); ct != "" {
-			w.Header().Set("Content-Type", ct)
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(data)
-	}
+// handleAdminPage renders the localized templ AdminPage for authenticated admins.
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.AdminPage(s.requestLocale(r)))
 }
 
 func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {

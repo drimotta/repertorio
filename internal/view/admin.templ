@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// AdminPage renders the shadcn-inspired /admin maintenance panel localized for
+// locale using Repertório's shared DocumentShell, fingerprinted assets, and
+// Lucide-style inline SVG icons.
+templ AdminPage(locale string) {
+	@DocumentShell(locale, i18n.T(locale, "admin.page_title"), "admin-body", []string{"/admin.css"}, "/i18n.js", "/admin.js") {
+		<div id="admin-shell" class="admin-shell">
+			@adminSidebar(locale)
+			<div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+			<div class="admin-main">
+				@adminTopbar(locale)
+				<main class="admin-content">
+					@adminOverviewSection(locale)
+					@adminUsersSection(locale)
+					@adminBandsSection(locale)
+					@adminSongsSection(locale)
+				</main>
+			</div>
+		</div>
+		@adminModals(locale)
+		<div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
+	}
+}
+
+// adminSidebar renders the collapsible navigation rail with entity counts,
+// back-to-app navigation, and the signed-in admin account summary.
+templ adminSidebar(locale string) {
+	<aside id="admin-sidebar" class="admin-sidebar" aria-label={ i18n.T(locale, "admin.nav_aria") }>
+		<div class="sidebar-brand">
+			<a href="/admin" class="sidebar-brand-link">
+				<span class="sidebar-brand-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</span>
+				<span class="badge badge-admin" data-i18n="admin.admin_badge">{ i18n.T(locale, "admin.admin_badge") }</span>
+			</a>
+			<button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" aria-label={ i18n.T(locale, "admin.close") }>
+				@IconClose()
+			</button>
+		</div>
+		<nav class="sidebar-nav">
+			<div class="sidebar-group-label" data-i18n="admin.maintenance">{ i18n.T(locale, "admin.maintenance") }</div>
+			<button type="button" class="nav-item is-active" data-section="overview">
+				@IconDashboard()
+				<span class="nav-label" data-i18n="admin.overview">{ i18n.T(locale, "admin.overview") }</span>
+			</button>
+			<button type="button" class="nav-item" data-section="users">
+				@IconUsers()
+				<span class="nav-label" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</span>
+				<span class="nav-count" id="nav-count-users">0</span>
+			</button>
+			<button type="button" class="nav-item" data-section="bands">
+				@IconMusic()
+				<span class="nav-label" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</span>
+				<span class="nav-count" id="nav-count-bands">0</span>
+			</button>
+			<button type="button" class="nav-item" data-section="songs">
+				@IconListMusic()
+				<span class="nav-label" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</span>
+				<span class="nav-count" id="nav-count-songs">0</span>
+			</button>
+		</nav>
+		<div class="sidebar-footer">
+			<a href="/" class="sidebar-back-link">
+				@IconArrowLeft()
+				<span data-i18n="admin.back">{ i18n.T(locale, "admin.back") }</span>
+			</a>
+			<div class="sidebar-account">
+				<div class="account-meta">
+					<span id="admin-user-name" class="account-name">{ i18n.T(locale, "admin.administrator") }</span>
+					<span id="admin-user-email" class="account-email"></span>
+				</div>
+				<button type="button" id="admin-logout-btn" class="icon-btn" title={ i18n.T(locale, "admin.logout") } aria-label={ i18n.T(locale, "admin.logout") }>
+					@IconLogOut()
+				</button>
+			</div>
+		</div>
+	</aside>
+}
+
+// adminTopbar renders the sticky top header with sidebar toggle, breadcrumb,
+// and global refresh button.
+templ adminTopbar(locale string) {
+	<header class="admin-topbar">
+		<div class="topbar-left">
+			<button type="button" id="sidebar-toggle-btn" class="icon-btn" aria-label={ i18n.T(locale, "admin.toggle_menu") }>
+				@IconPanelLeft()
+			</button>
+			<div class="topbar-breadcrumb">
+				<span class="crumb-root" data-i18n="admin.admin_badge">{ i18n.T(locale, "admin.admin_badge") }</span>
+				<span class="crumb-sep">/</span>
+				<span id="topbar-section-title" class="crumb-current">{ i18n.T(locale, "admin.overview") }</span>
+			</div>
+		</div>
+		<div class="topbar-actions">
+			<button type="button" id="refresh-all-btn" class="btn btn-outline btn-sm" title={ i18n.T(locale, "admin.refresh") }>
+				@IconRefresh()
+				<span data-i18n="admin.refresh">{ i18n.T(locale, "admin.refresh") }</span>
+			</button>
+		</div>
+	</header>
+}
+
+// adminOverviewSection renders KPI summary cards and recent users/bands panels.
+templ adminOverviewSection(locale string) {
+	<section id="section-overview" class="admin-section is-visible" aria-labelledby="overview-heading">
+		<div class="section-header">
+			<div>
+				<h1 id="overview-heading" class="section-title" data-i18n="admin.overview">{ i18n.T(locale, "admin.overview") }</h1>
+				<p class="section-subtitle" data-i18n="admin.overview_subtitle">{ i18n.T(locale, "admin.overview_subtitle") }</p>
+			</div>
+		</div>
+		<div class="kpi-grid">
+			<article class="kpi-card">
+				<div class="kpi-label" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</div>
+				<div class="kpi-value" id="stat-users">0</div>
+				<div class="kpi-meta"><span id="stat-admins">0</span> <span data-i18n="admin.stat_admins">{ i18n.T(locale, "admin.stat_admins") }</span></div>
+			</article>
+			<article class="kpi-card">
+				<div class="kpi-label" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</div>
+				<div class="kpi-value" id="stat-bands">0</div>
+				<div class="kpi-meta" data-i18n="admin.stat_bands_meta">{ i18n.T(locale, "admin.stat_bands_meta") }</div>
+			</article>
+			<article class="kpi-card">
+				<div class="kpi-label" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</div>
+				<div class="kpi-value" id="stat-songs">0</div>
+				<div class="kpi-meta" data-i18n="admin.songs_meta">{ i18n.T(locale, "admin.songs_meta") }</div>
+			</article>
+			<article class="kpi-card">
+				<div class="kpi-label" data-i18n="admin.sessions">{ i18n.T(locale, "admin.sessions") }</div>
+				<div class="kpi-value" id="stat-sessions">0</div>
+				<div class="kpi-meta" data-i18n="admin.sessions_meta">{ i18n.T(locale, "admin.sessions_meta") }</div>
+			</article>
+		</div>
+		<div class="overview-panels">
+			<div class="panel-card">
+				<div class="panel-card-header">
+					<h2 class="panel-card-title" data-i18n="admin.recent_users">{ i18n.T(locale, "admin.recent_users") }</h2>
+					<button type="button" class="btn btn-ghost btn-sm" data-jump="users" data-i18n="admin.view_all">{ i18n.T(locale, "admin.view_all") }</button>
+				</div>
+				<div id="overview-recent-users" class="mini-list"></div>
+			</div>
+			<div class="panel-card">
+				<div class="panel-card-header">
+					<h2 class="panel-card-title" data-i18n="admin.recent_bands">{ i18n.T(locale, "admin.recent_bands") }</h2>
+					<button type="button" class="btn btn-ghost btn-sm" data-jump="bands" data-i18n="admin.view_all_f">{ i18n.T(locale, "admin.view_all_f") }</button>
+				</div>
+				<div id="overview-recent-bands" class="mini-list"></div>
+			</div>
+		</div>
+	</section>
+}
+
+// adminUsersSection renders the filterable Users CRUD data table.
+templ adminUsersSection(locale string) {
+	<section id="section-users" class="admin-section" aria-labelledby="users-heading">
+		<div class="section-header">
+			<div>
+				<h1 id="users-heading" class="section-title" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</h1>
+				<p class="section-subtitle" data-i18n="admin.users_subtitle">{ i18n.T(locale, "admin.users_subtitle") }</p>
+			</div>
+			<button type="button" id="btn-new-user" class="btn btn-primary">
+				@IconPlus()
+				<span data-i18n="admin.new_user">{ i18n.T(locale, "admin.new_user") }</span>
+			</button>
+		</div>
+		<div class="table-toolbar">
+			<div class="search-wrap">
+				@IconSearch()
+				<input id="users-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_users") } data-i18n-placeholder="admin.search_users"/>
+			</div>
+			<div class="filter-pills" role="group" aria-label={ i18n.T(locale, "admin.filter_role_aria") }>
+				<button type="button" class="filter-pill is-active" data-user-filter="all" data-i18n="admin.all">{ i18n.T(locale, "admin.all") }</button>
+				<button type="button" class="filter-pill" data-user-filter="admin">Admins</button>
+				<button type="button" class="filter-pill" data-user-filter="regular" data-i18n="admin.regular_users">{ i18n.T(locale, "admin.regular_users") }</button>
+			</div>
+		</div>
+		<div class="table-card">
+			<div class="table-scroll">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th data-i18n="admin.name">{ i18n.T(locale, "admin.name") }</th>
+							<th data-i18n="admin.email">{ i18n.T(locale, "admin.email") }</th>
+							<th data-i18n="admin.phone">{ i18n.T(locale, "admin.phone") }</th>
+							<th data-i18n="admin.role">{ i18n.T(locale, "admin.role") }</th>
+							<th class="col-num" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</th>
+							<th data-i18n="admin.created_at">{ i18n.T(locale, "admin.created_at") }</th>
+							<th class="col-actions" data-i18n="admin.actions">{ i18n.T(locale, "admin.actions") }</th>
+						</tr>
+					</thead>
+					<tbody id="users-tbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</section>
+}
+
+// adminBandsSection renders the filterable Bands CRUD data table.
+templ adminBandsSection(locale string) {
+	<section id="section-bands" class="admin-section" aria-labelledby="bands-heading">
+		<div class="section-header">
+			<div>
+				<h1 id="bands-heading" class="section-title" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</h1>
+				<p class="section-subtitle" data-i18n="admin.bands_subtitle">{ i18n.T(locale, "admin.bands_subtitle") }</p>
+			</div>
+			<button type="button" id="btn-new-band" class="btn btn-primary">
+				@IconPlus()
+				<span data-i18n="admin.new_band">{ i18n.T(locale, "admin.new_band") }</span>
+			</button>
+		</div>
+		<div class="table-toolbar">
+			<div class="search-wrap">
+				@IconSearch()
+				<input id="bands-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_bands") } data-i18n-placeholder="admin.search_bands"/>
+			</div>
+		</div>
+		<div class="table-card">
+			<div class="table-scroll">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th data-i18n="admin.name">{ i18n.T(locale, "admin.name") }</th>
+							<th class="col-num" data-i18n="admin.members">{ i18n.T(locale, "admin.members") }</th>
+							<th class="col-num" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</th>
+							<th data-i18n="admin.created_at_f">{ i18n.T(locale, "admin.created_at_f") }</th>
+							<th class="col-actions" data-i18n="admin.actions">{ i18n.T(locale, "admin.actions") }</th>
+						</tr>
+					</thead>
+					<tbody id="bands-tbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</section>
+}
+
+// adminSongsSection renders the filterable band-scoped Songs CRUD data table.
+templ adminSongsSection(locale string) {
+	<section id="section-songs" class="admin-section" aria-labelledby="songs-heading">
+		<div class="section-header">
+			<div>
+				<h1 id="songs-heading" class="section-title" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</h1>
+				<p class="section-subtitle" data-i18n="admin.songs_subtitle">{ i18n.T(locale, "admin.songs_subtitle") }</p>
+			</div>
+			<button type="button" id="btn-new-song" class="btn btn-primary">
+				@IconPlus()
+				<span data-i18n="admin.new_song">{ i18n.T(locale, "admin.new_song") }</span>
+			</button>
+		</div>
+		<div class="table-toolbar">
+			<div class="search-wrap">
+				@IconSearch()
+				<input id="songs-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_songs") } data-i18n-placeholder="admin.search_songs"/>
+			</div>
+			<select id="songs-band-filter" class="toolbar-select" aria-label={ i18n.T(locale, "admin.filter_band_aria") }>
+				<option value="all" data-i18n="admin.all_bands">{ i18n.T(locale, "admin.all_bands") }</option>
+			</select>
+		</div>
+		<div class="table-card">
+			<div class="table-scroll">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th data-i18n="admin.name">{ i18n.T(locale, "admin.name") }</th>
+							<th data-i18n="admin.band">{ i18n.T(locale, "admin.band") }</th>
+							<th class="col-num" data-i18n="table.duration">{ i18n.T(locale, "table.duration") }</th>
+							<th data-i18n="admin.key">{ i18n.T(locale, "admin.key") }</th>
+							<th data-i18n="admin.type">{ i18n.T(locale, "admin.type") }</th>
+							<th class="col-num">BPM</th>
+							<th data-i18n="admin.tuning">{ i18n.T(locale, "admin.tuning") }</th>
+							<th class="col-actions" data-i18n="admin.actions">{ i18n.T(locale, "admin.actions") }</th>
+						</tr>
+					</thead>
+					<tbody id="songs-tbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</section>
+}
+
+// adminModals renders the dialogs for Users, Bands, Band Members, Songs, and
+// delete confirmation.
+templ adminModals(locale string) {
+	<div id="modal-user" class="modal-overlay" hidden>
+		<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
+			<div class="modal-header">
+				<h2 id="modal-user-title" class="modal-title">{ i18n.T(locale, "admin.new_user") }</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<form id="form-user" class="modal-form" novalidate>
+				<input type="hidden" id="user-id"/>
+				<div class="field">
+					<label for="user-name" class="field-label" data-i18n="admin.name">{ i18n.T(locale, "admin.name") }</label>
+					<input id="user-name" type="text" class="field-input" required placeholder="Ex: Maria Silva"/>
+				</div>
+				<div class="field">
+					<label for="user-email" class="field-label" data-i18n="admin.email">{ i18n.T(locale, "admin.email") }</label>
+					<input id="user-email" type="email" class="field-input" required placeholder={ i18n.T(locale, "login.email_placeholder") }/>
+				</div>
+				<div class="field">
+					<label for="user-phone" class="field-label"><span data-i18n="admin.phone">{ i18n.T(locale, "admin.phone") }</span> <span class="field-opt" data-i18n="admin.optional">{ i18n.T(locale, "admin.optional") }</span></label>
+					<input id="user-phone" type="text" class="field-input" placeholder="+55 11 99999-0000"/>
+				</div>
+				<div class="field">
+					<label for="user-password" class="field-label" id="user-password-label" data-i18n="admin.password">{ i18n.T(locale, "admin.password") }</label>
+					<input id="user-password" type="password" class="field-input" autocomplete="new-password" placeholder="••••••••"/>
+					<span id="user-password-hint" class="field-hint" data-i18n="admin.password_hint" hidden>{ i18n.T(locale, "admin.password_hint") }</span>
+				</div>
+				<label class="switch-row">
+					<input id="user-is-admin" type="checkbox" class="switch-input"/>
+					<span class="switch-copy">
+						<span class="switch-title" data-i18n="admin.administrator">{ i18n.T(locale, "admin.administrator") }</span>
+						<span class="switch-desc" data-i18n="admin.is_admin_desc">{ i18n.T(locale, "admin.is_admin_desc") }</span>
+					</span>
+				</label>
+				<p id="form-user-error" class="form-error" role="alert"></p>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
+					<button type="submit" class="btn btn-primary" id="form-user-submit" data-i18n="admin.save">{ i18n.T(locale, "admin.save") }</button>
+				</div>
+			</form>
+		</div>
+	</div>
+	<div id="modal-band" class="modal-overlay" hidden>
+		<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-band-title">
+			<div class="modal-header">
+				<h2 id="modal-band-title" class="modal-title">{ i18n.T(locale, "admin.new_band") }</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<form id="form-band" class="modal-form" novalidate>
+				<input type="hidden" id="band-id"/>
+				<div class="field">
+					<label for="band-name" class="field-label" data-i18n="admin.band_name">{ i18n.T(locale, "admin.band_name") }</label>
+					<input id="band-name" type="text" class="field-input" required placeholder="Ex: Os Mutantes"/>
+				</div>
+				<div class="field" id="band-owner-field">
+					<label for="band-owner" class="field-label"><span data-i18n="admin.band_owner_opt">{ i18n.T(locale, "admin.band_owner_opt") }</span> <span class="field-opt" data-i18n="admin.optional">{ i18n.T(locale, "admin.optional") }</span></label>
+					<select id="band-owner" class="field-input">
+						<option value="" data-i18n="admin.none">{ i18n.T(locale, "admin.none") }</option>
+					</select>
+				</div>
+				<p id="form-band-error" class="form-error" role="alert"></p>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
+					<button type="submit" class="btn btn-primary" data-i18n="admin.save">{ i18n.T(locale, "admin.save") }</button>
+				</div>
+			</form>
+		</div>
+	</div>
+	<div id="modal-members" class="modal-overlay" hidden>
+		<div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="modal-members-title">
+			<div class="modal-header">
+				<div>
+					<h2 id="modal-members-title" class="modal-title" data-i18n="admin.members_title">{ i18n.T(locale, "admin.members_title") }</h2>
+					<p id="modal-members-subtitle" class="modal-subtitle"></p>
+				</div>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<div class="modal-body-pad">
+				<form id="form-add-member" class="add-member-row">
+					<select id="member-user-select" class="field-input" required aria-label={ i18n.T(locale, "admin.users") }></select>
+					<select id="member-role-select" class="field-input member-role-select" aria-label={ i18n.T(locale, "admin.role") }>
+						<option value="member" data-i18n="admin.member">{ i18n.T(locale, "admin.member") }</option>
+						<option value="owner" data-i18n="admin.owner">{ i18n.T(locale, "admin.owner") }</option>
+					</select>
+					<button type="submit" class="btn btn-primary btn-sm" data-i18n="admin.add">{ i18n.T(locale, "admin.add") }</button>
+				</form>
+				<p id="form-members-error" class="form-error" role="alert"></p>
+				<div id="members-list" class="members-list"></div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
+			</div>
+		</div>
+	</div>
+	<div id="modal-song" class="modal-overlay" hidden>
+		<div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="modal-song-title">
+			<div class="modal-header">
+				<h2 id="modal-song-title" class="modal-title">{ i18n.T(locale, "admin.new_song") }</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<form id="form-song" class="modal-form" novalidate>
+				<input type="hidden" id="song-id"/>
+				<div class="field-grid-2">
+					<div class="field">
+						<label for="song-name" class="field-label" data-i18n="admin.name">{ i18n.T(locale, "admin.name") }</label>
+						<input id="song-name" type="text" class="field-input" required placeholder="Ex: Tempo Perdido"/>
+					</div>
+					<div class="field">
+						<label for="song-band" class="field-label" data-i18n="admin.band">{ i18n.T(locale, "admin.band") }</label>
+						<select id="song-band" class="field-input" required></select>
+					</div>
+				</div>
+				<div class="field-grid-3">
+					<div class="field">
+						<label for="song-duration" class="field-label" data-i18n="admin.duration_label">{ i18n.T(locale, "admin.duration_label") }</label>
+						<input id="song-duration" type="text" class="field-input" maxlength="5" placeholder="04:30"/>
+					</div>
+					<div class="field">
+						<label for="song-key" class="field-label" data-i18n="admin.key">{ i18n.T(locale, "admin.key") }</label>
+						<input id="song-key" type="text" class="field-input" placeholder="Ex: Em, G, F#m"/>
+					</div>
+					<div class="field">
+						<label for="song-bpm" class="field-label">BPM</label>
+						<input id="song-bpm" type="text" class="field-input" placeholder="Ex: 124"/>
+					</div>
+				</div>
+				<div class="field-grid-2">
+					<div class="field">
+						<label for="song-tuning" class="field-label" data-i18n="admin.tuning">{ i18n.T(locale, "admin.tuning") }</label>
+						<input id="song-tuning" type="text" class="field-input" placeholder="Ex: EADGBE"/>
+					</div>
+					<div class="field">
+						<label for="song-cover-artist" class="field-label" data-i18n="admin.cover_artist">{ i18n.T(locale, "admin.cover_artist") }</label>
+						<input id="song-cover-artist" type="text" class="field-input" placeholder="Ex: Legião Urbana"/>
+					</div>
+				</div>
+				<label class="switch-row">
+					<input id="song-is-cover" type="checkbox" class="switch-input"/>
+					<span class="switch-copy">
+						<span class="switch-title" data-i18n="admin.cover_song">{ i18n.T(locale, "admin.cover_song") }</span>
+						<span class="switch-desc" data-i18n="admin.cover_desc">{ i18n.T(locale, "admin.cover_desc") }</span>
+					</span>
+				</label>
+				<p id="form-song-error" class="form-error" role="alert"></p>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
+					<button type="submit" class="btn btn-primary" data-i18n="admin.save">{ i18n.T(locale, "admin.save") }</button>
+				</div>
+			</form>
+		</div>
+	</div>
+	<div id="modal-confirm" class="modal-overlay" hidden>
+		<div class="modal-dialog modal-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+			<div class="modal-header">
+				<h2 id="confirm-title" class="modal-title" data-i18n="admin.confirm_delete_title">{ i18n.T(locale, "admin.confirm_delete_title") }</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<div class="modal-body-pad">
+				<p id="confirm-message" class="confirm-text"></p>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
+				<button type="button" id="confirm-ok-btn" class="btn btn-danger" data-i18n="admin.delete">{ i18n.T(locale, "admin.delete") }</button>
+			</div>
+		</div>
+	</div>
+}
