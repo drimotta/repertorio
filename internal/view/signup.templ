@@ -124,6 +124,7 @@ templ SignupPage(locale, token, bandID, bandName, prefillEmail string) {
 						</div>
 					</div>
 				}
+				@bandPersonaRows(locale)
 				<div class="details-row signup-row--footer">
 					<div class="details-cell signup-cell--footer">
 						<p id="signup-error" class="composer-feedback login-error" role="alert" aria-live="polite"></p>
@@ -133,8 +134,56 @@ templ SignupPage(locale, token, bandID, bandName, prefillEmail string) {
 					</div>
 				</div>
 			</form>
+			if bandID != "" {
+				<p class="login-footer">
+					<a href={ templ.URL("/login?next=/signup/" + token) } class="login-link" data-i18n="join.have_account">{ i18n.T(locale, "join.have_account") }</a>
+				</p>
+			}
 		</main>
 		<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/intlTelInput.min.js" defer></script>
+	}
+}
+
+// bandPersonaRows renders the optional stage name and instrument inputs shared
+// by registration and by joining a band with an existing account.
+templ bandPersonaRows(locale string) {
+	<div class="details-row">
+		<div class="details-cell signup-field-cell">
+			<label for="signup-stage-name" class="sr-only" data-i18n="band.stage_name">{ i18n.T(locale, "band.stage_name") }</label>
+			<input id="signup-stage-name" name="stageName" type="text" maxlength="80" autocomplete="off" class="details-input" placeholder={ i18n.T(locale, "band.stage_name") } data-i18n-placeholder="band.stage_name"/>
+		</div>
+	</div>
+	<div class="details-row">
+		<div class="details-cell signup-field-cell">
+			<label for="signup-instrument" class="sr-only" data-i18n="band.instrument">{ i18n.T(locale, "band.instrument") }</label>
+			<input id="signup-instrument" name="instrument" type="text" maxlength="80" autocomplete="off" class="details-input" placeholder={ i18n.T(locale, "band.instrument") } data-i18n-placeholder="band.instrument"/>
+		</div>
+	</div>
+}
+
+// JoinBandPage lets a signed-in user redeem a band invite with their existing
+// account, asking only for the band-specific persona fields.
+templ JoinBandPage(locale, token, bandName string) {
+	@Layout(locale, i18n.T(locale, "join.page_title"), "/i18n.js", "/join.js") {
+		<main class="page login-page">
+			<header class="page-header login-header">
+				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
+			</header>
+			<form id="join-form" class="details-card signup-card" data-token={ token } novalidate>
+				<div class="details-row signup-row--band">
+					<div class="details-cell">
+						<p class="signup-band-notice"><span data-i18n="signup.joining_band">{ i18n.T(locale, "signup.joining_band") }</span> <strong>{ bandName }</strong></p>
+					</div>
+				</div>
+				@bandPersonaRows(locale)
+				<div class="details-row signup-row--footer">
+					<div class="details-cell signup-cell--footer">
+						<p id="join-error" class="composer-feedback login-error" role="alert" aria-live="polite"></p>
+						<button type="submit" id="join-submit" class="save-button login-submit" data-i18n="join.submit">{ i18n.T(locale, "join.submit") }</button>
+					</div>
+				</div>
+			</form>
+		</main>
 	}
 }
 

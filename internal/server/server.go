@@ -48,6 +48,7 @@ type Server struct {
 	authRepo      AuthRepository
 	adminRepo     AdminRepository
 	inviteRepo    InviteRepository
+	bandRepo      BandRepository
 	resetRepo     PasswordResetRepository
 	mailer        mailer.Sender
 	baseURL       string
@@ -77,6 +78,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if inv, ok := repo.(InviteRepository); ok {
 		s.inviteRepo = inv
+	}
+	if br, ok := repo.(BandRepository); ok {
+		s.bandRepo = br
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
@@ -121,7 +125,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/band", s.requireAuth(s.handleSwitchBand))
 	mux.HandleFunc("POST /api/bands", s.requireAuth(s.handleCreateBand))
 	mux.HandleFunc("POST /api/auth/signup/{token}", s.handleSignupSubmit)
-	mux.HandleFunc("POST /api/invites", s.requireAuth(s.handleCreateBandMateInvite))
 	mux.HandleFunc("POST /api/auth/forgot-password", s.handleForgotPassword)
 	mux.HandleFunc("POST /api/auth/reset-password", s.handleResetPassword)
 
@@ -145,6 +148,7 @@ func (s *Server) Handler() http.Handler {
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
+	s.registerBandRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
