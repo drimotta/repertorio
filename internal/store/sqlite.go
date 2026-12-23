@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/sqlite"
@@ -145,7 +144,7 @@ func (s *SQLiteStore) ResetDemo(ctx context.Context) error {
 	}
 	defer tx.Rollback()
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO bands (id, name, created_at, updated_at, deleted_at)
 		VALUES (?, ?, ?, ?, NULL)
@@ -293,7 +292,7 @@ func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.So
 		return song.Song{}, err
 	}
 	pos := maxPos + 1
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at)
@@ -352,7 +351,7 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 		}
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	query := fmt.Sprintf(`
 		UPDATE songs
 		SET %s = ?, updated_at = ?
@@ -442,7 +441,7 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 		return song.Details{}, fmt.Errorf("marshal attachments: %w", err)
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET name = ?, duration = ?, key_sig = ?,
@@ -485,7 +484,7 @@ func (s *SQLiteStore) Reorder(ctx context.Context, orderedIDs []string) error {
 	}
 	defer stmt.Close()
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	for i, id := range orderedIDs {
 		if _, err := stmt.ExecContext(ctx, i, now, id); err != nil {
 			return fmt.Errorf("reorder song %s: %w", id, err)
@@ -502,7 +501,7 @@ func (s *SQLiteStore) Delete(ctx context.Context, id string) (song.Song, error) 
 	if err != nil {
 		return song.Song{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET deleted_at = ?, updated_at = ?
@@ -549,7 +548,7 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 		}
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	id := strings.TrimSpace(item.ID)
 	if id != "" {
 		// Clearing deleted_at in place keeps extended song details (lyrics, BPM,

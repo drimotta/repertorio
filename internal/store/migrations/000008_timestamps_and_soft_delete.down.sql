@@ -1,3 +1,5 @@
+-- Restore the v7 schema, converting unix seconds back to the RFC3339 UTC text
+-- that v7 code parses. Soft-deleted rows have no v7 equivalent and are dropped.
 CREATE TABLE users_old (
 	id TEXT PRIMARY KEY,
 	email TEXT NOT NULL UNIQUE,
@@ -9,7 +11,7 @@ CREATE TABLE users_old (
 );
 
 INSERT INTO users_old (id, email, phone, name, password_hash, created_at, is_admin)
-SELECT id, email, phone, name, password_hash, created_at, is_admin
+SELECT id, email, phone, name, password_hash, strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch'), is_admin
 FROM users
 WHERE deleted_at IS NULL;
 
@@ -20,7 +22,7 @@ CREATE TABLE bands_old (
 );
 
 INSERT INTO bands_old (id, name, created_at)
-SELECT id, name, created_at
+SELECT id, name, strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch')
 FROM bands
 WHERE deleted_at IS NULL;
 
@@ -64,7 +66,7 @@ INSERT INTO songs_old (
 	is_cover, cover_artist, bpm, tuning, streaming_url, lyrics, notes, attachments_json
 )
 SELECT
-	s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at,
+	s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, strftime('%Y-%m-%dT%H:%M:%SZ', s.created_at, 'unixepoch'),
 	s.is_cover, s.cover_artist, s.bpm, s.tuning, s.streaming_url, s.lyrics, s.notes, s.attachments_json
 FROM songs s
 JOIN bands_old b ON b.id = s.band_id
@@ -79,7 +81,7 @@ CREATE TABLE sessions_old (
 );
 
 INSERT INTO sessions_old (token, user_id, expires_at, current_band_id)
-SELECT s.token, s.user_id, s.expires_at, CASE WHEN b.id IS NOT NULL THEN s.current_band_id ELSE NULL END
+SELECT s.token, s.user_id, strftime('%Y-%m-%dT%H:%M:%SZ', s.expires_at, 'unixepoch'), CASE WHEN b.id IS NOT NULL THEN s.current_band_id ELSE NULL END
 FROM sessions s
 JOIN users_old u ON u.id = s.user_id
 LEFT JOIN bands_old b ON b.id = s.current_band_id;
@@ -100,9 +102,9 @@ SELECT
 	i.token,
 	i.band_id,
 	i.email,
-	i.expires_at,
-	i.used_at,
-	i.created_at,
+	strftime('%Y-%m-%dT%H:%M:%SZ', i.expires_at, 'unixepoch'),
+	strftime('%Y-%m-%dT%H:%M:%SZ', i.used_at, 'unixepoch'),
+	strftime('%Y-%m-%dT%H:%M:%SZ', i.created_at, 'unixepoch'),
 	CASE WHEN u.id IS NOT NULL THEN i.created_by ELSE NULL END
 FROM invites i
 LEFT JOIN bands_old b ON b.id = i.band_id
@@ -119,7 +121,7 @@ CREATE TABLE password_resets_old (
 );
 
 INSERT INTO password_resets_old (token_hash, user_id, expires_at, used_at, created_at)
-SELECT r.token_hash, r.user_id, r.expires_at, r.used_at, r.created_at
+SELECT r.token_hash, r.user_id, strftime('%Y-%m-%dT%H:%M:%SZ', r.expires_at, 'unixepoch'), COALESCE(strftime('%Y-%m-%dT%H:%M:%SZ', r.used_at, 'unixepoch'), ''), strftime('%Y-%m-%dT%H:%M:%SZ', r.created_at, 'unixepoch')
 FROM password_resets r
 JOIN users_old u ON u.id = r.user_id;
 

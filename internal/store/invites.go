@@ -70,15 +70,16 @@ func newInviteToken() (string, error) {
 }
 
 // Invite represents an invite-only registration link, optionally tied to an existing band.
+// Timestamps are unix seconds; UsedAt is 0 until the invite is redeemed.
 type Invite struct {
 	Token     string `json:"token"`
 	BandID    string `json:"bandId,omitempty"`
 	BandName  string `json:"bandName,omitempty"`
 	Email     string `json:"email,omitempty"`
 	CreatedBy string `json:"createdBy,omitempty"`
-	ExpiresAt string `json:"expiresAt"`
-	UsedAt    string `json:"usedAt,omitempty"`
-	CreatedAt string `json:"createdAt"`
+	ExpiresAt int64  `json:"expiresAt"`
+	UsedAt    int64  `json:"usedAt,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
 }
 
 // AcceptInviteInput carries the validated form fields submitted when redeeming an invite.
@@ -116,7 +117,7 @@ func (s *SQLiteStore) CreateInviteBy(ctx context.Context, bandID, email, created
 	if err != nil {
 		return Invite{}, err
 	}
-	createdAt := time.Now().UTC()
+	createdAt := time.Now()
 	expiresAt := createdAt.Add(ttl)
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	normCreator := strings.TrimSpace(createdBy)
@@ -133,7 +134,7 @@ func (s *SQLiteStore) CreateInviteBy(ctx context.Context, bandID, email, created
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO invites (token, band_id, email, created_by, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-	`, token, bandArg, normEmail, creatorArg, createdAt.Format(time.RFC3339Nano), expiresAt.Format(time.RFC3339Nano)); err != nil {
+	`, token, bandArg, normEmail, creatorArg, createdAt.Unix(), expiresAt.Unix()); err != nil {
 		return Invite{}, fmt.Errorf("create invite: %w", err)
 	}
 
@@ -152,8 +153,8 @@ func (s *SQLiteStore) GetInvite(ctx context.Context, token string) (Invite, erro
 		inv           Invite
 		bandID        sql.NullString
 		bandName      sql.NullString
-		bandDeletedAt sql.NullString
-		usedAt        sql.NullString
+		bandDeletedAt sql.NullInt64
+		usedAt        sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT i.token, i.band_id, b.name, b.deleted_at, i.email, i.expires_at, i.used_at, i.created_at
@@ -170,16 +171,15 @@ func (s *SQLiteStore) GetInvite(ctx context.Context, token string) (Invite, erro
 
 	// Hide invites tied to a soft-deleted band on public sign-up pages.
 	if bandID.Valid && strings.TrimSpace(bandID.String) != "" {
-		if !bandName.Valid || (bandDeletedAt.Valid && strings.TrimSpace(bandDeletedAt.String) != "") {
+		if !bandName.Valid || bandDeletedAt.Valid {
 			return Invite{}, ErrInviteNotFound
 		}
 	}
 
-	if usedAt.Valid && strings.TrimSpace(usedAt.String) != "" {
+	if usedAt.Valid {
 		return Invite{}, ErrInviteUsed
 	}
-	exp, err := time.Parse(time.RFC3339Nano, inv.ExpiresAt)
-	if err != nil || time.Now().UTC().After(exp) {
+	if unixExpired(inv.ExpiresAt) {
 		return Invite{}, ErrInviteExpired
 	}
 	if bandID.Valid {
@@ -233,7 +233,7 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	if err != nil {
 		return auth.User{}, auth.Band{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -308,7 +308,7 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 // ListPendingInvites returns all invites that have not been used, have not yet
 // expired, and are not bound to a soft-deleted band.
 func (s *SQLiteStore) ListPendingInvites(ctx context.Context) ([]Invite, error) {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT i.token, i.band_id, b.name, i.email, i.expires_at, i.created_at
 		FROM invites i
@@ -346,7 +346,7 @@ func (s *SQLiteStore) ListPendingInvites(ctx context.Context) ([]Invite, error) 
 
 // ExpireInvite immediately invalidates a pending invite by setting its expires_at to now.
 func (s *SQLiteStore) ExpireInvite(ctx context.Context, token string) error {
-	now := time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE invites SET expires_at = ? WHERE token = ? AND used_at IS NULL
 	`, now, strings.TrimSpace(token))

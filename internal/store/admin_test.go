@@ -167,7 +167,7 @@ func TestSQLiteStore_AdminBandsAndMembersCRUD(t *testing.T) {
 	}
 	activeMembers := 0
 	for _, m := range members {
-		if m.DeletedAt == "" {
+		if m.DeletedAt == 0 {
 			activeMembers++
 		}
 	}

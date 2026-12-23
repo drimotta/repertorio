@@ -1,5 +1,7 @@
 -- Rebuild user-facing entity tables so created_at and updated_at carry SQLite
--- RFC3339 UTC defaults and deleted_at supports soft deletion.
+-- unix-second INTEGER defaults and deleted_at supports soft deletion. Existing
+-- RFC3339 text values are converted with unixepoch(), which yields NULL for
+-- empty or malformed input.
 CREATE TABLE users_new (
 	id TEXT PRIMARY KEY,
 	email TEXT NOT NULL,
@@ -7,9 +9,9 @@ CREATE TABLE users_new (
 	name TEXT NOT NULL,
 	password_hash TEXT NOT NULL,
 	is_admin INTEGER NOT NULL DEFAULT 0,
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	deleted_at TEXT
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	deleted_at INTEGER
 );
 
 INSERT INTO users_new (id, email, phone, name, password_hash, is_admin, created_at, updated_at, deleted_at)
@@ -20,25 +22,25 @@ SELECT
 	name,
 	password_hash,
 	is_admin,
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+	COALESCE(unixepoch(created_at), unixepoch()),
+	COALESCE(unixepoch(created_at), unixepoch()),
 	NULL
 FROM users;
 
 CREATE TABLE bands_new (
 	id TEXT PRIMARY KEY,
 	name TEXT NOT NULL,
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	deleted_at TEXT
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	deleted_at INTEGER
 );
 
 INSERT INTO bands_new (id, name, created_at, updated_at, deleted_at)
 SELECT
 	id,
 	name,
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+	COALESCE(unixepoch(created_at), unixepoch()),
+	COALESCE(unixepoch(created_at), unixepoch()),
 	NULL
 FROM bands;
 
@@ -46,9 +48,9 @@ CREATE TABLE band_members_new (
 	user_id TEXT NOT NULL,
 	band_id TEXT NOT NULL,
 	role TEXT NOT NULL DEFAULT 'member',
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	deleted_at TEXT,
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	deleted_at INTEGER,
 	PRIMARY KEY (user_id, band_id),
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 	FOREIGN KEY (band_id) REFERENCES bands(id) ON DELETE CASCADE
@@ -59,8 +61,8 @@ SELECT
 	user_id,
 	band_id,
 	role,
-	strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
-	strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+	unixepoch(),
+	unixepoch(),
 	NULL
 FROM band_members;
 
@@ -79,9 +81,9 @@ CREATE TABLE songs_new (
 	lyrics TEXT NOT NULL DEFAULT '',
 	notes TEXT NOT NULL DEFAULT '',
 	attachments_json TEXT NOT NULL DEFAULT '[]',
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	deleted_at TEXT,
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	deleted_at INTEGER,
 	FOREIGN KEY (band_id) REFERENCES bands(id) ON DELETE CASCADE
 );
 
@@ -93,19 +95,21 @@ INSERT INTO songs_new (
 SELECT
 	id, band_id, name, duration, key_sig, position,
 	is_cover, cover_artist, bpm, tuning, streaming_url, lyrics, notes, attachments_json,
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+	COALESCE(unixepoch(created_at), unixepoch()),
+	COALESCE(unixepoch(created_at), unixepoch()),
 	NULL
 FROM songs;
 
 -- Rebuild ephemeral token tables with SQLite created_at and expires_at defaults
--- (and without updated_at or deleted_at).
+-- (and without updated_at or deleted_at). An unreadable expires_at becomes 0 so
+-- the token counts as expired, and used_at is NULL until the token is redeemed
+-- (an unreadable used_at still counts as redeemed, never as reusable).
 CREATE TABLE sessions_new (
 	token TEXT PRIMARY KEY,
 	user_id TEXT NOT NULL,
 	current_band_id TEXT REFERENCES bands(id) ON DELETE SET NULL,
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+7 days')),
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	expires_at INTEGER NOT NULL DEFAULT (unixepoch('now', '+7 days')),
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -114,8 +118,8 @@ SELECT
 	token,
 	user_id,
 	current_band_id,
-	COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', expires_at, '-7 days'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at
+	COALESCE(unixepoch(expires_at, '-7 days'), unixepoch()),
+	COALESCE(unixepoch(expires_at), 0)
 FROM sessions;
 
 CREATE TABLE invites_new (
@@ -123,9 +127,9 @@ CREATE TABLE invites_new (
 	band_id TEXT,
 	email TEXT NOT NULL DEFAULT '',
 	created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
-	used_at TEXT,
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+7 days')),
+	used_at INTEGER,
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	expires_at INTEGER NOT NULL DEFAULT (unixepoch('now', '+7 days')),
 	FOREIGN KEY (band_id) REFERENCES bands(id) ON DELETE CASCADE
 );
 
@@ -135,17 +139,17 @@ SELECT
 	band_id,
 	email,
 	created_by,
-	used_at,
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at
+	CASE WHEN COALESCE(used_at, '') = '' THEN NULL ELSE COALESCE(unixepoch(used_at), unixepoch()) END,
+	COALESCE(unixepoch(created_at), unixepoch()),
+	COALESCE(unixepoch(expires_at), 0)
 FROM invites;
 
 CREATE TABLE password_resets_new (
 	token_hash TEXT PRIMARY KEY,
 	user_id TEXT NOT NULL,
-	used_at TEXT NOT NULL DEFAULT '',
-	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 hour')),
+	used_at INTEGER,
+	created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+	expires_at INTEGER NOT NULL DEFAULT (unixepoch('now', '+1 hour')),
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
@@ -153,9 +157,9 @@ INSERT INTO password_resets_new (token_hash, user_id, used_at, created_at, expir
 SELECT
 	token_hash,
 	user_id,
-	used_at,
-	COALESCE(NULLIF(created_at, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	expires_at
+	CASE WHEN COALESCE(used_at, '') = '' THEN NULL ELSE COALESCE(unixepoch(used_at), unixepoch()) END,
+	COALESCE(unixepoch(created_at), unixepoch()),
+	COALESCE(unixepoch(expires_at), 0)
 FROM password_resets;
 
 -- Drop dependent child tables before parent tables, then rename parents first.

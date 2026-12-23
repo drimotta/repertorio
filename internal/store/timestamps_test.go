@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -16,9 +17,9 @@ import (
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
-// tableColumns queries SQLite PRAGMA table_info and returns the set of column
-// names present on tableName so schema tests can assert exact column contracts.
-func tableColumns(t *testing.T, db *sql.DB, tableName string) map[string]bool {
+// tableColumns queries SQLite PRAGMA table_info and returns each column
+// name on tableName mapped to its declared type so schema tests can assert exact column contracts.
+func tableColumns(t *testing.T, db *sql.DB, tableName string) map[string]string {
 	t.Helper()
 	// tableName is always a compile-time literal supplied by tests below.
 	rows, err := db.Query(`PRAGMA table_info(` + tableName + `)`)
@@ -27,7 +28,7 @@ func tableColumns(t *testing.T, db *sql.DB, tableName string) map[string]bool {
 	}
 	defer rows.Close()
 
-	cols := make(map[string]bool)
+	cols := make(map[string]string)
 	for rows.Next() {
 		var (
 			cid       int
@@ -40,7 +41,7 @@ func tableColumns(t *testing.T, db *sql.DB, tableName string) map[string]bool {
 		if err := rows.Scan(&cid, &name, &colType, &notNull, &dfltValue, &pk); err != nil {
 			t.Fatalf("scan table_info(%s): %v", tableName, err)
 		}
-		cols[name] = true
+		cols[name] = colType
 	}
 	if err := rows.Err(); err != nil {
 		t.Fatalf("iterate table_info(%s): %v", tableName, err)
@@ -48,9 +49,28 @@ func tableColumns(t *testing.T, db *sql.DB, tableName string) map[string]bool {
 	return cols
 }
 
+// assertRecentUnix fails unless got is a unix timestamp in seconds within a
+// minute of now, which also rejects millisecond or nanosecond values.
+func assertRecentUnix(t *testing.T, label string, got int64) {
+	t.Helper()
+	if now := time.Now().Unix(); got < now-60 || got > now+60 {
+		t.Errorf("%s = %d, want unix seconds close to %d", label, got, now)
+	}
+}
+
+// unixOf converts an RFC3339 literal to unix seconds for readable expectations.
+func unixOf(t *testing.T, rfc3339 string) int64 {
+	t.Helper()
+	parsed, err := time.Parse(time.RFC3339Nano, rfc3339)
+	if err != nil {
+		t.Fatalf("parse %q: %v", rfc3339, err)
+	}
+	return parsed.Unix()
+}
+
 // TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults verifies that all
 // user-facing entities expose created_at, updated_at, and deleted_at with
-// SQLite RFC3339 defaults, while token tables expose created_at and expires_at
+// unix-second INTEGER defaults, while token tables expose created_at and expires_at
 // without updated_at or deleted_at.
 func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 	t.Parallel()
@@ -75,8 +95,8 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 	for _, tbl := range []string{"users", "bands", "band_members", "songs"} {
 		cols := tableColumns(t, rawDB, tbl)
 		for _, want := range []string{"created_at", "updated_at", "deleted_at"} {
-			if !cols[want] {
-				t.Errorf("table %s missing column %s (got %v)", tbl, want, cols)
+			if cols[want] != "INTEGER" {
+				t.Errorf("table %s column %s has type %q, want INTEGER (got %v)", tbl, want, cols[want], cols)
 			}
 		}
 	}
@@ -86,18 +106,25 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 	for _, tbl := range []string{"sessions", "password_resets", "invites"} {
 		cols := tableColumns(t, rawDB, tbl)
 		for _, want := range []string{"created_at", "expires_at"} {
-			if !cols[want] {
-				t.Errorf("table %s missing column %s (got %v)", tbl, want, cols)
+			if cols[want] != "INTEGER" {
+				t.Errorf("table %s column %s has type %q, want INTEGER (got %v)", tbl, want, cols[want], cols)
 			}
 		}
 		for _, forbidden := range []string{"updated_at", "deleted_at"} {
-			if cols[forbidden] {
+			if _, ok := cols[forbidden]; ok {
 				t.Errorf("table %s should not have column %s", tbl, forbidden)
 			}
 		}
 	}
 
-	// Verify SQLite DEFAULT expressions populate valid RFC3339 timestamps when
+	// used_at is only present on single-use tokens and stays NULL until redeemed.
+	for _, tbl := range []string{"password_resets", "invites"} {
+		if got := tableColumns(t, rawDB, tbl)["used_at"]; got != "INTEGER" {
+			t.Errorf("table %s column used_at has type %q, want INTEGER", tbl, got)
+		}
+	}
+
+	// Verify SQLite DEFAULT expressions populate unix-second integers when
 	// created_at and updated_at are omitted on INSERT.
 	if _, err := rawDB.Exec(`
 		INSERT INTO users (id, email, name, password_hash)
@@ -136,21 +163,17 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 	}
 	for _, tc := range checks {
 		var (
-			createdAt string
-			updatedAt string
-			deletedAt sql.NullString
+			createdAt int64
+			updatedAt int64
+			deletedAt sql.NullInt64
 		)
 		if err := rawDB.QueryRow(tc.query).Scan(&createdAt, &updatedAt, &deletedAt); err != nil {
 			t.Fatalf("query %s defaults: %v", tc.label, err)
 		}
-		if _, err := time.Parse(time.RFC3339Nano, createdAt); err != nil {
-			t.Errorf("%s default created_at %q is not RFC3339: %v", tc.label, createdAt, err)
-		}
-		if _, err := time.Parse(time.RFC3339Nano, updatedAt); err != nil {
-			t.Errorf("%s default updated_at %q is not RFC3339: %v", tc.label, updatedAt, err)
-		}
+		assertRecentUnix(t, tc.label+" default created_at", createdAt)
+		assertRecentUnix(t, tc.label+" default updated_at", updatedAt)
 		if deletedAt.Valid {
-			t.Errorf("%s default deleted_at = %q, want NULL", tc.label, deletedAt.String)
+			t.Errorf("%s default deleted_at = %d, want NULL", tc.label, deletedAt.Int64)
 		}
 	}
 
@@ -165,26 +188,23 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 		t.Fatalf("insert invite relying on SQLite defaults: %v", err)
 	}
 
-	tokenChecks := []tsCheck{
-		{`SELECT created_at, expires_at FROM sessions WHERE token = 'tok-default'`, "sessions"},
-		{`SELECT created_at, expires_at FROM password_resets WHERE token_hash = 'rst-default'`, "password_resets"},
-		{`SELECT created_at, expires_at FROM invites WHERE token = 'inv123'`, "invites"},
+	tokenChecks := []struct {
+		query   string
+		label   string
+		wantTTL int64
+	}{
+		{`SELECT created_at, expires_at FROM sessions WHERE token = 'tok-default'`, "sessions", 7 * 24 * 3600},
+		{`SELECT created_at, expires_at FROM password_resets WHERE token_hash = 'rst-default'`, "password_resets", 3600},
+		{`SELECT created_at, expires_at FROM invites WHERE token = 'inv123'`, "invites", 7 * 24 * 3600},
 	}
 	for _, tc := range tokenChecks {
-		var createdStr, expiresStr string
-		if err := rawDB.QueryRow(tc.query).Scan(&createdStr, &expiresStr); err != nil {
+		var created, expires int64
+		if err := rawDB.QueryRow(tc.query).Scan(&created, &expires); err != nil {
 			t.Fatalf("query %s defaults: %v", tc.label, err)
 		}
-		createdTime, err := time.Parse(time.RFC3339Nano, createdStr)
-		if err != nil {
-			t.Fatalf("%s default created_at %q is not RFC3339: %v", tc.label, createdStr, err)
-		}
-		expiresTime, err := time.Parse(time.RFC3339Nano, expiresStr)
-		if err != nil {
-			t.Fatalf("%s default expires_at %q is not RFC3339: %v", tc.label, expiresStr, err)
-		}
-		if !expiresTime.After(createdTime) {
-			t.Errorf("%s default expires_at (%s) must be after created_at (%s)", tc.label, expiresStr, createdStr)
+		assertRecentUnix(t, tc.label+" default created_at", created)
+		if expires-created != tc.wantTTL {
+			t.Errorf("%s default TTL = %ds, want %ds", tc.label, expires-created, tc.wantTTL)
 		}
 	}
 }
@@ -271,7 +291,7 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		);
 
 		INSERT INTO users (id, email, phone, name, password_hash, created_at, is_admin)
-		VALUES ('u1', 'alice@example.com', '+5511999999999', 'Alice', 'hash1', '2026-06-01T10:00:00Z', 1);
+		VALUES ('u1', 'alice@example.com', '+5511999999999', 'Alice', 'hash1', '2026-06-01T10:00:00.123456789Z', 1);
 
 		INSERT INTO bands (id, name, created_at)
 		VALUES ('b1', 'Os Mutantes', '2026-06-02T12:00:00Z');
@@ -289,7 +309,9 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		VALUES ('inv001', 'b1', 'bob@example.com', '2026-12-30T10:00:00Z', '2026-12-23T10:00:00Z', 'u1');
 
 		INSERT INTO password_resets (token_hash, user_id, expires_at, used_at, created_at)
-		VALUES ('hash001', 'u1', '2026-12-23T11:00:00Z', '', '2026-12-23T10:00:00Z');
+		VALUES
+			('hash001', 'u1', '2026-12-23T11:00:00Z', '', '2026-12-23T10:00:00Z'),
+			('hash002', 'u1', '2026-12-22T11:00:00Z', '2026-12-22T10:30:00Z', '2026-12-22T10:00:00Z');
 	`
 	if _, err := rawDB.Exec(seedV7SQL); err != nil {
 		_ = rawDB.Close()
@@ -321,34 +343,76 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		t.Fatalf("PRAGMA foreign_key_check found broken foreign key after migration")
 	}
 
-	var userUpdated string
-	if err := verifyDB.QueryRow(`SELECT updated_at FROM users WHERE id = 'u1'`).Scan(&userUpdated); err != nil {
-		t.Fatalf("query migrated user: %v", err)
-	}
-	if userUpdated != "2026-06-01T10:00:00Z" {
-		t.Errorf("migrated user updated_at = %q, want %q", userUpdated, "2026-06-01T10:00:00Z")
+	// Text timestamps written by v7 code (including fractional seconds) become
+	// unix seconds, and "never used" is NULL for both token tables.
+	null := sql.NullInt64{}
+	at := func(v string) sql.NullInt64 { return sql.NullInt64{Int64: unixOf(t, v), Valid: true} }
+	for _, tc := range []struct {
+		label string
+		query string
+		want  sql.NullInt64
+	}{
+		{"user created_at", `SELECT created_at FROM users WHERE id = 'u1'`, at("2026-06-01T10:00:00Z")},
+		{"user updated_at", `SELECT updated_at FROM users WHERE id = 'u1'`, at("2026-06-01T10:00:00Z")},
+		{"band created_at", `SELECT created_at FROM bands WHERE id = 'b1'`, at("2026-06-02T12:00:00Z")},
+		{"song created_at", `SELECT created_at FROM songs WHERE id = 's1'`, at("2026-06-03T15:00:00Z")},
+		{"session created_at", `SELECT created_at FROM sessions WHERE token = 'sess1'`, at("2026-12-23T10:00:00Z")},
+		{"session expires_at", `SELECT expires_at FROM sessions WHERE token = 'sess1'`, at("2026-12-30T10:00:00Z")},
+		{"invite expires_at", `SELECT expires_at FROM invites WHERE token = 'inv001'`, at("2026-12-30T10:00:00Z")},
+		{"invite used_at", `SELECT used_at FROM invites WHERE token = 'inv001'`, null},
+		{"unused reset used_at", `SELECT used_at FROM password_resets WHERE token_hash = 'hash001'`, null},
+		{"used reset used_at", `SELECT used_at FROM password_resets WHERE token_hash = 'hash002'`, at("2026-12-22T10:30:00Z")},
+	} {
+		var got sql.NullInt64
+		if err := verifyDB.QueryRow(tc.query).Scan(&got); err != nil {
+			t.Fatalf("query migrated %s: %v", tc.label, err)
+		}
+		if got != tc.want {
+			t.Errorf("migrated %s = %+v, want %+v", tc.label, got, tc.want)
+		}
 	}
 
-	var memberCreated, memberUpdated string
+	var memberCreated, memberUpdated int64
 	if err := verifyDB.QueryRow(`SELECT created_at, updated_at FROM band_members WHERE user_id = 'u1' AND band_id = 'b1'`).Scan(&memberCreated, &memberUpdated); err != nil {
 		t.Fatalf("query migrated band_member: %v", err)
 	}
-	if _, err := time.Parse(time.RFC3339Nano, memberCreated); err != nil {
-		t.Errorf("migrated band_member created_at %q is not RFC3339: %v", memberCreated, err)
-	}
-	if _, err := time.Parse(time.RFC3339Nano, memberUpdated); err != nil {
-		t.Errorf("migrated band_member updated_at %q is not RFC3339: %v", memberUpdated, err)
-	}
+	assertRecentUnix(t, "migrated band_member created_at", memberCreated)
+	assertRecentUnix(t, "migrated band_member updated_at", memberUpdated)
 
-	var sessCreated, sessBand string
-	if err := verifyDB.QueryRow(`SELECT created_at, current_band_id FROM sessions WHERE token = 'sess1'`).Scan(&sessCreated, &sessBand); err != nil {
+	var sessBand string
+	if err := verifyDB.QueryRow(`SELECT current_band_id FROM sessions WHERE token = 'sess1'`).Scan(&sessBand); err != nil {
 		t.Fatalf("query migrated session: %v", err)
-	}
-	if _, err := time.Parse(time.RFC3339Nano, sessCreated); err != nil {
-		t.Errorf("migrated session created_at %q is not RFC3339: %v", sessCreated, err)
 	}
 	if sessBand != "b1" {
 		t.Errorf("migrated session current_band_id = %q, want b1", sessBand)
+	}
+
+	// Rolling back must hand v7 code the RFC3339 text it knows how to parse.
+	downSQL, err := os.ReadFile("migrations/000008_timestamps_and_soft_delete.down.sql")
+	if err != nil {
+		t.Fatalf("read down migration: %v", err)
+	}
+	if _, err := verifyDB.Exec(`PRAGMA foreign_keys = OFF`); err != nil {
+		t.Fatalf("PRAGMA foreign_keys = OFF: %v", err)
+	}
+	if _, err := verifyDB.Exec(string(downSQL)); err != nil {
+		t.Fatalf("apply down migration: %v", err)
+	}
+	for _, tc := range []struct{ query, want string }{
+		{`SELECT created_at FROM users WHERE id = 'u1'`, "2026-06-01T10:00:00Z"},
+		{`SELECT created_at FROM songs WHERE id = 's1'`, "2026-06-03T15:00:00Z"},
+		{`SELECT expires_at FROM sessions WHERE token = 'sess1'`, "2026-12-30T10:00:00Z"},
+		{`SELECT COALESCE(used_at, 'null') FROM invites WHERE token = 'inv001'`, "null"},
+		{`SELECT used_at FROM password_resets WHERE token_hash = 'hash001'`, ""},
+		{`SELECT used_at FROM password_resets WHERE token_hash = 'hash002'`, "2026-12-22T10:30:00Z"},
+	} {
+		var got string
+		if err := verifyDB.QueryRow(tc.query).Scan(&got); err != nil {
+			t.Fatalf("after down, %s: %v", tc.query, err)
+		}
+		if got != tc.want {
+			t.Errorf("after down, %s = %q, want %q", tc.query, got, tc.want)
+		}
 	}
 }
 
@@ -381,12 +445,21 @@ func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testin
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if created.CreatedAt == "" || created.UpdatedAt == "" || created.DeletedAt != "" {
-		t.Fatalf("expected CreatedAt and UpdatedAt set and DeletedAt empty, got %+v", created)
+	if created.CreatedAt == 0 || created.UpdatedAt == 0 || created.DeletedAt != 0 {
+		t.Fatalf("expected CreatedAt and UpdatedAt set and DeletedAt zero, got %+v", created)
 	}
 
-	// Ensure a measurable clock tick before updating so updated_at > created_at.
-	time.Sleep(2 * time.Millisecond)
+	rawDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = rawDB.Close() })
+
+	// Backdate the row instead of sleeping a full second, the clock's resolution.
+	backdated := created.UpdatedAt - 60
+	if _, err := rawDB.Exec(`UPDATE songs SET created_at = ?, updated_at = ? WHERE id = ?`, backdated, backdated, created.ID); err != nil {
+		t.Fatalf("backdate song: %v", err)
+	}
 
 	detailed, err := st.UpdateDetails(ctx, created.ID, song.Details{
 		Song:   song.Song{Name: "Música Editada", Duration: "03:45", Key: "Em"},
@@ -397,17 +470,16 @@ func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testin
 	if err != nil {
 		t.Fatalf("UpdateDetails: %v", err)
 	}
-	if detailed.UpdatedAt <= created.UpdatedAt {
-		t.Errorf("expected UpdatedAt to advance on UpdateDetails: before=%s after=%s", created.UpdatedAt, detailed.UpdatedAt)
+	if detailed.UpdatedAt <= backdated {
+		t.Errorf("expected UpdatedAt to advance on UpdateDetails: before=%d after=%d", backdated, detailed.UpdatedAt)
 	}
 
 	// Soft-delete via public Delete method.
-	time.Sleep(2 * time.Millisecond)
 	removed, err := st.Delete(ctx, created.ID)
 	if err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	if removed.DeletedAt == "" {
+	if removed.DeletedAt == 0 {
 		t.Errorf("expected Delete to populate DeletedAt on returned song, got %+v", removed)
 	}
 
@@ -434,17 +506,11 @@ func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testin
 	}
 
 	// Underlying SQL row must still exist with deleted_at set.
-	rawDB, err := sql.Open("sqlite", dbPath)
-	if err != nil {
-		t.Fatalf("sql.Open: %v", err)
-	}
-	t.Cleanup(func() { _ = rawDB.Close() })
-
-	var rawDeletedAt sql.NullString
+	var rawDeletedAt sql.NullInt64
 	if err := rawDB.QueryRow(`SELECT deleted_at FROM songs WHERE id = ?`, created.ID).Scan(&rawDeletedAt); err != nil {
 		t.Fatalf("expected soft-deleted song row to remain in SQLite: %v", err)
 	}
-	if !rawDeletedAt.Valid || rawDeletedAt.String == "" {
+	if !rawDeletedAt.Valid || rawDeletedAt.Int64 == 0 {
 		t.Fatalf("expected deleted_at to be non-null in SQLite")
 	}
 
@@ -453,7 +519,7 @@ func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testin
 	if err != nil {
 		t.Fatalf("AdminListSongs: %v", err)
 	}
-	if len(adminSongs) != 1 || adminSongs[0].DeletedAt == "" {
+	if len(adminSongs) != 1 || adminSongs[0].DeletedAt == 0 {
 		t.Fatalf("expected AdminListSongs to include soft-deleted song with DeletedAt, got %+v", adminSongs)
 	}
 
@@ -468,8 +534,8 @@ func TestSQLiteStore_SongSoftDeletePreservesRecordAndUpdatedAtAdvances(t *testin
 	if restoredDetails.Lyrics != "Letra preservada no soft delete" || restoredDetails.BPM != "112" {
 		t.Errorf("expected Restore to preserve extended details, got %+v", restoredDetails)
 	}
-	if restoredDetails.CreatedAt != created.CreatedAt {
-		t.Errorf("expected Restore to preserve original CreatedAt (%s), got %s", created.CreatedAt, restoredDetails.CreatedAt)
+	if restoredDetails.CreatedAt != backdated {
+		t.Errorf("expected Restore to preserve original CreatedAt (%d), got %d", backdated, restoredDetails.CreatedAt)
 	}
 }
 
@@ -527,7 +593,7 @@ func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
 	}
 	var foundDeletedMember bool
 	for _, m := range adminMembers {
-		if m.UserID == member.ID && m.DeletedAt != "" && m.CreatedAt != "" && m.UpdatedAt != "" {
+		if m.UserID == member.ID && m.DeletedAt != 0 && m.CreatedAt != 0 && m.UpdatedAt != 0 {
 			foundDeletedMember = true
 		}
 	}
@@ -567,7 +633,7 @@ func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdminRestoreUser: %v", err)
 	}
-	if restoredUser.DeletedAt != "" {
+	if restoredUser.DeletedAt != 0 {
 		t.Fatalf("expected restored user DeletedAt empty, got %+v", restoredUser)
 	}
 	if _, err := st.AuthenticateUser(ctx, member.Email, "Str0ng!Pass"); err != nil {
@@ -602,7 +668,7 @@ func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdminRestoreBand: %v", err)
 	}
-	if restoredBand.DeletedAt != "" || restoredBand.SongCount != 1 {
+	if restoredBand.DeletedAt != 0 || restoredBand.SongCount != 1 {
 		t.Fatalf("expected restored band to have DeletedAt empty and SongCount=1, got %+v", restoredBand)
 	}
 	if songs, _ := st.ListByBand(ctx, band.ID); len(songs) != 1 || songs[0].ID != track.ID {
@@ -620,8 +686,7 @@ func TestSQLiteStore_AdminSoftDeleteAndRestoreLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AdminRestoreSong: %v", err)
 	}
-	if restoredSong.DeletedAt != "" {
+	if restoredSong.DeletedAt != 0 {
 		t.Fatalf("expected restored song DeletedAt empty, got %+v", restoredSong)
 	}
 }
-

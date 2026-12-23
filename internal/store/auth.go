@@ -52,7 +52,7 @@ func (s *SQLiteStore) createUser(ctx context.Context, email, phone, name, passwo
 	if err != nil {
 		return auth.User{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	adminInt := 0
 	if isAdmin {
 		adminInt = 1
@@ -110,12 +110,12 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, userID string) (string,
 	if err != nil {
 		return "", err
 	}
-	createdAt := time.Now().UTC()
+	createdAt := time.Now()
 	expiresAt := createdAt.Add(sessionTTL)
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO sessions (token, user_id, created_at, expires_at)
 		VALUES (?, ?, ?, ?)
-	`, token, userID, createdAt.Format(time.RFC3339Nano), expiresAt.Format(time.RFC3339Nano)); err != nil {
+	`, token, userID, createdAt.Unix(), expiresAt.Unix()); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
 	return token, nil
@@ -130,7 +130,7 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 	var (
 		u         auth.User
 		adminInt  int
-		expiresAt string
+		expiresAt int64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.created_at, u.updated_at, s.expires_at
@@ -145,8 +145,7 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 		return auth.User{}, fmt.Errorf("lookup session: %w", err)
 	}
 	u.IsAdmin = adminInt != 0
-	exp, err := time.Parse(time.RFC3339Nano, expiresAt)
-	if err != nil || time.Now().UTC().After(exp) {
+	if unixExpired(expiresAt) {
 		_ = s.DeleteSession(ctx, token)
 		return auth.User{}, ErrUnauthorized
 	}
@@ -212,7 +211,7 @@ func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string
 	if err != nil {
 		return auth.Band{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -299,7 +298,7 @@ func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, r
 		return fmt.Errorf("find user by email: %w", err)
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
 		VALUES (?, ?, ?, ?, ?, NULL)

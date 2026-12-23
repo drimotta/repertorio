@@ -61,9 +61,8 @@ func (s *SQLiteStore) CreatePasswordReset(ctx context.Context, email string) (st
 		return "", auth.User{}, fmt.Errorf("generate reset token: %w", err)
 	}
 	tokenHash := hashResetToken(rawToken)
-	createdAt := time.Now().UTC()
-	createdStr := createdAt.Format(time.RFC3339Nano)
-	expStr := createdAt.Add(passwordResetTTL).Format(time.RFC3339Nano)
+	createdAt := time.Now()
+	expiresAt := createdAt.Add(passwordResetTTL)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -73,15 +72,15 @@ func (s *SQLiteStore) CreatePasswordReset(ctx context.Context, email string) (st
 
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM password_resets
-		WHERE user_id = ? AND used_at = ''
+		WHERE user_id = ? AND used_at IS NULL
 	`, u.ID); err != nil {
 		return "", auth.User{}, fmt.Errorf("clear prior password resets: %w", err)
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO password_resets (token_hash, user_id, used_at, created_at, expires_at)
-		VALUES (?, ?, '', ?, ?)
-	`, tokenHash, u.ID, createdStr, expStr); err != nil {
+		INSERT INTO password_resets (token_hash, user_id, created_at, expires_at)
+		VALUES (?, ?, ?, ?)
+	`, tokenHash, u.ID, createdAt.Unix(), expiresAt.Unix()); err != nil {
 		return "", auth.User{}, fmt.Errorf("insert password reset: %w", err)
 	}
 
@@ -101,8 +100,8 @@ func (s *SQLiteStore) ValidatePasswordResetToken(ctx context.Context, token stri
 	var (
 		u         auth.User
 		adminInt  int
-		expiresAt string
-		usedAt    string
+		expiresAt int64
+		usedAt    sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.created_at, u.updated_at, r.expires_at, r.used_at
@@ -116,11 +115,10 @@ func (s *SQLiteStore) ValidatePasswordResetToken(ctx context.Context, token stri
 	if err != nil {
 		return auth.User{}, fmt.Errorf("lookup password reset token: %w", err)
 	}
-	if usedAt != "" {
+	if usedAt.Valid {
 		return auth.User{}, ErrInvalidResetToken
 	}
-	exp, err := time.Parse(time.RFC3339Nano, expiresAt)
-	if err != nil || time.Now().UTC().After(exp) {
+	if unixExpired(expiresAt) {
 		return auth.User{}, ErrInvalidResetToken
 	}
 	u.IsAdmin = adminInt != 0
@@ -140,8 +138,7 @@ func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassw
 	}
 
 	tokenHash := hashResetToken(token)
-	now := time.Now().UTC()
-	nowStr := now.Format(time.RFC3339Nano)
+	now := unixNow()
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -151,8 +148,8 @@ func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassw
 
 	var (
 		userID    string
-		expiresAt string
-		usedAt    string
+		expiresAt int64
+		usedAt    sql.NullInt64
 	)
 	err = tx.QueryRowContext(ctx, `
 		SELECT r.user_id, r.expires_at, r.used_at
@@ -166,23 +163,22 @@ func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassw
 	if err != nil {
 		return fmt.Errorf("lookup reset token in tx: %w", err)
 	}
-	if usedAt != "" {
+	if usedAt.Valid {
 		return ErrInvalidResetToken
 	}
-	exp, err := time.Parse(time.RFC3339Nano, expiresAt)
-	if err != nil || now.After(exp) {
+	if unixExpired(expiresAt) {
 		return ErrInvalidResetToken
 	}
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
-	`, hash, nowStr, userID); err != nil {
+	`, hash, now, userID); err != nil {
 		return fmt.Errorf("update user password: %w", err)
 	}
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE password_resets SET used_at = ? WHERE token_hash = ?
-	`, nowStr, tokenHash); err != nil {
+	`, now, tokenHash); err != nil {
 		return fmt.Errorf("mark reset token used: %w", err)
 	}
 

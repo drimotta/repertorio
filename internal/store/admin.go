@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"software.drimotta.dev/repertorio/internal/auth"
 	"software.drimotta.dev/repertorio/internal/song"
@@ -36,9 +35,9 @@ type AdminUser struct {
 	Name      string `json:"name"`
 	IsAdmin   bool   `json:"isAdmin"`
 	BandCount int    `json:"bandCount"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
-	DeletedAt string `json:"deletedAt,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+	UpdatedAt int64  `json:"updatedAt"`
+	DeletedAt int64  `json:"deletedAt,omitempty"`
 }
 
 // AdminUserCreateInput holds fields required to create a user from the admin panel.
@@ -67,9 +66,9 @@ type AdminBand struct {
 	Name        string `json:"name"`
 	MemberCount int    `json:"memberCount"`
 	SongCount   int    `json:"songCount"`
-	CreatedAt   string `json:"createdAt"`
-	UpdatedAt   string `json:"updatedAt"`
-	DeletedAt   string `json:"deletedAt,omitempty"`
+	CreatedAt   int64  `json:"createdAt"`
+	UpdatedAt   int64  `json:"updatedAt"`
+	DeletedAt   int64  `json:"deletedAt,omitempty"`
 }
 
 // AdminBandMember represents a user's membership and role within a band,
@@ -79,9 +78,9 @@ type AdminBandMember struct {
 	UserName  string `json:"userName"`
 	UserEmail string `json:"userEmail"`
 	Role      string `json:"role"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
-	DeletedAt string `json:"deletedAt,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+	UpdatedAt int64  `json:"updatedAt"`
+	DeletedAt int64  `json:"deletedAt,omitempty"`
 }
 
 // AdminSong represents a song record with its associated band metadata and
@@ -98,9 +97,9 @@ type AdminSong struct {
 	CoverArtist string `json:"coverArtist"`
 	BPM         string `json:"bpm"`
 	Tuning      string `json:"tuning"`
-	CreatedAt   string `json:"createdAt"`
-	UpdatedAt   string `json:"updatedAt"`
-	DeletedAt   string `json:"deletedAt,omitempty"`
+	CreatedAt   int64  `json:"createdAt"`
+	UpdatedAt   int64  `json:"updatedAt"`
+	DeletedAt   int64  `json:"deletedAt,omitempty"`
 }
 
 // AdminSongInput holds fields for creating or updating a song via the admin panel.
@@ -144,7 +143,7 @@ func (s *SQLiteStore) requireActiveUser(ctx context.Context, userID string) erro
 // songs, and active sessions.
 func (s *SQLiteStore) AdminGetStats(ctx context.Context) (AdminStats, error) {
 	var stats AdminStats
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	err := s.db.QueryRowContext(ctx, `
 		SELECT
 			(SELECT COUNT(*) FROM users WHERE deleted_at IS NULL),
@@ -181,7 +180,7 @@ func (s *SQLiteStore) AdminListUsers(ctx context.Context) ([]AdminUser, error) {
 		var (
 			u         AdminUser
 			adminInt  int
-			deletedAt sql.NullString
+			deletedAt sql.NullInt64
 		)
 		if err := rows.Scan(
 			&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt,
@@ -191,7 +190,7 @@ func (s *SQLiteStore) AdminListUsers(ctx context.Context) ([]AdminUser, error) {
 		}
 		u.IsAdmin = adminInt != 0
 		if deletedAt.Valid {
-			u.DeletedAt = deletedAt.String
+			u.DeletedAt = deletedAt.Int64
 		}
 		out = append(out, u)
 	}
@@ -203,7 +202,7 @@ func (s *SQLiteStore) adminGetUserByID(ctx context.Context, id string) (AdminUse
 	var (
 		u         AdminUser
 		adminInt  int
-		deletedAt sql.NullString
+		deletedAt sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.created_at, u.updated_at, u.deleted_at,
@@ -225,7 +224,7 @@ func (s *SQLiteStore) adminGetUserByID(ctx context.Context, id string) (AdminUse
 	}
 	u.IsAdmin = adminInt != 0
 	if deletedAt.Valid {
-		u.DeletedAt = deletedAt.String
+		u.DeletedAt = deletedAt.Int64
 	}
 	return u, nil
 }
@@ -261,7 +260,7 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 	if in.IsAdmin {
 		adminInt = 1
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 
 	var (
 		res sql.Result
@@ -310,7 +309,7 @@ func (s *SQLiteStore) AdminDeleteUser(ctx context.Context, id string) error {
 	}
 	defer tx.Rollback()
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE users
 		SET deleted_at = ?, updated_at = ?
@@ -350,16 +349,16 @@ func (s *SQLiteStore) AdminRestoreUser(ctx context.Context, id string) (AdminUse
 	}
 	defer tx.Rollback()
 
-	var deletedAt sql.NullString
+	var deletedAt sql.NullInt64
 	err = tx.QueryRowContext(ctx, `SELECT deleted_at FROM users WHERE id = ?`, id).Scan(&deletedAt)
-	if errors.Is(err, sql.ErrNoRows) || !deletedAt.Valid || strings.TrimSpace(deletedAt.String) == "" {
+	if errors.Is(err, sql.ErrNoRows) || !deletedAt.Valid {
 		return AdminUser{}, ErrNotFound
 	}
 	if err != nil {
 		return AdminUser{}, fmt.Errorf("lookup user deleted_at: %w", err)
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE users SET deleted_at = NULL, updated_at = ? WHERE id = ?
 	`, now, id); err != nil {
@@ -377,7 +376,7 @@ func (s *SQLiteStore) AdminRestoreUser(ctx context.Context, id string) (AdminUse
 		WHERE user_id = ?
 		  AND deleted_at = ?
 		  AND band_id IN (SELECT id FROM bands WHERE deleted_at IS NULL)
-	`, now, id, deletedAt.String); err != nil {
+	`, now, id, deletedAt.Int64); err != nil {
 		return AdminUser{}, fmt.Errorf("restore user memberships: %w", err)
 	}
 
@@ -406,7 +405,7 @@ func (s *SQLiteStore) AdminListBands(ctx context.Context) ([]AdminBand, error) {
 	for rows.Next() {
 		var (
 			b         AdminBand
-			deletedAt sql.NullString
+			deletedAt sql.NullInt64
 		)
 		if err := rows.Scan(
 			&b.ID, &b.Name, &b.CreatedAt, &b.UpdatedAt, &deletedAt,
@@ -415,7 +414,7 @@ func (s *SQLiteStore) AdminListBands(ctx context.Context) ([]AdminBand, error) {
 			return nil, fmt.Errorf("scan admin band: %w", err)
 		}
 		if deletedAt.Valid {
-			b.DeletedAt = deletedAt.String
+			b.DeletedAt = deletedAt.Int64
 		}
 		out = append(out, b)
 	}
@@ -427,7 +426,7 @@ func (s *SQLiteStore) AdminListBands(ctx context.Context) ([]AdminBand, error) {
 func (s *SQLiteStore) adminGetBandByID(ctx context.Context, id string) (AdminBand, error) {
 	var (
 		b         AdminBand
-		deletedAt sql.NullString
+		deletedAt sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT b.id, b.name, b.created_at, b.updated_at, b.deleted_at,
@@ -446,7 +445,7 @@ func (s *SQLiteStore) adminGetBandByID(ctx context.Context, id string) (AdminBan
 		return AdminBand{}, fmt.Errorf("admin get band: %w", err)
 	}
 	if deletedAt.Valid {
-		b.DeletedAt = deletedAt.String
+		b.DeletedAt = deletedAt.Int64
 	}
 	return b, nil
 }
@@ -463,7 +462,7 @@ func (s *SQLiteStore) AdminCreateBand(ctx context.Context, name, ownerUserID str
 	if err != nil {
 		return AdminBand{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -509,7 +508,7 @@ func (s *SQLiteStore) AdminUpdateBand(ctx context.Context, id, name string) (Adm
 		return AdminBand{}, &song.ValidationError{Field: "name", Message: "O nome da banda não pode ficar vazio."}
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE bands SET name = ?, updated_at = ? WHERE id = ?
 	`, normName, now, id)
@@ -536,7 +535,7 @@ func (s *SQLiteStore) AdminDeleteBand(ctx context.Context, id string) error {
 	}
 	defer tx.Rollback()
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE bands
 		SET deleted_at = ?, updated_at = ?
@@ -585,16 +584,16 @@ func (s *SQLiteStore) AdminRestoreBand(ctx context.Context, id string) (AdminBan
 	}
 	defer tx.Rollback()
 
-	var deletedAt sql.NullString
+	var deletedAt sql.NullInt64
 	err = tx.QueryRowContext(ctx, `SELECT deleted_at FROM bands WHERE id = ?`, id).Scan(&deletedAt)
-	if errors.Is(err, sql.ErrNoRows) || !deletedAt.Valid || strings.TrimSpace(deletedAt.String) == "" {
+	if errors.Is(err, sql.ErrNoRows) || !deletedAt.Valid {
 		return AdminBand{}, ErrNotFound
 	}
 	if err != nil {
 		return AdminBand{}, fmt.Errorf("lookup band deleted_at: %w", err)
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE bands SET deleted_at = NULL, updated_at = ? WHERE id = ?
 	`, now, id); err != nil {
@@ -607,7 +606,7 @@ func (s *SQLiteStore) AdminRestoreBand(ctx context.Context, id string) (AdminBan
 		UPDATE songs
 		SET deleted_at = NULL, updated_at = ?
 		WHERE band_id = ? AND deleted_at = ?
-	`, now, id, deletedAt.String); err != nil {
+	`, now, id, deletedAt.Int64); err != nil {
 		return AdminBand{}, fmt.Errorf("restore band songs: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -616,7 +615,7 @@ func (s *SQLiteStore) AdminRestoreBand(ctx context.Context, id string) (AdminBan
 		WHERE band_id = ?
 		  AND deleted_at = ?
 		  AND user_id IN (SELECT id FROM users WHERE deleted_at IS NULL)
-	`, now, id, deletedAt.String); err != nil {
+	`, now, id, deletedAt.Int64); err != nil {
 		return AdminBand{}, fmt.Errorf("restore band memberships: %w", err)
 	}
 
@@ -651,7 +650,7 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 	for rows.Next() {
 		var (
 			m         AdminBandMember
-			deletedAt sql.NullString
+			deletedAt sql.NullInt64
 		)
 		if err := rows.Scan(
 			&m.UserID, &m.UserName, &m.UserEmail, &m.Role,
@@ -660,7 +659,7 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 			return nil, fmt.Errorf("scan band member: %w", err)
 		}
 		if deletedAt.Valid {
-			m.DeletedAt = deletedAt.String
+			m.DeletedAt = deletedAt.Int64
 		}
 		out = append(out, m)
 	}
@@ -679,7 +678,7 @@ func (s *SQLiteStore) AdminUpsertBandMember(ctx context.Context, bandID, userID,
 	if err := s.requireActiveUser(ctx, userID); err != nil {
 		return err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
 		VALUES (?, ?, ?, ?, ?, NULL)
@@ -695,7 +694,7 @@ func (s *SQLiteStore) AdminUpsertBandMember(ctx context.Context, bandID, userID,
 
 // AdminRemoveBandMember soft-deletes an active membership connecting userID to bandID.
 func (s *SQLiteStore) AdminRemoveBandMember(ctx context.Context, bandID, userID string) error {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE band_members
 		SET deleted_at = ?, updated_at = ?
@@ -723,7 +722,7 @@ func (s *SQLiteStore) AdminRestoreBandMember(ctx context.Context, bandID, userID
 	if err := s.requireActiveUser(ctx, userID); err != nil {
 		return err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE band_members
 		SET deleted_at = NULL, updated_at = ?
@@ -763,7 +762,7 @@ func (s *SQLiteStore) AdminListSongs(ctx context.Context) ([]AdminSong, error) {
 		var (
 			item       AdminSong
 			isCoverInt int
-			deletedAt  sql.NullString
+			deletedAt  sql.NullInt64
 		)
 		if err := rows.Scan(
 			&item.ID, &item.BandID, &item.BandName, &item.Name, &item.Duration, &item.Key,
@@ -774,7 +773,7 @@ func (s *SQLiteStore) AdminListSongs(ctx context.Context) ([]AdminSong, error) {
 		}
 		item.IsCover = isCoverInt != 0
 		if deletedAt.Valid {
-			item.DeletedAt = deletedAt.String
+			item.DeletedAt = deletedAt.Int64
 		}
 		out = append(out, item)
 	}
@@ -786,7 +785,7 @@ func (s *SQLiteStore) adminGetSongByID(ctx context.Context, id string) (AdminSon
 	var (
 		item       AdminSong
 		isCoverInt int
-		deletedAt  sql.NullString
+		deletedAt  sql.NullInt64
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT s.id, s.band_id, COALESCE(b.name, ''), s.name, s.duration, s.key_sig,
@@ -808,7 +807,7 @@ func (s *SQLiteStore) adminGetSongByID(ctx context.Context, id string) (AdminSon
 	}
 	item.IsCover = isCoverInt != 0
 	if deletedAt.Valid {
-		item.DeletedAt = deletedAt.String
+		item.DeletedAt = deletedAt.Int64
 	}
 	return item, nil
 }
@@ -844,7 +843,7 @@ func (s *SQLiteStore) AdminCreateSong(ctx context.Context, in AdminSongInput) (A
 	if err != nil {
 		return AdminSong{}, err
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	isCoverInt := 0
 	coverArtist := ""
 	if in.IsCover {
@@ -890,7 +889,7 @@ func (s *SQLiteStore) AdminUpdateSong(ctx context.Context, id string, in AdminSo
 		coverArtist = strings.TrimSpace(in.CoverArtist)
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET band_id = ?, name = ?, duration = ?, key_sig = ?,
@@ -914,7 +913,7 @@ func (s *SQLiteStore) AdminUpdateSong(ctx context.Context, id string, in AdminSo
 
 // AdminDeleteSong soft-deletes an active song by setting deleted_at and updated_at.
 func (s *SQLiteStore) AdminDeleteSong(ctx context.Context, id string) error {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET deleted_at = ?, updated_at = ?
@@ -940,7 +939,7 @@ func (s *SQLiteStore) AdminRestoreSong(ctx context.Context, id string) (AdminSon
 	if err != nil {
 		return AdminSong{}, err
 	}
-	if strings.TrimSpace(existing.DeletedAt) == "" {
+	if existing.DeletedAt == 0 {
 		return AdminSong{}, ErrNotFound
 	}
 	if err := s.requireActiveBand(ctx, existing.BandID); err != nil {
@@ -950,7 +949,7 @@ func (s *SQLiteStore) AdminRestoreSong(ctx context.Context, id string) (AdminSon
 		}
 	}
 
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET deleted_at = NULL, updated_at = ?
