@@ -20,7 +20,8 @@ build-linux-amd64:
 package: build-linux-amd64
 	@mkdir -p $(RELEASE_DIR)
 	cp LICENSE $(BUILD_DIR)/LICENSE
-	tar -czf $(ARCHIVE) -C $(BUILD_DIR) $(APP_NAME) LICENSE
+	cp deploy/repertorio.service $(BUILD_DIR)/repertorio.service
+	tar -czf $(ARCHIVE) -C $(BUILD_DIR) $(APP_NAME) LICENSE repertorio.service
 	@echo "Packaged $(ARCHIVE)"
 
 clean:
