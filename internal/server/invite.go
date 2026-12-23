@@ -133,12 +133,12 @@ func (s *Server) handleCreateBandMateInvite(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.unauthorized"))
 		return
 	}
-	bands, err := s.authRepo.ListBandsForUser(r.Context(), user.ID)
-	if err != nil || len(bands) == 0 {
+	bandID, _, err := s.activeBandID(r, user)
+	if err != nil || bandID == "" {
 		writeError(w, http.StatusBadRequest, "", "No band assigned to your account.")
 		return
 	}
-	inv, err := st.CreateInviteBy(r.Context(), bands[0].ID, "", user.ID, 0)
+	inv, err := st.CreateInviteBy(r.Context(), bandID, "", user.ID, 0)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "", "Failed to create invite.")
 		return

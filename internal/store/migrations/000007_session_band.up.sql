@@ -1,0 +1,1 @@
+ALTER TABLE sessions ADD COLUMN current_band_id TEXT REFERENCES bands(id) ON DELETE SET NULL;

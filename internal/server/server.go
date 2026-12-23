@@ -118,6 +118,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.HandleFunc("POST /api/auth/band", s.requireAuth(s.handleSwitchBand))
+	mux.HandleFunc("POST /api/bands", s.requireAuth(s.handleCreateBand))
 	mux.HandleFunc("POST /api/auth/signup/{token}", s.handleSignupSubmit)
 	mux.HandleFunc("POST /api/invites", s.requireAuth(s.handleCreateBandMateInvite))
 	mux.HandleFunc("POST /api/auth/forgot-password", s.handleForgotPassword)
@@ -205,15 +207,15 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 	)
 	if br, ok := s.repo.(BandSongRepository); ok && s.authRequired && s.authRepo != nil {
 		if user, ok := s.currentUser(r); ok {
-			bands, berr := s.authRepo.ListBandsForUser(r.Context(), user.ID)
+			bandID, _, berr := s.activeBandID(r, user)
 			if berr != nil {
 				writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
 				return
 			}
-			if len(bands) == 0 {
+			if bandID == "" {
 				items = []song.Song{}
 			} else {
-				items, err = br.ListByBand(r.Context(), bands[0].ID)
+				items, err = br.ListByBand(r.Context(), bandID)
 			}
 		} else {
 			items = []song.Song{}
@@ -237,11 +239,11 @@ func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
 		return
 	}
-	// If the caller omitted bandId, default to the authenticated user's first band.
+	// If the caller omitted bandId, default to the authenticated user's active band.
 	if strings.TrimSpace(in.BandID) == "" && s.authRepo != nil {
 		if user, ok := s.currentUser(r); ok {
-			if bands, err := s.authRepo.ListBandsForUser(r.Context(), user.ID); err == nil && len(bands) > 0 {
-				in.BandID = bands[0].ID
+			if bandID, _, err := s.activeBandID(r, user); err == nil && bandID != "" {
+				in.BandID = bandID
 			}
 		}
 	}

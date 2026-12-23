@@ -153,6 +153,40 @@ func (s *SQLiteStore) DeleteSession(ctx context.Context, token string) error {
 	return nil
 }
 
+// GetSessionBand returns the current_band_id stored on a session token, or empty string if unset.
+func (s *SQLiteStore) GetSessionBand(ctx context.Context, token string) (string, error) {
+	if strings.TrimSpace(token) == "" {
+		return "", nil
+	}
+	var bandID sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT current_band_id FROM sessions WHERE token = ?`, token).Scan(&bandID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("get session band: %w", err)
+	}
+	if bandID.Valid {
+		return bandID.String, nil
+	}
+	return "", nil
+}
+
+// SetSessionBand persists the active band ID on the given session token.
+func (s *SQLiteStore) SetSessionBand(ctx context.Context, token, bandID string) error {
+	if strings.TrimSpace(token) == "" {
+		return ErrUnauthorized
+	}
+	var arg any
+	if strings.TrimSpace(bandID) != "" {
+		arg = strings.TrimSpace(bandID)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET current_band_id = ? WHERE token = ?`, arg, token); err != nil {
+		return fmt.Errorf("set session band: %w", err)
+	}
+	return nil
+}
+
 // CreateBand creates a new band with a UUIDv7 ID and adds creatorUserID as owner.
 func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string) (auth.Band, error) {
 	normName := strings.TrimSpace(name)

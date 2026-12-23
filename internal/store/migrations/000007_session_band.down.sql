@@ -1,0 +1,1 @@
+-- SQLite does not support dropping a column with foreign key safely in older versions; keep as no-op.
