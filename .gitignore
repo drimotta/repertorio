@@ -1,5 +1,6 @@
 # Build outputs and release archives
 target/
+cmd/repertorio/dist/
 
 # Local binaries and SQLite databases
 /repertorio

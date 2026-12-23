@@ -7,17 +7,20 @@ BUILD_DIR   := target/build
 RELEASE_DIR := target/release
 ARCHIVE     := $(RELEASE_DIR)/$(TIMESTAMP).tgz
 
-.PHONY: all generate test build-linux-amd64 package clean
+.PHONY: all generate assets test build-linux-amd64 package clean
 
 all: package
 
 generate:
 	go tool templ generate
 
-test: generate
+assets:
+	go run ./cmd/assetbuild -in cmd/repertorio/web -out cmd/repertorio/dist
+
+test: generate assets
 	go test ./...
 
-build-linux-amd64: generate
+build-linux-amd64: generate assets
 	@mkdir -p $(BUILD_DIR)
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(APP_NAME) ./cmd/repertorio
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(CLI_NAME) ./cmd/repertorio-cli
@@ -30,4 +33,4 @@ package: build-linux-amd64
 	@echo "Packaged $(ARCHIVE)"
 
 clean:
-	rm -rf target/
+	rm -rf target/ cmd/repertorio/dist/

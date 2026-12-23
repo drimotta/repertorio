@@ -21,7 +21,7 @@ import (
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
-//go:embed web/*
+//go:embed dist/*
 var embeddedWeb embed.FS
 
 func main() {
@@ -47,7 +47,7 @@ func main() {
 		}
 	}
 
-	staticFS, err := fs.Sub(embeddedWeb, "web")
+	staticFS, err := fs.Sub(embeddedWeb, "dist")
 	if err != nil {
 		log.Fatalf("load embedded web assets: %v", err)
 	}
