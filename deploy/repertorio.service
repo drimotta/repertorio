@@ -9,6 +9,12 @@ Group=repertorio
 WorkingDirectory=/var/lib/repertorio
 RuntimeDirectory=repertorio
 RuntimeDirectoryMode=0755
+# Optional environment file for runtime configuration such as:
+#   REPERTORIO_SMTP_HOST=smtp-relay.gmail.com
+#   REPERTORIO_SMTP_PORT=587
+#   REPERTORIO_SMTP_FROM=noreply@drimotta.dev
+#   REPERTORIO_BASE_URL=https://repertorio.drimotta.dev
+EnvironmentFile=-/etc/repertorio/env
 ExecStart=/opt/repertorio/repertorio -socket /run/repertorio/repertorio.sock -db /var/lib/repertorio/repertorio.db
 Restart=on-failure
 RestartSec=5

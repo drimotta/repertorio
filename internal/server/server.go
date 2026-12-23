@@ -15,6 +15,7 @@ import (
 	"github.com/a-h/templ"
 
 	"software.drimotta.dev/repertorio/internal/i18n"
+	"software.drimotta.dev/repertorio/internal/mailer"
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 	"software.drimotta.dev/repertorio/internal/view"
@@ -47,17 +48,23 @@ type Server struct {
 	authRepo      AuthRepository
 	adminRepo     AdminRepository
 	inviteRepo    InviteRepository
+	resetRepo     PasswordResetRepository
+	mailer        mailer.Sender
+	baseURL       string
+	resetLimiter  *resetRateLimiter
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
 	assets        *AssetManifest
 }
 
-// New creates a new Server instance. If repo also implements AuthRepository or
-// AdminRepository, authentication and admin endpoints are enabled automatically.
+// New creates a new Server instance. If repo also implements AuthRepository,
+// AdminRepository, or PasswordResetRepository, those endpoints are enabled
+// automatically.
 func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
+		resetLimiter:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
 		secureCookies: true,
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),
@@ -71,6 +78,23 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	if inv, ok := repo.(InviteRepository); ok {
 		s.inviteRepo = inv
 	}
+	if pr, ok := repo.(PasswordResetRepository); ok {
+		s.resetRepo = pr
+	}
+	return s
+}
+
+// WithMailer configures the transactional email sender used for password
+// recovery emails.
+func (s *Server) WithMailer(m mailer.Sender) *Server {
+	s.mailer = m
+	return s
+}
+
+// WithBaseURL configures the canonical public origin (e.g.
+// https://repertorio.drimotta.dev) used when generating password reset links.
+func (s *Server) WithBaseURL(baseURL string) *Server {
+	s.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	return s
 }
 
@@ -96,6 +120,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
 	mux.HandleFunc("POST /api/auth/signup/{token}", s.handleSignupSubmit)
 	mux.HandleFunc("POST /api/invites", s.requireAuth(s.handleCreateBandMateInvite))
+	mux.HandleFunc("POST /api/auth/forgot-password", s.handleForgotPassword)
+	mux.HandleFunc("POST /api/auth/reset-password", s.handleResetPassword)
 
 	mux.HandleFunc("GET /api/songs", s.requireAuth(s.handleListSongs))
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
@@ -111,6 +137,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
+	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
+	mux.HandleFunc("GET /reset-password", s.handleResetPasswordPage)
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
@@ -153,6 +181,21 @@ func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.ForgotPasswordPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	valid := false
+	if token != "" && s.resetRepo != nil {
+		if _, err := s.resetRepo.ValidatePasswordResetToken(r.Context(), token); err == nil {
+			valid = true
+		}
+	}
+	s.renderPage(w, r, view.ResetPasswordPage(s.requestLocale(r), token, valid))
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {

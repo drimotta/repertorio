@@ -131,6 +131,7 @@ func TestLoginPage(t *testing.T) {
 		`id="login-password"`,
 		`id="login-error"`,
 		`id="login-submit"`,
+		`href="/forgot-password"`,
 		`<script defer src="/i18n.js"></script>`,
 		`<script defer src="/login.js"></script>`,
 	}
@@ -147,6 +148,75 @@ func TestLoginPage(t *testing.T) {
 	for _, want := range []string{`<html lang="es">`, `<title>Iniciar sesión — Repertorio</title>`, `Correo`, `Contraseña`} {
 		if !strings.Contains(esHTML, want) {
 			t.Errorf("LoginPage(es) missing localized text %q", want)
+		}
+	}
+}
+
+func TestForgotPasswordPage(t *testing.T) {
+	t.Parallel()
+
+	ptHTML := renderComponent(t, view.ForgotPasswordPage("pt-BR"))
+	required := []string{
+		`<html lang="pt-BR">`,
+		`<title>Recuperar senha — Repertório</title>`,
+		`class="page login-page"`,
+		`id="forgot-form"`,
+		`id="forgot-email"`,
+		`id="forgot-feedback"`,
+		`id="forgot-submit"`,
+		`href="/login"`,
+		`<script defer src="/i18n.js"></script>`,
+		`<script defer src="/forgot-password.js"></script>`,
+	}
+	for _, want := range required {
+		if !strings.Contains(ptHTML, want) {
+			t.Errorf("ForgotPasswordPage(pt-BR) missing %q", want)
+		}
+	}
+	if strings.Contains(ptHTML, "style=") {
+		t.Errorf("ForgotPasswordPage should use CSS classes instead of inline style attributes")
+	}
+
+	enHTML := renderComponent(t, view.ForgotPasswordPage("en"))
+	for _, want := range []string{`<html lang="en">`, `<title>Recover password — Repertoire</title>`, `Send recovery link`} {
+		if !strings.Contains(enHTML, want) {
+			t.Errorf("ForgotPasswordPage(en) missing localized text %q", want)
+		}
+	}
+}
+
+func TestResetPasswordPage(t *testing.T) {
+	t.Parallel()
+
+	validHTML := renderComponent(t, view.ResetPasswordPage("pt-BR", "tok123", true))
+	for _, want := range []string{
+		`<html lang="pt-BR">`,
+		`<title>Nova senha — Repertório</title>`,
+		`id="reset-form"`,
+		`id="reset-token"`,
+		`value="tok123"`,
+		`id="reset-password"`,
+		`id="reset-password-confirm"`,
+		`id="reset-feedback"`,
+		`id="reset-submit"`,
+		`<script defer src="/reset-password.js"></script>`,
+	} {
+		if !strings.Contains(validHTML, want) {
+			t.Errorf("ResetPasswordPage(valid) missing %q", want)
+		}
+	}
+	if strings.Contains(validHTML, "style=") {
+		t.Errorf("ResetPasswordPage should use CSS classes instead of inline style attributes")
+	}
+
+	invalidHTML := renderComponent(t, view.ResetPasswordPage("en", "", false))
+	for _, want := range []string{
+		`<html lang="en">`,
+		`This recovery link is invalid or has expired.`,
+		`href="/forgot-password"`,
+	} {
+		if !strings.Contains(invalidHTML, want) {
+			t.Errorf("ResetPasswordPage(invalid) missing %q", want)
 		}
 	}
 }
