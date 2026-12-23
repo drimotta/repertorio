@@ -1,0 +1,8 @@
+# Build outputs and release archives
+target/
+
+# Local binaries and SQLite databases
+repertorio
+*.db
+*.db-shm
+*.db-wal

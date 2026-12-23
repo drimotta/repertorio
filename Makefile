@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+APP_NAME    := repertorio
+TIMESTAMP   := $(shell date -u +%Y%m%dT%H%M%SZ)
+BUILD_DIR   := target/build
+RELEASE_DIR := target/release
+ARCHIVE     := $(RELEASE_DIR)/$(TIMESTAMP).tgz
+
+.PHONY: all test build-linux-amd64 package clean
+
+all: package
+
+test:
+	go test ./...
+
+build-linux-amd64:
+	@mkdir -p $(BUILD_DIR)
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BUILD_DIR)/$(APP_NAME) ./cmd/repertorio
+
+package: build-linux-amd64
+	@mkdir -p $(RELEASE_DIR)
+	cp LICENSE $(BUILD_DIR)/LICENSE
+	tar -czf $(ARCHIVE) -C $(BUILD_DIR) $(APP_NAME) LICENSE
+	@echo "Packaged $(ARCHIVE)"
+
+clean:
+	rm -rf target/
