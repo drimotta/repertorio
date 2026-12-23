@@ -764,3 +764,69 @@ func TestSQLiteStore_SameSecondRowsKeepCreationOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestSQLiteStore_RestoreSkipsRowsDeletedInSameSecond verifies that restoring a
+// band or user revives only rows removed by that cascade, even when another row
+// was deleted on its own within the same clock second just before.
+func TestSQLiteStore_RestoreSkipsRowsDeletedInSameSecond(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := newTestStore(t)
+
+	owner, err := st.CreateUser(ctx, "owner@example.com", "", "Owner", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser owner: %v", err)
+	}
+	member, err := st.CreateUser(ctx, "member@example.com", "", "Member", "Str0ng!Pass")
+	if err != nil {
+		t.Fatalf("CreateUser member: %v", err)
+	}
+	band, err := st.CreateBand(ctx, owner.ID, "Banda")
+	if err != nil {
+		t.Fatalf("CreateBand: %v", err)
+	}
+	if err := st.AddBandMemberByEmail(ctx, band.ID, member.Email, "member"); err != nil {
+		t.Fatalf("AddBandMemberByEmail: %v", err)
+	}
+	var ids []string
+	for _, name := range []string{"Mantida", "Removida"} {
+		item, err := st.Create(ctx, song.CreateInput{BandID: band.ID, Name: name})
+		if err != nil {
+			t.Fatalf("Create %s: %v", name, err)
+		}
+		ids = append(ids, item.ID)
+	}
+
+	if err := st.AdminDeleteSong(ctx, ids[1]); err != nil {
+		t.Fatalf("AdminDeleteSong: %v", err)
+	}
+	if err := st.AdminRemoveBandMember(ctx, band.ID, member.ID); err != nil {
+		t.Fatalf("AdminRemoveBandMember: %v", err)
+	}
+	if err := st.AdminDeleteBand(ctx, band.ID); err != nil {
+		t.Fatalf("AdminDeleteBand: %v", err)
+	}
+	if _, err := st.AdminRestoreBand(ctx, band.ID); err != nil {
+		t.Fatalf("AdminRestoreBand: %v", err)
+	}
+	songs, err := st.ListByBand(ctx, band.ID)
+	if err != nil || len(songs) != 1 || songs[0].ID != ids[0] {
+		t.Errorf("ListByBand after restore = (%+v, %v), want only the cascade-deleted song", songs, err)
+	}
+	if in, _ := st.IsUserInBand(ctx, member.ID, band.ID); in {
+		t.Errorf("AdminRestoreBand revived a membership removed before the band was deleted")
+	}
+
+	if err := st.AdminDeleteUser(ctx, member.ID); err != nil {
+		t.Fatalf("AdminDeleteUser: %v", err)
+	}
+	if _, err := st.AdminRestoreUser(ctx, member.ID); err != nil {
+		t.Fatalf("AdminRestoreUser: %v", err)
+	}
+	if in, _ := st.IsUserInBand(ctx, member.ID, band.ID); in {
+		t.Errorf("AdminRestoreUser revived a membership removed before the user was deleted")
+	}
+	if in, _ := st.IsUserInBand(ctx, owner.ID, band.ID); !in {
+		t.Errorf("AdminRestoreBand did not revive the cascade-deleted owner membership")
+	}
+}

@@ -299,6 +299,36 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 	return s.adminGetUserByID(ctx, id)
 }
 
+// Lookups for the most recent deleted_at among the rows that a user or band
+// deletion cascades to, for use with cascadeDeletedAt.
+const (
+	latestUserCascadeSQL = `SELECT MAX(deleted_at) FROM band_members WHERE user_id = ?1`
+	latestBandCascadeSQL = `
+		SELECT MAX(deleted_at) FROM (
+			SELECT deleted_at FROM band_members WHERE band_id = ?1
+			UNION ALL
+			SELECT deleted_at FROM songs WHERE band_id = ?1
+		)`
+)
+
+// cascadeDeletedAt picks the deleted_at shared by a user or band and the rows
+// soft-deleted along with it, given one of the latest*CascadeSQL lookups.
+//
+// Restores find cascade-deleted rows by matching this exact value, so it must
+// differ from every earlier individual deletion. The current second can collide
+// with one, in which case the next free second is used.
+func cascadeDeletedAt(ctx context.Context, tx *sql.Tx, latestSQL, ownerID string) (int64, error) {
+	var latest sql.NullInt64
+	if err := tx.QueryRowContext(ctx, latestSQL, ownerID).Scan(&latest); err != nil {
+		return 0, fmt.Errorf("lookup latest cascade deleted_at: %w", err)
+	}
+	now := unixNow()
+	if latest.Valid && latest.Int64 >= now {
+		return latest.Int64 + 1, nil
+	}
+	return now, nil
+}
+
 // AdminDeleteUser soft-deletes an active user, soft-deletes their active band
 // memberships with the same timestamp (so AdminRestoreUser can revive them),
 // and revokes their active sessions in a single transaction.
@@ -309,7 +339,10 @@ func (s *SQLiteStore) AdminDeleteUser(ctx context.Context, id string) error {
 	}
 	defer tx.Rollback()
 
-	now := unixNow()
+	now, err := cascadeDeletedAt(ctx, tx, latestUserCascadeSQL, id)
+	if err != nil {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE users
 		SET deleted_at = ?, updated_at = ?
@@ -535,7 +568,10 @@ func (s *SQLiteStore) AdminDeleteBand(ctx context.Context, id string) error {
 	}
 	defer tx.Rollback()
 
-	now := unixNow()
+	now, err := cascadeDeletedAt(ctx, tx, latestBandCascadeSQL, id)
+	if err != nil {
+		return err
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE bands
 		SET deleted_at = ?, updated_at = ?
