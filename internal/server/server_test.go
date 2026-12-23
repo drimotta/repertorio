@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -28,9 +29,86 @@ func newTestServer(t *testing.T) http.Handler {
 	}
 
 	staticFS := fstest.MapFS{
-		"index.html": &fstest.MapFile{Data: []byte("<!doctype html><title>Repertório</title>")},
+		"styles.css": &fstest.MapFile{Data: []byte("body { color: #0B2538; }")},
 	}
 	return server.New(st, staticFS).Handler()
+}
+
+func TestServer_CleanPageRoutes(t *testing.T) {
+	t.Parallel()
+	h := newTestServer(t)
+
+	pageCases := []struct {
+		path   string
+		lang   string
+		cookie string
+		wants  []string
+	}{
+		{
+			path:  "/",
+			wants: []string{`<html lang="pt-BR">`, `id="song-composer"`, `id="song-list"`},
+		},
+		{
+			path:  "/",
+			lang:  "en-US,en;q=0.9",
+			wants: []string{`<html lang="en">`, `<title>Repertoire</title>`, `Add song...`},
+		},
+		{
+			path:   "/",
+			lang:   "en-US",
+			cookie: "es",
+			wants:  []string{`<html lang="es">`, `Añadir canción...`},
+		},
+		{
+			path:  "/details",
+			wants: []string{`id="details-form"`, `href="/"`},
+		},
+		{
+			path:  "/login",
+			wants: []string{`id="login-form"`, `class="page login-page"`},
+		},
+	}
+
+	for _, tc := range pageCases {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		if tc.lang != "" {
+			req.Header.Set("Accept-Language", tc.lang)
+		}
+		if tc.cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "repertorio_lang", Value: tc.cookie})
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s (lang=%q cookie=%q) status = %d, want 200", tc.path, tc.lang, tc.cookie, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
+			t.Fatalf("GET %s Content-Type = %q, want text/html", tc.path, ct)
+		}
+		body := rec.Body.String()
+		for _, want := range tc.wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("GET %s missing %q", tc.path, want)
+			}
+		}
+	}
+
+	// Legacy .html paths should not be served once clean routes are active.
+	for _, legacy := range []string{"/index.html", "/details.html", "/login.html"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, legacy, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("GET %s status = %d, want 404", legacy, rec.Code)
+		}
+	}
+
+	// Static assets continue to be served from staticFS.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/styles.css", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "#0B2538") {
+		t.Fatalf("GET /styles.css failed: status=%d body=%q", rec.Code, rec.Body.String())
+	}
 }
 
 func TestServer_APILifecycle(t *testing.T) {
