@@ -24,12 +24,12 @@ templ Layout(locale, title string, scripts ...string) {
 				crossorigin="anonymous"
 				referrerpolicy="no-referrer"
 			/>
-			<link rel="stylesheet" href="/styles.css"/>
+			<link rel="stylesheet" href={ assetURL(ctx, "/styles.css") }/>
 		</head>
 		<body>
 			{ children... }
 			for _, src := range scripts {
-				<script defer src={ src }></script>
+				<script defer src={ assetURL(ctx, src) }></script>
 			}
 		</body>
 	</html>

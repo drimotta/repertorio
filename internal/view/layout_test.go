@@ -30,6 +30,7 @@ func TestLayout(t *testing.T) {
 	// metadata, Font Awesome stylesheet, slotted body content, and scripts.
 	child := templ.Raw(`<main id="probe">hello</main>`)
 	ctx := templ.WithChildren(context.Background(), child)
+	ctx = view.WithAssetResolver(ctx, func(p string) string { return p + "?v=deadbeef1234" })
 
 	var buf bytes.Buffer
 	if err := view.Layout("en", "Test — Repertoire", "/i18n.js", "/app.js").Render(ctx, &buf); err != nil {
@@ -44,10 +45,10 @@ func TestLayout(t *testing.T) {
 		`<meta name="viewport" content="width=device-width, initial-scale=1.0">`,
 		`<title>Test — Repertoire</title>`,
 		`font-awesome`,
-		`<link rel="stylesheet" href="/styles.css">`,
+		`<link rel="stylesheet" href="/styles.css?v=deadbeef1234">`,
 		`<main id="probe">hello</main>`,
-		`<script defer src="/i18n.js"></script>`,
-		`<script defer src="/app.js"></script>`,
+		`<script defer src="/i18n.js?v=deadbeef1234"></script>`,
+		`<script defer src="/app.js?v=deadbeef1234"></script>`,
 	}
 	for _, want := range required {
 		if !strings.Contains(html, want) {

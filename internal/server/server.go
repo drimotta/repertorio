@@ -41,6 +41,7 @@ type Server struct {
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
+	assets        *AssetManifest
 }
 
 // New creates a new Server instance. If repo also implements AuthRepository,
@@ -50,6 +51,7 @@ func New(repo Repository, staticFS fs.FS) *Server {
 		repo:          repo,
 		secureCookies: true,
 		staticFS:      staticFS,
+		assets:        NewAssetManifest(staticFS),
 	}
 	if ar, ok := repo.(AuthRepository); ok {
 		s.authRepo = ar
@@ -96,7 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
 	if s.staticFS != nil {
-		mux.Handle("/", http.FileServer(http.FS(s.staticFS)))
+		mux.Handle("/", s.assets.Middleware(http.FileServer(http.FS(s.staticFS))))
 	}
 	return mux
 }
@@ -111,10 +113,12 @@ func (s *Server) requestLocale(r *http.Request) string {
 	return i18n.ResolveLocale(r.Header.Get("Accept-Language"))
 }
 
-// renderPage writes a templ.Component as an HTML5 UTF-8 HTTP response.
+// renderPage writes a templ.Component as an HTML5 UTF-8 HTTP response with
+// the server's AssetManifest attached to the render context for cache busting.
 func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page templ.Component) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := page.Render(r.Context(), w); err != nil {
+	ctx := view.WithAssetResolver(r.Context(), s.assets.URL)
+	if err := page.Render(ctx, w); err != nil {
 		http.Error(w, "Erro ao renderizar página.", http.StatusInternalServerError)
 	}
 }
