@@ -66,12 +66,15 @@ type AdminBand struct {
 	CreatedAt   string `json:"createdAt"`
 }
 
-// AdminBandMember represents a user's membership and role within a band.
+// AdminBandMember represents a user's membership, persona, and role within a band.
 type AdminBandMember struct {
-	UserID    string `json:"userId"`
-	UserName  string `json:"userName"`
-	UserEmail string `json:"userEmail"`
-	Role      string `json:"role"`
+	UserID     string `json:"userId"`
+	UserName   string `json:"userName"`
+	UserEmail  string `json:"userEmail"`
+	UserPhone  string `json:"userPhone,omitempty"`
+	Role       string `json:"role"`
+	StageName  string `json:"stageName"`
+	Instrument string `json:"instrument"`
 }
 
 // AdminSong represents a song record with its associated band metadata for admin maintenance.
@@ -433,7 +436,7 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT u.id, u.name, u.email, bm.role
+		SELECT u.id, u.name, u.email, u.phone, bm.role, bm.stage_name, bm.instrument
 		FROM band_members bm
 		JOIN users u ON u.id = bm.user_id
 		WHERE bm.band_id = ?
@@ -447,7 +450,7 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 	out := make([]AdminBandMember, 0)
 	for rows.Next() {
 		var m AdminBandMember
-		if err := rows.Scan(&m.UserID, &m.UserName, &m.UserEmail, &m.Role); err != nil {
+		if err := rows.Scan(&m.UserID, &m.UserName, &m.UserEmail, &m.UserPhone, &m.Role, &m.StageName, &m.Instrument); err != nil {
 			return nil, fmt.Errorf("scan band member: %w", err)
 		}
 		out = append(out, m)
