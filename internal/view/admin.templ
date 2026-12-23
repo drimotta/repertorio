@@ -96,6 +96,9 @@ templ adminTopbar(locale string) {
 			</div>
 		</div>
 		<div class="topbar-actions">
+			<button type="button" id="create-invite-btn" class="btn btn-primary btn-sm">
+				<span>+ Create invitation</span>
+			</button>
 			<button type="button" id="refresh-all-btn" class="btn btn-outline btn-sm" title={ i18n.T(locale, "admin.refresh") }>
 				@IconRefresh()
 				<span data-i18n="admin.refresh">{ i18n.T(locale, "admin.refresh") }</span>
@@ -455,6 +458,46 @@ templ adminModals(locale string) {
 			<div class="modal-footer">
 				<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
 				<button type="button" id="confirm-ok-btn" class="btn btn-danger" data-i18n="admin.delete">{ i18n.T(locale, "admin.delete") }</button>
+			</div>
+		</div>
+	</div>
+	<div id="modal-invite" class="modal-overlay" hidden>
+		<div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="invite-modal-title">
+			<div class="modal-header">
+				<h2 id="invite-modal-title" class="modal-title">Create invitation</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<form id="form-invite" class="modal-body-pad">
+				<div class="form-field">
+					<label for="invite-band-select">Band (optional)</label>
+					<select id="invite-band-select" class="form-input">
+						<option value="">None (new band or solo artist)</option>
+					</select>
+				</div>
+				<div class="form-field">
+					<label for="invite-email-input">Email (optional)</label>
+					<input id="invite-email-input" type="email" class="form-input" placeholder="artist@example.com"/>
+				</div>
+				<div id="invite-result" class="form-field" hidden>
+					<label for="invite-link-output">Invite link</label>
+					<div style="display:flex;gap:8px;">
+						<input id="invite-link-output" type="text" class="form-input" readonly/>
+						<button type="button" id="invite-copy-btn" class="btn btn-outline btn-sm">Copy</button>
+					</div>
+				</div>
+				<p id="form-invite-error" class="form-error" role="alert"></p>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
+					<button type="submit" id="invite-submit-btn" class="btn btn-primary">Create</button>
+				</div>
+			</form>
+			<div class="modal-body-pad" style="border-top:1px solid var(--border, #e5e7eb);padding-top:12px;">
+				<div class="form-field" style="margin-bottom:8px;">
+					<label style="font-weight:600;">Pending invitations</label>
+				</div>
+				<div id="pending-invites-list" style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow:auto;"></div>
 			</div>
 		</div>
 	</div>

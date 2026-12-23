@@ -374,6 +374,69 @@
     if (slot) {
       slot.replaceChildren(bar);
     } else {
+      const path = global.location && global.location.pathname ? global.location.pathname : "";
+      if (path !== "/login" && !path.startsWith("/signup/")) {
+        const inviteSep = document.createElement("span");
+        inviteSep.textContent = "·";
+        inviteSep.setAttribute("aria-hidden", "true");
+        inviteSep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
+        bar.appendChild(inviteSep);
+
+        const inviteBtn = document.createElement("button");
+        inviteBtn.type = "button";
+        inviteBtn.textContent = "Invite band mate";
+        inviteBtn.style.cssText =
+          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--sky-vivid);font-weight:600;";
+        inviteBtn.addEventListener("click", function () {
+          inviteBtn.disabled = true;
+          fetch("/api/invites", { method: "POST" })
+            .then(function (res) {
+              return res.json().then(function (body) {
+                if (!res.ok) throw new Error(body.error || "Unable to create invite.");
+                return body;
+              });
+            })
+            .then(function (body) {
+              const url = global.location.origin + body.url;
+              if (global.navigator && global.navigator.clipboard) {
+                global.navigator.clipboard.writeText(url).catch(function () {});
+              }
+              inviteBtn.textContent = "Copied!";
+              setTimeout(function () {
+                inviteBtn.textContent = "Invite band mate";
+              }, 2000);
+            })
+            .catch(function () {
+              inviteBtn.textContent = "Error";
+              setTimeout(function () {
+                inviteBtn.textContent = "Invite band mate";
+              }, 1500);
+            })
+            .finally(function () {
+              inviteBtn.disabled = false;
+            });
+        });
+        bar.appendChild(inviteBtn);
+
+        const sep = document.createElement("span");
+        sep.textContent = "·";
+        sep.setAttribute("aria-hidden", "true");
+        sep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
+        bar.appendChild(sep);
+
+        const logoutBtn = document.createElement("button");
+        logoutBtn.type = "button";
+        logoutBtn.dataset.i18n = "admin.logout";
+        logoutBtn.textContent = t("admin.logout");
+        logoutBtn.style.cssText =
+          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--ink-muted);";
+        logoutBtn.addEventListener("click", function () {
+          fetch("/api/auth/logout", { method: "POST" }).finally(function () {
+            global.location.href = "/login";
+          });
+        });
+        bar.appendChild(logoutBtn);
+      }
       document.body.prepend(bar);
     }
     applyDOM();

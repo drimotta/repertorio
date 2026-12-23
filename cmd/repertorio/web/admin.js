@@ -796,3 +796,158 @@
     loadAll();
   });
 })(window, document);
+
+// Create invitation modal wiring.
+(function (global, document) {
+  "use strict";
+
+  const openBtn = document.getElementById("create-invite-btn");
+  const modal = document.getElementById("modal-invite");
+  const form = document.getElementById("form-invite");
+  const bandSelect = document.getElementById("invite-band-select");
+  const emailInput = document.getElementById("invite-email-input");
+  const resultWrap = document.getElementById("invite-result");
+  const linkOutput = document.getElementById("invite-link-output");
+  const copyBtn = document.getElementById("invite-copy-btn");
+  const errorEl = document.getElementById("form-invite-error");
+  const submitBtn = document.getElementById("invite-submit-btn");
+  const pendingList = document.getElementById("pending-invites-list");
+
+  if (!openBtn || !modal || !form) {
+    return;
+  }
+
+  function loadPendingInvites() {
+    if (!pendingList) return;
+    fetch("/api/admin/invites")
+      .then(function (res) { return res.ok ? res.json() : { invites: [] }; })
+      .then(function (data) {
+        const items = Array.isArray(data.invites) ? data.invites : [];
+        pendingList.innerHTML = "";
+        if (items.length === 0) {
+          const empty = document.createElement("p");
+          empty.style.cssText = "margin:0;font-size:0.85rem;opacity:0.7;";
+          empty.textContent = "No pending invitations.";
+          pendingList.appendChild(empty);
+          return;
+        }
+        items.forEach(function (inv) {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.85rem;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:6px;";
+
+          const meta = document.createElement("div");
+          meta.style.cssText = "min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+          const label = inv.bandName ? inv.bandName : "New band / solo";
+          meta.textContent = inv.token + " · " + label + (inv.email ? " · " + inv.email : "");
+          row.appendChild(meta);
+
+          const actions = document.createElement("div");
+          actions.style.cssText = "display:flex;gap:4px;flex-shrink:0;";
+
+          const rowCopy = document.createElement("button");
+          rowCopy.type = "button";
+          rowCopy.className = "btn btn-outline btn-sm";
+          rowCopy.textContent = "Copy";
+          rowCopy.addEventListener("click", function () {
+            const url = global.location.origin + "/signup/" + inv.token;
+            if (global.navigator && global.navigator.clipboard) {
+              global.navigator.clipboard.writeText(url).then(function () {
+                rowCopy.textContent = "Copied!";
+                setTimeout(function () { rowCopy.textContent = "Copy"; }, 1200);
+              });
+            }
+          });
+          actions.appendChild(rowCopy);
+
+          const expireBtn = document.createElement("button");
+          expireBtn.type = "button";
+          expireBtn.className = "btn btn-danger btn-sm";
+          expireBtn.textContent = "Expire";
+          expireBtn.addEventListener("click", function () {
+            expireBtn.disabled = true;
+            fetch("/api/admin/invites/" + encodeURIComponent(inv.token), { method: "DELETE" })
+              .then(function () { loadPendingInvites(); })
+              .finally(function () { expireBtn.disabled = false; });
+          });
+          actions.appendChild(expireBtn);
+
+          row.appendChild(actions);
+          pendingList.appendChild(row);
+        });
+      })
+      .catch(function () {});
+  }
+
+  function loadBands() {
+    fetch("/api/admin/bands")
+      .then(function (res) { return res.ok ? res.json() : []; })
+      .then(function (bands) {
+        const list = Array.isArray(bands) ? bands : (bands.bands || []);
+        bandSelect.innerHTML = '<option value="">None (new band or solo artist)</option>';
+        list.forEach(function (b) {
+          const opt = document.createElement("option");
+          opt.value = b.id;
+          opt.textContent = b.name;
+          bandSelect.appendChild(opt);
+        });
+      })
+      .catch(function () {});
+  }
+
+  openBtn.addEventListener("click", function () {
+    errorEl.textContent = "";
+    resultWrap.hidden = true;
+    linkOutput.value = "";
+    emailInput.value = "";
+    loadBands();
+    loadPendingInvites();
+    modal.hidden = false;
+  });
+
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function () {
+      if (!linkOutput.value) return;
+      if (global.navigator && global.navigator.clipboard) {
+        global.navigator.clipboard.writeText(linkOutput.value).then(function () {
+          copyBtn.textContent = "Copied!";
+          setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
+        });
+      } else {
+        linkOutput.select();
+        document.execCommand("copy");
+      }
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    errorEl.textContent = "";
+    submitBtn.disabled = true;
+
+    fetch("/api/admin/invites", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bandId: bandSelect.value,
+        email: emailInput.value.trim()
+      })
+    })
+      .then(function (res) {
+        return res.json().then(function (body) {
+          if (!res.ok) throw new Error(body.error || "Unable to create invitation.");
+          return body;
+        });
+      })
+      .then(function (body) {
+        linkOutput.value = global.location.origin + body.url;
+        resultWrap.hidden = false;
+        loadPendingInvites();
+      })
+      .catch(function (err) {
+        errorEl.textContent = err.message;
+      })
+      .finally(function () {
+        submitBtn.disabled = false;
+      });
+  });
+})(window, document);

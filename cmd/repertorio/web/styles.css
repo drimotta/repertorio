@@ -1383,3 +1383,106 @@ body {
   width: 0.85rem;
   height: 0.85rem;
 }
+
+/* Invite-only sign-up form (single details-card box) */
+.signup-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 0;
+}
+
+.signup-row--split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.signup-row--hint .details-cell {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.signup-row--footer,
+.signup-row--footer .details-cell {
+  border-bottom: none;
+}
+
+.signup-heading {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.signup-band-notice {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.signup-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+
+.signup-field-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.signup-label {
+  flex: 0 0 160px;
+  width: 160px;
+  margin: 0;
+}
+
+.signup-field-cell > .details-input,
+.signup-field-cell > .iti {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.signup-band-cell {
+  justify-content: space-between;
+}
+
+.signup-band-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.signup-band-group > .details-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.signup-solo-toggle {
+  flex: 0 0 auto;
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
+
+.signup-phone-input,
+.iti {
+  width: 100%;
+}
+
+.signup-cell--footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#signup-error:empty {
+  display: none;
+}
+
+.signup-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
