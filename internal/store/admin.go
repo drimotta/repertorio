@@ -398,8 +398,8 @@ func (s *SQLiteStore) AdminUpdateBand(ctx context.Context, id, name string) (Adm
 	return s.adminGetBandByID(ctx, id)
 }
 
-// AdminDeleteBand deletes a band, removes its memberships, and detaches any
-// songs referencing the band (clearing band_id instead of destroying songs).
+// AdminDeleteBand deletes a band along with its memberships and songs in a
+// single transaction so no orphaned songs can remain.
 func (s *SQLiteStore) AdminDeleteBand(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -410,8 +410,8 @@ func (s *SQLiteStore) AdminDeleteBand(ctx context.Context, id string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM band_members WHERE band_id = ?`, id); err != nil {
 		return fmt.Errorf("delete band memberships: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE songs SET band_id = '' WHERE band_id = ?`, id); err != nil {
-		return fmt.Errorf("detach band songs: %w", err)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM songs WHERE band_id = ?`, id); err != nil {
+		return fmt.Errorf("delete band songs: %w", err)
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM bands WHERE id = ?`, id)
 	if err != nil {
@@ -550,9 +550,10 @@ func (s *SQLiteStore) adminGetSongByID(ctx context.Context, id string) (AdminSon
 	return item, nil
 }
 
-// AdminCreateSong validates and inserts a new song record with optional band ownership.
+// AdminCreateSong validates and inserts a new song record scoped to a valid band.
 func (s *SQLiteStore) AdminCreateSong(ctx context.Context, in AdminSongInput) (AdminSong, error) {
 	clean, err := song.ValidateCreateInput(song.CreateInput{
+		BandID:   in.BandID,
 		Name:     in.Name,
 		Duration: in.Duration,
 		Key:      in.Key,
@@ -561,12 +562,13 @@ func (s *SQLiteStore) AdminCreateSong(ctx context.Context, in AdminSongInput) (A
 		return AdminSong{}, err
 	}
 
-	bandID := strings.TrimSpace(in.BandID)
-	if bandID != "" {
-		if _, err := s.adminGetBandByID(ctx, bandID); err != nil {
-			return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
-		}
+	if clean.BandID == "" {
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Selecione uma banda para a música."}
 	}
+	if _, err := s.adminGetBandByID(ctx, clean.BandID); err != nil {
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
+	}
+	bandID := clean.BandID
 
 	var maxPos int
 	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(position), -1) FROM songs`).Scan(&maxPos); err != nil {
@@ -598,6 +600,7 @@ func (s *SQLiteStore) AdminCreateSong(ctx context.Context, in AdminSongInput) (A
 // AdminUpdateSong updates core maintenance fields and band ownership for a song.
 func (s *SQLiteStore) AdminUpdateSong(ctx context.Context, id string, in AdminSongInput) (AdminSong, error) {
 	clean, err := song.ValidateCreateInput(song.CreateInput{
+		BandID:   in.BandID,
 		Name:     in.Name,
 		Duration: in.Duration,
 		Key:      in.Key,
@@ -606,12 +609,13 @@ func (s *SQLiteStore) AdminUpdateSong(ctx context.Context, id string, in AdminSo
 		return AdminSong{}, err
 	}
 
-	bandID := strings.TrimSpace(in.BandID)
-	if bandID != "" {
-		if _, err := s.adminGetBandByID(ctx, bandID); err != nil {
-			return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
-		}
+	if clean.BandID == "" {
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Selecione uma banda para a música."}
 	}
+	if _, err := s.adminGetBandByID(ctx, clean.BandID); err != nil {
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
+	}
+	bandID := clean.BandID
 
 	isCoverInt := 0
 	coverArtist := ""

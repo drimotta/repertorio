@@ -13,9 +13,10 @@ import (
 	"unicode"
 )
 
-// Song represents a single entry in the user's musical repertoire.
+// Song represents a single entry in a band's musical repertoire.
 type Song struct {
 	ID       string `json:"id"`
+	BandID   string `json:"bandId"`
 	Name     string `json:"name"`
 	Duration string `json:"duration"`
 	Key      string `json:"key"`
@@ -46,6 +47,7 @@ type Details struct {
 
 // CreateInput holds raw user-supplied fields for creating a new song.
 type CreateInput struct {
+	BandID   string `json:"bandId"`
 	Name     string `json:"name"`
 	Duration string `json:"duration"`
 	Key      string `json:"key"`
@@ -273,6 +275,7 @@ func ValidateCreateInput(in CreateInput) (CreateInput, error) {
 		return CreateInput{}, err
 	}
 	return CreateInput{
+		BandID:   strings.TrimSpace(in.BandID),
 		Name:     name,
 		Duration: dur,
 		Key:      key,

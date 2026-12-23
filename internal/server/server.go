@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"strings"
 
 	"github.com/a-h/templ"
 
@@ -158,6 +159,14 @@ func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
 		return
+	}
+	// If the caller omitted bandId, default to the authenticated user's first band.
+	if strings.TrimSpace(in.BandID) == "" && s.authRepo != nil {
+		if user, ok := s.currentUser(r); ok {
+			if bands, err := s.authRepo.ListBandsForUser(r.Context(), user.ID); err == nil && len(bands) > 0 {
+				in.BandID = bands[0].ID
+			}
+		}
 	}
 	created, err := s.repo.Create(r.Context(), in)
 	if err != nil {

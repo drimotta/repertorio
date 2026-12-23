@@ -261,7 +261,7 @@
   function renderSongsBandFilter() {
     const sel = document.getElementById("songs-band-filter");
     const prev = sel.value || "all";
-    sel.innerHTML = '<option value="all">Todas as bandas</option><option value="none">Sem banda</option>' +
+    sel.innerHTML = '<option value="all">Todas as bandas</option>' +
       state.bands.map(function (b) {
         return '<option value="' + escapeHTML(b.id) + '">' + escapeHTML(b.name) + '</option>';
       }).join("");
@@ -273,8 +273,7 @@
     const bandFilter = document.getElementById("songs-band-filter").value;
 
     const filtered = state.songs.filter(function (s) {
-      if (bandFilter === "none" && s.bandId) return false;
-      if (bandFilter !== "all" && bandFilter !== "none" && s.bandId !== bandFilter) return false;
+      if (bandFilter !== "all" && s.bandId !== bandFilter) return false;
       if (!query) return true;
       return (
         (s.name || "").toLowerCase().includes(query) ||
@@ -463,11 +462,14 @@
     document.getElementById("song-id").value = isEdit ? song.id : "";
     document.getElementById("song-name").value = isEdit ? song.name : "";
     const bandSel = document.getElementById("song-band");
-    bandSel.innerHTML = '<option value="">Sem banda</option>' +
-      state.bands.map(function (b) {
+    if (state.bands.length === 0) {
+      bandSel.innerHTML = '<option value="">Crie uma banda antes de adicionar músicas</option>';
+    } else {
+      bandSel.innerHTML = state.bands.map(function (b) {
         return '<option value="' + escapeHTML(b.id) + '">' + escapeHTML(b.name) + '</option>';
       }).join("");
-    bandSel.value = isEdit ? (song.bandId || "") : "";
+    }
+    bandSel.value = isEdit ? (song.bandId || "") : (state.bands[0] ? state.bands[0].id : "");
     document.getElementById("song-duration").value = isEdit ? (song.duration || "") : "";
     document.getElementById("song-key").value = isEdit ? (song.key || "") : "";
     document.getElementById("song-bpm").value = isEdit ? (song.bpm || "") : "";
@@ -604,7 +606,7 @@
       if (delBtn) {
         const b = state.bands.find(function (x) { return x.id === delBtn.dataset.deleteBand; });
         if (!b) return;
-        openConfirm('Excluir a banda "' + b.name + '"? As músicas vinculadas serão mantidas sem banda.', async function () {
+        openConfirm('Excluir a banda "' + b.name + '"? Todas as músicas vinculadas a esta banda também serão excluídas.', async function () {
           try {
             await api("DELETE", "/api/admin/bands/" + encodeURIComponent(b.id));
             showToast("Banda excluída.");

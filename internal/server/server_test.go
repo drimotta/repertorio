@@ -132,8 +132,8 @@ func TestServer_APILifecycle(t *testing.T) {
 		t.Fatalf("got %d songs, want %d", len(listResp.Songs), len(song.SeedSongs))
 	}
 
-	// POST /api/songs creates a new song.
-	body := bytes.NewBufferString(`{"name":"Pais e Filhos","duration":"5:08","key":"f#m"}`)
+	// POST /api/songs creates a new band-scoped song.
+	body := bytes.NewBufferString(`{"bandId":"seed-band-1","name":"Pais e Filhos","duration":"5:08","key":"f#m"}`)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/songs", body))
 	if rec.Code != http.StatusCreated {
