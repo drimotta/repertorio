@@ -11,9 +11,15 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/a-h/templ"
+
+	"software.drimotta.dev/repertorio/internal/i18n"
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
+	"software.drimotta.dev/repertorio/internal/view"
 )
+
+const langCookieName = "repertorio_lang"
 
 // Repository defines the persistence operations required by the HTTP handlers.
 type Repository interface {
@@ -35,6 +41,7 @@ type Server struct {
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
+	assets        *AssetManifest
 }
 
 // New creates a new Server instance. If repo also implements AuthRepository,
@@ -44,6 +51,7 @@ func New(repo Repository, staticFS fs.FS) *Server {
 		repo:          repo,
 		secureCookies: true,
 		staticFS:      staticFS,
+		assets:        NewAssetManifest(staticFS),
 	}
 	if ar, ok := repo.(AuthRepository); ok {
 		s.authRepo = ar
@@ -82,10 +90,49 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/songs/{id}", s.requireAuth(s.handleUpdateSongField))
 	mux.HandleFunc("DELETE /api/songs/{id}", s.requireAuth(s.handleDeleteSong))
 
+	mux.HandleFunc("GET /{$}", s.handleIndexPage)
+	mux.HandleFunc("GET /details", s.handleDetailsPage)
+	mux.HandleFunc("GET /login", s.handleLoginPage)
+	// Prevent http.FileServer from implicitly redirecting /index.html to /
+	// so clean routes are enforced strictly.
+	mux.HandleFunc("GET /index.html", http.NotFound)
+
 	if s.staticFS != nil {
-		mux.Handle("/", http.FileServer(http.FS(s.staticFS)))
+		mux.Handle("/", s.assets.Middleware(http.FileServer(http.FS(s.staticFS))))
 	}
 	return mux
+}
+
+// requestLocale resolves the preferred UI language for a request, prioritizing
+// the explicit repertorio_lang cookie set by the client switcher before falling
+// back to the HTTP Accept-Language header.
+func (s *Server) requestLocale(r *http.Request) string {
+	if c, err := r.Cookie(langCookieName); err == nil && c.Value != "" {
+		return i18n.ResolveLocale(c.Value)
+	}
+	return i18n.ResolveLocale(r.Header.Get("Accept-Language"))
+}
+
+// renderPage writes a templ.Component as an HTML5 UTF-8 HTTP response with
+// the server's AssetManifest attached to the render context for cache busting.
+func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page templ.Component) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	ctx := view.WithAssetResolver(r.Context(), s.assets.URL)
+	if err := page.Render(ctx, w); err != nil {
+		http.Error(w, "Erro ao renderizar página.", http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) handleIndexPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.IndexPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {

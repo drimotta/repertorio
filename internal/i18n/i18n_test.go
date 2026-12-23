@@ -51,3 +51,33 @@ func TestTranslate(t *testing.T) {
 		t.Fatalf("missing key fallback mismatch: %q", got)
 	}
 }
+
+func TestTranslateUIKeys(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		locale string
+		key    string
+		want   string
+	}{
+		{"pt-BR", "app.title", "Repertório"},
+		{"en", "app.title", "Repertoire"},
+		{"es", "app.title", "Repertorio"},
+		{"pt-BR", "composer.add_prompt", "Adicionar música..."},
+		{"en", "composer.add_prompt", "Add song..."},
+		{"es", "composer.add_prompt", "Añadir canción..."},
+		{"en", "details.save", "Save"},
+		{"es", "details.save", "Guardar"},
+		{"en", "login.submit", "Sign in"},
+		{"es", "login.email", "Correo"},
+		{"pt-BR", "toast.undo", "Desfazer"},
+		{"en", "toast.undo", "Undo"},
+		{"es", "toast.undo", "Deshacer"},
+	}
+
+	for _, tc := range cases {
+		if got := i18n.T(tc.locale, tc.key); got != tc.want {
+			t.Errorf("T(%q, %q) = %q, want %q", tc.locale, tc.key, got, tc.want)
+		}
+	}
+}

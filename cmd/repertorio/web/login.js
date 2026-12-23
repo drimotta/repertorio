@@ -34,7 +34,7 @@
         });
       })
       .then(function () {
-        global.location.href = "./index.html";
+        global.location.href = "/";
       })
       .catch(function (err) {
         errorEl.textContent = err.message;

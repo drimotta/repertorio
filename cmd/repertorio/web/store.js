@@ -177,7 +177,7 @@
       return fetch("/api/songs")
         .then(function (res) {
           if (res.status === 401) {
-            global.location.href = "./login.html";
+            global.location.href = "/login";
             return null;
           }
           if (!res.ok) throw new Error("failed to load songs");

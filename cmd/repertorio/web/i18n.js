@@ -133,6 +133,9 @@
     } catch (_err) {
       // Ignore storage restrictions.
     }
+    // Mirror the selected locale into a cookie so server-rendered templ pages
+    // localize immediately on subsequent navigations.
+    document.cookie = "repertorio_lang=" + encodeURIComponent(next) + "; path=/; SameSite=Lax";
     applyDOM();
     global.dispatchEvent(new CustomEvent("repertorio:lang", { detail: next }));
   }

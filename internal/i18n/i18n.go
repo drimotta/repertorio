@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package i18n provides lightweight message translation for Repertório in
-// Brazilian Portuguese (default), English, and Spanish.
+// Package i18n provides message translation for Repertório in Brazilian
+// Portuguese (default), English, and Spanish backed by go-i18n/v2 and
+// embedded JSON locale catalogs.
 package i18n
 
-import "strings"
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
+	"golang.org/x/text/language"
+)
 
 const (
 	// DefaultLocale is Brazilian Portuguese.
@@ -13,55 +22,28 @@ const (
 	LocaleES      = "es"
 )
 
-var messages = map[string]map[string]string{
-	DefaultLocale: {
-		"auth.invalid_credentials": "E-mail ou senha inválidos.",
-		"auth.unauthorized":        "Não autenticado.",
-		"auth.not_configured":      "Autenticação não configurada.",
-		"auth.session_error":       "Erro ao iniciar sessão.",
-		"song.not_found":           "Música não encontrada.",
-		"song.name_required":       "Informe o nome da música.",
-		"song.name_empty":          "O nome da música não pode ficar vazio.",
-		"song.invalid_duration":    "Use o formato MM:SS para a duração (ex: 04:20).",
-		"song.invalid_key":         "Selecione um tom válido da lista (maiores e menores).",
-		"song.invalid_field":       "Campo inválido.",
-		"http.bad_request":         "Corpo da requisição inválido.",
-		"http.load_error":          "Erro ao carregar o repertório.",
-		"http.reset_error":         "Erro ao restaurar o exemplo.",
-		"http.internal_error":      "Erro interno ao acessar o banco de dados.",
-	},
-	LocaleEN: {
-		"auth.invalid_credentials": "Invalid email or password.",
-		"auth.unauthorized":        "Not authenticated.",
-		"auth.not_configured":      "Authentication is not configured.",
-		"auth.session_error":       "Failed to start session.",
-		"song.not_found":           "Song not found.",
-		"song.name_required":       "Enter the song name.",
-		"song.name_empty":          "Song name cannot be empty.",
-		"song.invalid_duration":    "Use MM:SS format for duration (e.g. 04:20).",
-		"song.invalid_key":         "Select a valid key from the list (major and minor).",
-		"song.invalid_field":       "Invalid field.",
-		"http.bad_request":         "Invalid request body.",
-		"http.load_error":          "Failed to load repertoire.",
-		"http.reset_error":         "Failed to restore example songs.",
-		"http.internal_error":      "Internal database error.",
-	},
-	LocaleES: {
-		"auth.invalid_credentials": "Correo o contraseña inválidos.",
-		"auth.unauthorized":        "No autenticado.",
-		"auth.not_configured":      "La autenticación no está configurada.",
-		"auth.session_error":       "Error al iniciar sesión.",
-		"song.not_found":           "Canción no encontrada.",
-		"song.name_required":       "Introduce el nombre de la canción.",
-		"song.name_empty":          "El nombre de la canción no puede estar vacío.",
-		"song.invalid_duration":    "Usa el formato MM:SS para la duración (ej: 04:20).",
-		"song.invalid_key":         "Selecciona una tonalidad válida de la lista (mayores y menores).",
-		"song.invalid_field":       "Campo inválido.",
-		"http.bad_request":         "Cuerpo de solicitud inválido.",
-		"http.load_error":          "Error al cargar el repertorio.",
-		"http.reset_error":         "Error al restaurar los ejemplos.",
-		"http.internal_error":      "Error interno al acceder a la base de datos.",
-	},
+//go:embed locales/active.*.json
+var localeFS embed.FS
+
+// bundle holds the parsed go-i18n/v2 message catalogs loaded once at package
+// initialization so HTTP handlers and templ views share a read-only registry.
+var bundle = mustLoadBundle()
+
+func mustLoadBundle() *goi18n.Bundle {
+	b := goi18n.NewBundle(language.BrazilianPortuguese)
+	b.RegisterUnmarshalFunc("json", json.Unmarshal)
+
+	files := []string{
+		"locales/active.pt-BR.json",
+		"locales/active.en.json",
+		"locales/active.es.json",
+	}
+	for _, f := range files {
+		if _, err := b.LoadMessageFileFS(localeFS, f); err != nil {
+			panic(fmt.Sprintf("i18n: load %s: %v", f, err))
+		}
+	}
+	return b
 }
 
 // ResolveLocale maps an Accept-Language header or locale tag to one of the
@@ -81,17 +63,20 @@ func ResolveLocale(acceptLanguage string) string {
 	return DefaultLocale
 }
 
-// T looks up a localized message by key, falling back to pt-BR and then key.
+// Localizer returns a go-i18n Localizer configured for the resolved locale
+// with Brazilian Portuguese as the fallback language.
+func Localizer(locale string) *goi18n.Localizer {
+	resolved := ResolveLocale(locale)
+	return goi18n.NewLocalizer(bundle, resolved, DefaultLocale)
+}
+
+// T looks up a localized message by key using go-i18n/v2, falling back to
+// pt-BR and finally to key if no translation exists.
 func T(locale, key string) string {
-	if table, ok := messages[locale]; ok {
-		if val, found := table[key]; found {
-			return val
-		}
+	loc := Localizer(locale)
+	msg, err := loc.Localize(&goi18n.LocalizeConfig{MessageID: key})
+	if err != nil || msg == "" {
+		return key
 	}
-	if def, ok := messages[DefaultLocale]; ok {
-		if val, found := def[key]; found {
-			return val
-		}
-	}
-	return key
+	return msg
 }

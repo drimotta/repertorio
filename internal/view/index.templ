@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// IndexPage renders the main Repertório sheet localized for locale, containing
+// the live header summary, the two-state pill song composer, the sortable and
+// reorderable listing, and the floating key picker and undo toast overlays.
+templ IndexPage(locale string) {
+	@Layout(locale, i18n.T(locale, "app.title"), "/i18n.js", "/store.js", "/app.js") {
+		<main class="page">
+			<!-- Minimal title bar showcasing Engebrechtre display typography and live repertoire metrics -->
+			<header class="page-header">
+				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
+				<p class="page-meta" id="repertoire-meta" aria-live="polite"></p>
+			</header>
+			@composerSection(locale)
+			@listingSection(locale)
+		</main>
+		@floatingOverlays(locale)
+	}
+}
+
+// composerSection renders the two-state pill input bar modeled after
+// docs/input-state.jpg: an idle prompt button that expands into segmented
+// inline fields for song name, duration (MM:SS), and searchable musical key.
+templ composerSection(locale string) {
+	<section class="composer-section" aria-label={ i18n.T(locale, "composer.section_aria") }>
+		<form
+			id="song-composer"
+			class="composer-pill"
+			data-state="idle"
+			novalidate
+		>
+			<button
+				type="button"
+				id="composer-trigger"
+				class="composer-idle"
+				aria-expanded="false"
+				aria-controls="composer-fields"
+			>
+				<span class="composer-placeholder" data-i18n="composer.add_prompt">{ i18n.T(locale, "composer.add_prompt") }</span>
+				<span class="composer-idle-plus" aria-hidden="true">
+					@IconPlus()
+				</span>
+			</button>
+			<div id="composer-fields" class="composer-active" aria-hidden="true">
+				<div class="composer-segment composer-segment--name">
+					<label for="input-name" class="sr-only">{ i18n.T(locale, "composer.name_label") }</label>
+					<input
+						id="input-name"
+						name="name"
+						type="text"
+						class="composer-input composer-input--name"
+						placeholder={ i18n.T(locale, "composer.name_placeholder") }
+						data-i18n-placeholder="composer.name_placeholder"
+						autocomplete="off"
+						maxlength="120"
+					/>
+				</div>
+				<span class="composer-divider" aria-hidden="true"></span>
+				<div class="composer-segment composer-segment--duration">
+					<label for="input-duration" class="sr-only">{ i18n.T(locale, "composer.duration_label") }</label>
+					<input
+						id="input-duration"
+						name="duration"
+						type="text"
+						class="composer-input composer-input--duration"
+						placeholder="00:00"
+						inputmode="numeric"
+						autocomplete="off"
+						maxlength="5"
+						aria-label={ i18n.T(locale, "composer.duration_aria") }
+					/>
+				</div>
+				<span class="composer-divider" aria-hidden="true"></span>
+				<div class="composer-segment composer-segment--key">
+					<label for="input-key" class="sr-only">{ i18n.T(locale, "composer.key_label") }</label>
+					<input
+						id="input-key"
+						name="key"
+						type="text"
+						class="composer-input composer-input--key"
+						placeholder={ i18n.T(locale, "composer.key_placeholder") }
+						data-i18n-placeholder="composer.key_placeholder"
+						autocomplete="off"
+						maxlength="12"
+						role="combobox"
+						aria-autocomplete="list"
+						aria-expanded="false"
+						aria-controls="key-dropdown"
+					/>
+					<button
+						type="button"
+						id="composer-key-toggle"
+						class="key-caret"
+						tabindex="-1"
+						aria-label={ i18n.T(locale, "composer.key_toggle_aria") }
+					>
+						@IconChevronDown()
+					</button>
+				</div>
+				<button
+					type="submit"
+					id="composer-submit"
+					class="composer-submit"
+					title={ i18n.T(locale, "composer.submit_aria") }
+					aria-label={ i18n.T(locale, "composer.submit_aria") }
+				>
+					@IconPlus()
+				</button>
+			</div>
+		</form>
+		<p id="composer-feedback" class="composer-feedback" role="alert" aria-live="polite"></p>
+	</section>
+}
+
+// listingSection renders the sortable and drag-reorderable repertoire table
+// along with its trailing column guides and footer controls.
+templ listingSection(locale string) {
+	<section class="listing-section" aria-label={ i18n.T(locale, "table.section_aria") }>
+		<div class="repertoire-table" role="grid" aria-label={ i18n.T(locale, "table.grid_aria") }>
+			<div class="table-header" role="row">
+				@sortColumnHeader(locale, "cell-name", "name", "table.sort_name", "table.name", "ascending")
+				@sortColumnHeader(locale, "cell-duration", "duration", "table.sort_duration", "table.duration", "none")
+				@sortColumnHeader(locale, "cell-key", "key", "table.sort_key", "table.key", "none")
+			</div>
+			<div id="song-list" class="table-body" role="rowgroup"></div>
+			<!-- Subtle trailing column guides echoing the open ledger lines in docs/input-with-listing.jpg -->
+			<div class="table-tail" aria-hidden="true">
+				<div class="table-tail-cell cell-name"></div>
+				<div class="table-tail-cell cell-duration"></div>
+				<div class="table-tail-cell cell-key"></div>
+			</div>
+		</div>
+		<footer class="listing-footer">
+			<span class="listing-hint" data-i18n="footer.hint">{ i18n.T(locale, "footer.hint") }</span>
+			<button type="button" id="reset-demo-btn" class="reset-link" data-i18n="footer.reset">{ i18n.T(locale, "footer.reset") }</button>
+		</footer>
+	</section>
+}
+
+// sortColumnHeader renders a single sortable column header cell, eliminating
+// duplicated ARIA, translation, and sort-indicator markup across columns.
+templ sortColumnHeader(locale, cellClass, sortKey, ariaKey, i18nKey, initialSort string) {
+	<div class={ "table-cell", cellClass } role="columnheader" aria-sort={ initialSort }>
+		<button type="button" class="sort-button" data-sort={ sortKey } aria-label={ i18n.T(locale, ariaKey) }>
+			<span data-i18n={ i18nKey }>{ i18n.T(locale, i18nKey) }</span>
+			<span class="sort-indicator" aria-hidden="true">▾</span>
+		</button>
+	</div>
+}
+
+// floatingOverlays renders portal-positioned UI elements outside <main> so
+// they are never clipped by container overflow rules.
+templ floatingOverlays(locale string) {
+	<div
+		id="key-dropdown"
+		class="key-dropdown"
+		role="listbox"
+		aria-label={ i18n.T(locale, "key_dropdown.aria") }
+		hidden
+	></div>
+	<div id="toast" class="toast" role="status" aria-live="polite" hidden>
+		<span id="toast-message" class="toast-message"></span>
+		<button type="button" id="toast-undo" class="toast-undo" data-i18n="toast.undo">{ i18n.T(locale, "toast.undo") }</button>
+	</div>
+}
