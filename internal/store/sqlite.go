@@ -23,8 +23,40 @@ import (
 var ErrNotFound = errors.New("song not found")
 
 const schemaSQL = `
+CREATE TABLE IF NOT EXISTS users (
+	id TEXT PRIMARY KEY,
+	email TEXT NOT NULL UNIQUE,
+	phone TEXT NOT NULL DEFAULT '',
+	name TEXT NOT NULL,
+	password_hash TEXT NOT NULL,
+	created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bands (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS band_members (
+	user_id TEXT NOT NULL,
+	band_id TEXT NOT NULL,
+	role TEXT NOT NULL DEFAULT 'member',
+	PRIMARY KEY (user_id, band_id),
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+	FOREIGN KEY (band_id) REFERENCES bands(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+	token TEXT PRIMARY KEY,
+	user_id TEXT NOT NULL,
+	expires_at TEXT NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS songs (
 	id TEXT PRIMARY KEY,
+	band_id TEXT NOT NULL DEFAULT '',
 	name TEXT NOT NULL,
 	duration TEXT NOT NULL DEFAULT '',
 	key_sig TEXT NOT NULL DEFAULT '',
