@@ -49,9 +49,15 @@ func main() {
 		log.Fatalf("load embedded web assets: %v", err)
 	}
 
+	appEnv := os.Getenv("ENV")
+	secureCookies := appEnv != "development" && appEnv != "test"
+
 	srv := &http.Server{
-		Addr:              *addr,
-		Handler:           server.New(st, staticFS).Handler(),
+		Addr: *addr,
+		Handler: server.New(st, staticFS).
+			WithAuthRequired(true).
+			WithSecureCookies(secureCookies).
+			Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

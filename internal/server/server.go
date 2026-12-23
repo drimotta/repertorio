@@ -30,31 +30,57 @@ type Repository interface {
 
 // Server wires HTTP routes to a Repository and static web asset filesystem.
 type Server struct {
-	repo     Repository
-	staticFS fs.FS
+	repo          Repository
+	authRepo      AuthRepository
+	authRequired  bool
+	secureCookies bool
+	staticFS      fs.FS
 }
 
-// New creates a new Server instance.
+// New creates a new Server instance. If repo also implements AuthRepository,
+// authentication endpoints are enabled automatically.
 func New(repo Repository, staticFS fs.FS) *Server {
-	return &Server{
-		repo:     repo,
-		staticFS: staticFS,
+	s := &Server{
+		repo:          repo,
+		secureCookies: true,
+		staticFS:      staticFS,
 	}
+	if ar, ok := repo.(AuthRepository); ok {
+		s.authRepo = ar
+	}
+	return s
+}
+
+// WithAuthRequired enables or disables session gating on /api/songs endpoints.
+func (s *Server) WithAuthRequired(required bool) *Server {
+	s.authRequired = required
+	return s
+}
+
+// WithSecureCookies controls the Secure attribute on session cookies.
+// Defaults to true; disable only when ENV=development or ENV=test.
+func (s *Server) WithSecureCookies(secure bool) *Server {
+	s.secureCookies = secure
+	return s
 }
 
 // Handler returns the configured http.Handler for the Repertório web app.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /api/songs", s.handleListSongs)
-	mux.HandleFunc("POST /api/songs", s.handleCreateSong)
-	mux.HandleFunc("PUT /api/songs/reorder", s.handleReorderSongs)
-	mux.HandleFunc("POST /api/songs/restore", s.handleRestoreSong)
-	mux.HandleFunc("POST /api/songs/reset", s.handleResetDemo)
-	mux.HandleFunc("GET /api/songs/{id}", s.handleGetSongDetails)
-	mux.HandleFunc("PUT /api/songs/{id}/details", s.handleUpdateSongDetails)
-	mux.HandleFunc("PATCH /api/songs/{id}", s.handleUpdateSongField)
-	mux.HandleFunc("DELETE /api/songs/{id}", s.handleDeleteSong)
+	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
+	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
+	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+
+	mux.HandleFunc("GET /api/songs", s.requireAuth(s.handleListSongs))
+	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
+	mux.HandleFunc("PUT /api/songs/reorder", s.requireAuth(s.handleReorderSongs))
+	mux.HandleFunc("POST /api/songs/restore", s.requireAuth(s.handleRestoreSong))
+	mux.HandleFunc("POST /api/songs/reset", s.requireAuth(s.handleResetDemo))
+	mux.HandleFunc("GET /api/songs/{id}", s.requireAuth(s.handleGetSongDetails))
+	mux.HandleFunc("PUT /api/songs/{id}/details", s.requireAuth(s.handleUpdateSongDetails))
+	mux.HandleFunc("PATCH /api/songs/{id}", s.requireAuth(s.handleUpdateSongField))
+	mux.HandleFunc("DELETE /api/songs/{id}", s.requireAuth(s.handleDeleteSong))
 
 	if s.staticFS != nil {
 		mux.Handle("/", http.FileServer(http.FS(s.staticFS)))

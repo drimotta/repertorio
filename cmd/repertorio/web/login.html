@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar — Repertório</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="page" style="max-width: 440px; padding-top: 96px;">
+    <header class="page-header" style="justify-content: center; margin-bottom: 28px;">
+      <h1 class="page-title">Repertório</h1>
+    </header>
+
+    <form id="login-form" class="details-card" style="padding: 28px 26px;" novalidate>
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div>
+          <label for="login-email" class="details-label">E-mail</label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="voce@exemplo.com"
+            class="details-input"
+            style="border: 1.5px solid var(--line-grid); border-radius: 12px; padding: 11px 14px;"
+          >
+        </div>
+
+        <div>
+          <label for="login-password" class="details-label">Senha</label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="details-input"
+            style="border: 1.5px solid var(--line-grid); border-radius: 12px; padding: 11px 14px;"
+          >
+        </div>
+
+        <p id="login-error" class="composer-feedback" style="margin: 0; min-height: 20px;" role="alert" aria-live="polite"></p>
+
+        <button type="submit" id="login-submit" class="save-button" style="width: 100%; padding: 12px 18px;">
+          Entrar
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <script defer src="./login.js"></script>
+</body>
+</html>

@@ -115,10 +115,15 @@
     }
     fetch("/api/songs/" + encodeURIComponent(songId))
       .then(function (res) {
+        if (res.status === 401) {
+          global.location.href = "./login.html";
+          return null;
+        }
         if (!res.ok) throw new Error("not found");
         return res.json();
       })
       .then(function (d) {
+        if (!d) return;
         els.name.value = d.name || "";
         els.isCover.checked = Boolean(d.isCover);
         els.coverArtist.value = d.coverArtist || "";
