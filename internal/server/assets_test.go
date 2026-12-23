@@ -94,3 +94,66 @@ func TestServer_StaticAssetVersioning(t *testing.T) {
 		t.Errorf("stale-version asset Cache-Control = %q, want %q", cc, "no-cache")
 	}
 }
+
+func TestServer_ManifestHashedFilenames(t *testing.T) {
+	t.Parallel()
+
+	st, err := store.OpenSQLite(":memory:")
+	if err != nil {
+		t.Fatalf("OpenSQLite failed: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.SeedIfEmpty(context.Background()); err != nil {
+		t.Fatalf("SeedIfEmpty failed: %v", err)
+	}
+
+	staticFS := fstest.MapFS{
+		"manifest.json": &fstest.MapFile{Data: []byte(`{
+			"/styles.css": "/styles-ABCD1234.css",
+			"/i18n.js": "/i18n-11112222.js",
+			"/store.js": "/store-33334444.js",
+			"/app.js": "/app-55556666.js"
+		}`)},
+		"styles-ABCD1234.css": &fstest.MapFile{Data: []byte("body{color:#0b2538}")},
+		"i18n-11112222.js":    &fstest.MapFile{Data: []byte("console.log(1)")},
+		"store-33334444.js":   &fstest.MapFile{Data: []byte("console.log(2)")},
+		"app-55556666.js":     &fstest.MapFile{Data: []byte("console.log(3)")},
+		"fonts/sample.otf":    &fstest.MapFile{Data: []byte("FONT")},
+	}
+	h := server.New(st, staticFS).Handler()
+
+	// Rendered HTML replaces logical URLs with fingerprinted filenames.
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`href="/styles-ABCD1234.css"`,
+		`src="/i18n-11112222.js"`,
+		`src="/store-33334444.js"`,
+		`src="/app-55556666.js"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("GET / missing fingerprinted asset URL %q", want)
+		}
+	}
+
+	// Fingerprinted assets receive immutable Cache-Control.
+	cssRec := httptest.NewRecorder()
+	h.ServeHTTP(cssRec, httptest.NewRequest(http.MethodGet, "/styles-ABCD1234.css", nil))
+	if cssRec.Code != http.StatusOK {
+		t.Fatalf("GET /styles-ABCD1234.css status = %d, want 200", cssRec.Code)
+	}
+	if cc := cssRec.Header().Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Errorf("fingerprinted CSS Cache-Control = %q, want immutable", cc)
+	}
+
+	// Internal manifest.json must not be exposed publicly.
+	manifestRec := httptest.NewRecorder()
+	h.ServeHTTP(manifestRec, httptest.NewRequest(http.MethodGet, "/manifest.json", nil))
+	if manifestRec.Code != http.StatusNotFound {
+		t.Errorf("GET /manifest.json status = %d, want 404", manifestRec.Code)
+	}
+}
