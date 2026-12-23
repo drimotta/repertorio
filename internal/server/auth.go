@@ -8,12 +8,16 @@ import (
 	"net/http"
 
 	"software.drimotta.dev/repertorio/internal/auth"
+	"software.drimotta.dev/repertorio/internal/i18n"
 )
 
 const (
 	sessionCookieName = "repertorio_session"
-	invalidLoginMsg   = "E-mail ou senha inválidos."
 )
+
+func reqMsg(r *http.Request, key string) string {
+	return i18n.T(i18n.ResolveLocale(r.Header.Get("Accept-Language")), key)
+}
 
 type userContextKey struct{}
 
@@ -29,7 +33,7 @@ type AuthRepository interface {
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if s.authRepo == nil {
-		writeError(w, http.StatusNotImplemented, "", "Autenticação não configurada.")
+		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "auth.not_configured"))
 		return
 	}
 
@@ -38,7 +42,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusUnauthorized, "", invalidLoginMsg)
+		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.invalid_credentials"))
 		return
 	}
 
@@ -46,13 +50,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Return the exact same status code and message whether the email does
 		// not exist or the password is wrong to prevent account enumeration.
-		writeError(w, http.StatusUnauthorized, "", invalidLoginMsg)
+		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.invalid_credentials"))
 		return
 	}
 
 	token, err := s.authRepo.CreateSession(r.Context(), user.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao iniciar sessão.")
+		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "auth.session_error"))
 		return
 	}
 
