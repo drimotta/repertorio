@@ -40,3 +40,32 @@ func TestHashPasswordRejectsEmpty(t *testing.T) {
 		t.Fatalf("expected error for whitespace-only password")
 	}
 }
+
+func TestValidatePassword(t *testing.T) {
+	t.Parallel()
+
+	valid := []string{
+		"Str0ng!Pass",
+		"Abcdef1!",
+		"Mús1c@2026",
+	}
+	for _, pw := range valid {
+		if err := auth.ValidatePassword(pw); err != nil {
+			t.Errorf("expected %q to be valid, got %v", pw, err)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"Short1!",
+		"alllowercase1!",
+		"ALLUPPERCASE1!",
+		"NoDigitsHere!",
+		"NoSpecial123",
+	}
+	for _, pw := range invalid {
+		if err := auth.ValidatePassword(pw); err == nil {
+			t.Errorf("expected %q to be rejected", pw)
+		}
+	}
+}

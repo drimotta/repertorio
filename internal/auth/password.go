@@ -15,7 +15,37 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
+
+// ErrWeakPassword is returned when a password does not meet minimum security requirements.
+var ErrWeakPassword = errors.New("password must be at least 8 characters and include uppercase, lowercase, digit, and special character")
+
+// ValidatePassword checks that password meets the minimum security rules:
+// at least 8 characters, with uppercase, lowercase, digit, and special character.
+func ValidatePassword(password string) error {
+	if utf8.RuneCountInString(password) < 8 {
+		return ErrWeakPassword
+	}
+	var hasUpper, hasLower, hasDigit, hasSpecial bool
+	for _, r := range password {
+		switch {
+		case unicode.IsUpper(r):
+			hasUpper = true
+		case unicode.IsLower(r):
+			hasLower = true
+		case unicode.IsDigit(r):
+			hasDigit = true
+		case unicode.IsPunct(r) || unicode.IsSymbol(r):
+			hasSpecial = true
+		}
+	}
+	if !hasUpper || !hasLower || !hasDigit || !hasSpecial {
+		return ErrWeakPassword
+	}
+	return nil
+}
 
 const (
 	pbkdf2Iterations = 210_000
