@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"software.drimotta.dev/repertorio/internal/mailer"
 	"software.drimotta.dev/repertorio/internal/server"
 	"software.drimotta.dev/repertorio/internal/store"
 )
@@ -55,12 +56,23 @@ func main() {
 	appEnv := os.Getenv("ENV")
 	secureCookies := appEnv != "development" && appEnv != "test"
 
+	smtpCfg, err := mailer.LoadSMTPConfig(os.Getenv)
+	if err != nil {
+		log.Fatalf("load SMTP configuration: %v", err)
+	}
+
+	appSrv := server.New(st, staticFS).
+		WithAuthRequired(true).
+		WithSecureCookies(secureCookies).
+		WithBaseURL(os.Getenv("REPERTORIO_BASE_URL"))
+	if smtpCfg != nil {
+		appSrv.WithMailer(mailer.NewSMTP(*smtpCfg))
+		log.Printf("SMTP relay enabled: %s:%s (from: %s)", smtpCfg.Host, smtpCfg.Port, smtpCfg.From)
+	}
+
 	srv := &http.Server{
-		Addr: *addr,
-		Handler: server.New(st, staticFS).
-			WithAuthRequired(true).
-			WithSecureCookies(secureCookies).
-			Handler(),
+		Addr:              *addr,
+		Handler:           appSrv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
