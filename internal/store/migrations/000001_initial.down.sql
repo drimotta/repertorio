@@ -1,0 +1,6 @@
+DROP INDEX IF EXISTS idx_songs_position;
+DROP TABLE IF EXISTS songs;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS band_members;
+DROP TABLE IF EXISTS bands;
+DROP TABLE IF EXISTS users;

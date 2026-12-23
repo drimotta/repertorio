@@ -7,81 +7,35 @@ package store
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/sqlite"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 
 	"software.drimotta.dev/repertorio/internal/song"
 )
 
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
 // ErrNotFound is returned when a requested song ID does not exist in SQL.
 var ErrNotFound = errors.New("song not found")
-
-const schemaSQL = `
-CREATE TABLE IF NOT EXISTS users (
-	id TEXT PRIMARY KEY,
-	email TEXT NOT NULL UNIQUE,
-	phone TEXT NOT NULL DEFAULT '',
-	name TEXT NOT NULL,
-	password_hash TEXT NOT NULL,
-	is_admin INTEGER NOT NULL DEFAULT 0,
-	created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS bands (
-	id TEXT PRIMARY KEY,
-	name TEXT NOT NULL,
-	created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS band_members (
-	user_id TEXT NOT NULL,
-	band_id TEXT NOT NULL,
-	role TEXT NOT NULL DEFAULT 'member',
-	PRIMARY KEY (user_id, band_id),
-	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-	FOREIGN KEY (band_id) REFERENCES bands(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS sessions (
-	token TEXT PRIMARY KEY,
-	user_id TEXT NOT NULL,
-	expires_at TEXT NOT NULL,
-	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS songs (
-	id TEXT PRIMARY KEY,
-	band_id TEXT NOT NULL DEFAULT '',
-	name TEXT NOT NULL,
-	duration TEXT NOT NULL DEFAULT '',
-	key_sig TEXT NOT NULL DEFAULT '',
-	position INTEGER NOT NULL,
-	created_at TEXT NOT NULL,
-	is_cover INTEGER NOT NULL DEFAULT 0,
-	cover_artist TEXT NOT NULL DEFAULT '',
-	bpm TEXT NOT NULL DEFAULT '',
-	tuning TEXT NOT NULL DEFAULT '',
-	streaming_url TEXT NOT NULL DEFAULT '',
-	lyrics TEXT NOT NULL DEFAULT '',
-	notes TEXT NOT NULL DEFAULT '',
-	attachments_json TEXT NOT NULL DEFAULT '[]'
-);
-CREATE INDEX IF NOT EXISTS idx_songs_position ON songs(position);
-`
 
 // SQLiteStore wraps a database/sql handle configured for Repertório.
 type SQLiteStore struct {
 	db *sql.DB
 }
 
-// OpenSQLite opens (or creates) a SQLite database at path and applies the
-// songs schema migration automatically.
+// OpenSQLite opens (or creates) a SQLite database at path and applies embedded
+// golang-migrate schema migrations automatically.
 func OpenSQLite(path string) (*SQLiteStore, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -91,76 +45,31 @@ func OpenSQLite(path string) (*SQLiteStore, error) {
 	// SQLITE_BUSY contention under concurrent HTTP requests.
 	db.SetMaxOpenConns(1)
 
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if err := runMigrations(db); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("migrate sqlite schema: %w", err)
-	}
-	if err := ensureColumnMigrations(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("apply column migrations: %w", err)
+		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 	return &SQLiteStore{db: db}, nil
 }
 
-// ensureColumnMigrations adds newly introduced columns to pre-existing SQLite
-// tables that were created with an earlier schema version.
-func ensureColumnMigrations(db *sql.DB) error {
-	migrations := []struct {
-		table  string
-		column string
-		ddl    string
-	}{
-		{"users", "is_admin", `ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0`},
-		{"songs", "band_id", `ALTER TABLE songs ADD COLUMN band_id TEXT NOT NULL DEFAULT ''`},
-		{"songs", "is_cover", `ALTER TABLE songs ADD COLUMN is_cover INTEGER NOT NULL DEFAULT 0`},
-		{"songs", "cover_artist", `ALTER TABLE songs ADD COLUMN cover_artist TEXT NOT NULL DEFAULT ''`},
-		{"songs", "bpm", `ALTER TABLE songs ADD COLUMN bpm TEXT NOT NULL DEFAULT ''`},
-		{"songs", "tuning", `ALTER TABLE songs ADD COLUMN tuning TEXT NOT NULL DEFAULT ''`},
-		{"songs", "streaming_url", `ALTER TABLE songs ADD COLUMN streaming_url TEXT NOT NULL DEFAULT ''`},
-		{"songs", "lyrics", `ALTER TABLE songs ADD COLUMN lyrics TEXT NOT NULL DEFAULT ''`},
-		{"songs", "notes", `ALTER TABLE songs ADD COLUMN notes TEXT NOT NULL DEFAULT ''`},
-		{"songs", "attachments_json", `ALTER TABLE songs ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'`},
+// runMigrations executes all pending embedded SQL migrations via golang-migrate.
+func runMigrations(db *sql.DB) error {
+	src, err := iofs.New(migrationsFS, "migrations")
+	if err != nil {
+		return fmt.Errorf("init iofs source: %w", err)
 	}
-
-	for _, m := range migrations {
-		exists, err := columnExists(db, m.table, m.column)
-		if err != nil {
-			return err
-		}
-		if exists {
-			continue
-		}
-		if _, err := db.Exec(m.ddl); err != nil {
-			return fmt.Errorf("add %s.%s: %w", m.table, m.column, err)
-		}
+	driver, err := sqlite.WithInstance(db, &sqlite.Config{})
+	if err != nil {
+		return fmt.Errorf("init sqlite migrate driver: %w", err)
+	}
+	m, err := migrate.NewWithInstance("iofs", src, "sqlite", driver)
+	if err != nil {
+		return fmt.Errorf("init migrator: %w", err)
+	}
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return err
 	}
 	return nil
-}
-
-func columnExists(db *sql.DB, table, column string) (bool, error) {
-	rows, err := db.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
-	if err != nil {
-		return false, fmt.Errorf("pragma table_info(%s): %w", table, err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var (
-			cid        int
-			name       string
-			colType    string
-			notNull    int
-			defaultVal sql.NullString
-			pk         int
-		)
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultVal, &pk); err != nil {
-			return false, fmt.Errorf("scan table_info(%s): %w", table, err)
-		}
-		if name == column {
-			return true, nil
-		}
-	}
-	return false, rows.Err()
 }
 
 // Close closes the underlying SQL database handle.
