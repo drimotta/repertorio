@@ -142,9 +142,6 @@ func TestSQLiteStore_Details(t *testing.T) {
 		StreamingURL: "https://open.spotify.com/track/example",
 		Lyrics:       "Letra de exemplo...",
 		Notes:        "Entrar com violão",
-		Attachments: []song.Attachment{
-			{ID: "att-1", Category: "tab/partitura", Name: "Cerveja.pdf", URL: "https://drive.google.com/file/1"},
-		},
 	})
 	if err != nil {
 		t.Fatalf("UpdateDetails failed: %v", err)
@@ -154,9 +151,6 @@ func TestSQLiteStore_Details(t *testing.T) {
 	}
 	if updated.Duration != "03:45" || updated.Key != "F#m" || updated.BPM != "118" || updated.Tuning != "Drop F#" {
 		t.Fatalf("unexpected metadata fields: %+v", updated)
-	}
-	if len(updated.Attachments) != 1 || updated.Attachments[0].Category != "tab/partitura" {
-		t.Fatalf("unexpected attachments: %+v", updated.Attachments)
 	}
 
 	fetched, err := s.GetDetails(ctx, created.ID)

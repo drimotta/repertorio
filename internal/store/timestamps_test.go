@@ -388,15 +388,19 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 	}
 
 	// Rolling back must hand v7 code the RFC3339 text it knows how to parse.
-	downSQL, err := os.ReadFile("migrations/000008_timestamps_and_soft_delete.down.sql")
-	if err != nil {
-		t.Fatalf("read down migration: %v", err)
-	}
 	if _, err := verifyDB.Exec(`PRAGMA foreign_keys = OFF`); err != nil {
 		t.Fatalf("PRAGMA foreign_keys = OFF: %v", err)
 	}
-	if _, err := verifyDB.Exec(string(downSQL)); err != nil {
-		t.Fatalf("apply down migration: %v", err)
+	// 000014 goes first, as in a real rollback: it brings back the songs column
+	// that the 000008 rollback copies.
+	for _, name := range []string{"000014_song_links", "000008_timestamps_and_soft_delete"} {
+		downSQL, err := os.ReadFile("migrations/" + name + ".down.sql")
+		if err != nil {
+			t.Fatalf("read down migration: %v", err)
+		}
+		if _, err := verifyDB.Exec(string(downSQL)); err != nil {
+			t.Fatalf("apply down migration %s: %v", name, err)
+		}
 	}
 	for _, tc := range []struct{ query, want string }{
 		{`SELECT created_at FROM users WHERE id = 'u1'`, "2026-06-01T10:00:00Z"},

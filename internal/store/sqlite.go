@@ -8,7 +8,6 @@ import (
 	"context"
 	"database/sql"
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -356,23 +355,22 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 	return s.getByID(ctx, id)
 }
 
-// GetDetails fetches the full non-deleted song record including extended details
-// and attachments, hiding rows whose song or parent band is soft-deleted.
+// GetDetails fetches the full non-deleted song record including extended
+// details, hiding rows whose song or parent band is soft-deleted.
 func (s *SQLiteStore) GetDetails(ctx context.Context, id string) (song.Details, error) {
 	var (
-		d               song.Details
-		isCoverInt      int
-		attachmentsJSON string
+		d          song.Details
+		isCoverInt int
 	)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at,
-		       s.is_cover, s.cover_artist, s.bpm, s.tuning, s.streaming_url, s.lyrics, s.notes, s.attachments_json
+		       s.is_cover, s.cover_artist, s.bpm, s.tuning, s.streaming_url, s.lyrics, s.notes
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
 	`, id).Scan(
 		&d.ID, &d.BandID, &d.Name, &d.Duration, &d.Key, &d.Position, &d.CreatedAt, &d.UpdatedAt,
-		&isCoverInt, &d.CoverArtist, &d.BPM, &d.Tuning, &d.StreamingURL, &d.Lyrics, &d.Notes, &attachmentsJSON,
+		&isCoverInt, &d.CoverArtist, &d.BPM, &d.Tuning, &d.StreamingURL, &d.Lyrics, &d.Notes,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return song.Details{}, ErrNotFound
@@ -381,10 +379,6 @@ func (s *SQLiteStore) GetDetails(ctx context.Context, id string) (song.Details, 
 		return song.Details{}, fmt.Errorf("get song details: %w", err)
 	}
 	d.IsCover = isCoverInt != 0
-	d.Attachments = make([]song.Attachment, 0)
-	if strings.TrimSpace(attachmentsJSON) != "" {
-		_ = json.Unmarshal([]byte(attachmentsJSON), &d.Attachments)
-	}
 	return d, nil
 }
 
@@ -415,28 +409,19 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 		coverArtist = strings.TrimSpace(in.CoverArtist)
 	}
 
-	attachments := in.Attachments
-	if attachments == nil {
-		attachments = make([]song.Attachment, 0)
-	}
-	attBytes, err := json.Marshal(attachments)
-	if err != nil {
-		return song.Details{}, fmt.Errorf("marshal attachments: %w", err)
-	}
-
 	now := unixNow()
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE songs
 		SET name = ?, duration = ?, key_sig = ?,
 		    is_cover = ?, cover_artist = ?, bpm = ?, tuning = ?,
-		    streaming_url = ?, lyrics = ?, notes = ?, attachments_json = ?,
+		    streaming_url = ?, lyrics = ?, notes = ?,
 		    updated_at = ?
 		WHERE id = ?
 		  AND deleted_at IS NULL
 		  AND band_id IN (SELECT id FROM bands WHERE deleted_at IS NULL)
 	`, name, dur, key,
 		isCoverInt, coverArtist, strings.TrimSpace(in.BPM), strings.TrimSpace(in.Tuning),
-		strings.TrimSpace(in.StreamingURL), in.Lyrics, in.Notes, string(attBytes), now, id)
+		strings.TrimSpace(in.StreamingURL), in.Lyrics, in.Notes, now, id)
 	if err != nil {
 		return song.Details{}, fmt.Errorf("update song details: %w", err)
 	}
@@ -506,7 +491,7 @@ func (s *SQLiteStore) Delete(ctx context.Context, id string) (song.Song, error) 
 }
 
 // Restore clears deleted_at on a soft-deleted song (preserving its original
-// created_at and extended metadata such as lyrics and attachments), or inserts
+// created_at and extended metadata such as lyrics), or inserts
 // a new row if no persisted record exists yet for item.ID.
 //
 // A song never changes bands here: if item.ID belongs to another band than
@@ -550,7 +535,7 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 		}
 
 		// Clearing deleted_at in place keeps extended song details (lyrics, BPM,
-		// notes, attachments) intact across public delete + undo.
+		// notes) intact across public delete + undo.
 		res, err := s.db.ExecContext(ctx, `
 			UPDATE songs
 			SET name = ?, duration = ?, key_sig = ?, position = ?,

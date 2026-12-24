@@ -27,26 +27,16 @@ type Song struct {
 	DeletedAt int64  `json:"deletedAt,omitempty"`
 }
 
-// Attachment represents a file or link associated with a song (e.g. from the
-// GDRIVE dropdown categories: "tab/partitura", "gravação", or "ideias").
-type Attachment struct {
-	ID       string `json:"id"`
-	Category string `json:"category"`
-	Name     string `json:"name"`
-	URL      string `json:"url"`
-}
-
 // Details holds the extended metadata shown on the song details page.
 type Details struct {
 	Song
-	IsCover      bool         `json:"isCover"`
-	CoverArtist  string       `json:"coverArtist"`
-	BPM          string       `json:"bpm"`
-	Tuning       string       `json:"tuning"`
-	StreamingURL string       `json:"streamingUrl"`
-	Lyrics       string       `json:"lyrics"`
-	Notes        string       `json:"notes"`
-	Attachments  []Attachment `json:"attachments"`
+	IsCover      bool   `json:"isCover"`
+	CoverArtist  string `json:"coverArtist"`
+	BPM          string `json:"bpm"`
+	Tuning       string `json:"tuning"`
+	StreamingURL string `json:"streamingUrl"`
+	Lyrics       string `json:"lyrics"`
+	Notes        string `json:"notes"`
 }
 
 // CreateInput holds raw user-supplied fields for creating a new song.

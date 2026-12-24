@@ -189,8 +189,8 @@ func TestServer_DetailsEndpoints(t *testing.T) {
 	t.Parallel()
 	h := newTestServer(t)
 
-	// PUT /api/songs/{id}/details updates extended metadata and attachments.
-	payload := `{"name":"Caos Honesto","duration":"4:20","key":"em","isCover":true,"coverArtist":"Artista Teste","bpm":"120","tuning":"Drop F#","streamingUrl":"https://open.spotify.com/track/1","lyrics":"Linha 1","notes":"Nota 1","attachments":[{"id":"a1","category":"ideias","name":"Demo","url":"https://drive.google.com/"}]}`
+	// PUT /api/songs/{id}/details updates extended metadata.
+	payload := `{"name":"Caos Honesto","duration":"4:20","key":"em","isCover":true,"coverArtist":"Artista Teste","bpm":"120","tuning":"Drop F#","streamingUrl":"https://open.spotify.com/track/1","lyrics":"Linha 1","notes":"Nota 1"}`
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/songs/seed-1/details", bytes.NewBufferString(payload)))
 	if rec.Code != http.StatusOK {
@@ -207,7 +207,7 @@ func TestServer_DetailsEndpoints(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode details: %v", err)
 	}
-	if !got.IsCover || got.CoverArtist != "Artista Teste" || got.Tuning != "Drop F#" || len(got.Attachments) != 1 {
+	if !got.IsCover || got.CoverArtist != "Artista Teste" || got.Tuning != "Drop F#" {
 		t.Fatalf("unexpected details response: %+v", got)
 	}
 }
