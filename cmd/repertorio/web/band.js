@@ -55,7 +55,7 @@
 
     const name = el("td", "cell-primary", m.name + " ");
     if (isSelf) name.append(el("span", "badge badge-sky", t("band.you")));
-    row.append(name, el("td", "", m.stageName || "—"), el("td", "", m.instrument || "—"));
+    row.append(name, el("td", "", m.displayName), el("td", "", m.instrument || "—"));
 
     const role = el("td");
     const owner = m.role === "owner";
