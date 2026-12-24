@@ -26,6 +26,7 @@ func TestPhoneStyles(t *testing.T) {
 	for name, wants := range map[string][]string{
 		// Safari zooms into any focused field whose text is under 16px.
 		"shell.css": {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
+		"admin.css": {"font-size: 16px", ".member-row"},
 	} {
 		rules := mobileRules(t, name)
 		for _, want := range wants {
