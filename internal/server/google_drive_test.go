@@ -68,7 +68,7 @@ func (f driveFixture) get(path string, cookies ...*http.Cookie) *httptest.Respon
 // sends the user to, with the state cookie set on the way.
 func (f driveFixture) startConnect(t *testing.T, session *http.Cookie) (callback string, state *http.Cookie) {
 	t.Helper()
-	rec := f.get("/api/google-drive/connect?song="+f.song.ID, session)
+	rec := f.get("/api/google-drive/connect/"+f.song.ID, session)
 	if rec.Code != http.StatusFound || len(rec.Result().Cookies()) != 1 {
 		t.Fatalf("connect = %d, cookies %v", rec.Code, rec.Result().Cookies())
 	}
@@ -98,7 +98,7 @@ func (f driveFixture) connect(t *testing.T, session *http.Cookie) string {
 
 // landing is the page the user returns to with an outcome.
 func (f driveFixture) landing(outcome string) string {
-	return "/details?drive=" + outcome + "&id=" + f.song.ID
+	return "/details/" + f.song.ID + "#drive=" + outcome
 }
 
 type driveStatus struct {
@@ -284,7 +284,7 @@ func TestServer_DriveCallbackRejections(t *testing.T) {
 			t.Error("a rejected callback connected an account")
 		}
 	}
-	if rec := f.get("/api/google-drive/connect"); rec.Header().Get("Location") != "/login" {
+	if rec := f.get("/api/google-drive/connect/" + f.song.ID); rec.Header().Get("Location") != "/login" {
 		t.Errorf("signed-out connect = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -330,7 +330,7 @@ func TestServer_DriveNotConfigured(t *testing.T) {
 	if rec := f.upload("tabs", "a.pdf", "x", 1, f.memberC); rec.Code != 501 || !strings.Contains(rec.Body.String(), "not set up") {
 		t.Errorf("upload = %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := f.get("/api/google-drive/connect?song="+f.song.ID, f.memberC); rec.Header().Get("Location") != f.landing("unavailable") {
+	if rec := f.get("/api/google-drive/connect/"+f.song.ID, f.memberC); rec.Header().Get("Location") != f.landing("unavailable") {
 		t.Errorf("connect = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

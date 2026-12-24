@@ -10,12 +10,13 @@ import (
 // DetailsPage renders the song details editor localized for locale and modeled
 // after docs/details.jpg and docs/google-drive-dropdown.jpg, including cover
 // attribution, musical metadata, streaming link, lyrics, notes, and the song's
-// links with their Google Drive upload menu.
-templ DetailsPage(locale string) {
+// links with their Google Drive upload menu. The page's scripts read songID from
+// the form's data-song-id attribute.
+templ DetailsPage(locale, songID string) {
 	@AppShell(locale, i18n.T(locale, "details.page_title"), pageDetails, "details.title", "/store.js", "/ui.js", "/links.js", "/drive.js", "/details.js") {
 		<main class="page details-page">
 			@detailsHeader(locale)
-			<form id="details-form" class="details-card" novalidate>
+			<form id="details-form" class="details-card" data-song-id={ songID } novalidate>
 				@detailsTopRow(locale)
 				@detailsMetaRow(locale)
 				@detailsLinksRow(locale)

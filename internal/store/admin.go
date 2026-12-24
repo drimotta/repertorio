@@ -547,10 +547,14 @@ func (s *SQLiteStore) AdminCreateBand(ctx context.Context, name, ownerUserID str
 			}
 			return AdminBand{}, fmt.Errorf("check owner user: %w", err)
 		}
+		memberID, err := newID()
+		if err != nil {
+			return AdminBand{}, err
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role, created_at, updated_at)
-			VALUES (?, ?, 'owner', ?, ?)
-		`, ownerUserID, id, now, now); err != nil {
+			INSERT INTO band_members (id, user_id, band_id, role, created_at, updated_at)
+			VALUES (?, ?, ?, 'owner', ?, ?)
+		`, memberID, ownerUserID, id, now, now); err != nil {
 			return AdminBand{}, fmt.Errorf("insert band owner: %w", err)
 		}
 	}
@@ -742,14 +746,18 @@ func (s *SQLiteStore) AdminUpsertBandMember(ctx context.Context, bandID, userID,
 	if err := s.requireActiveUser(ctx, userID); err != nil {
 		return err
 	}
+	memberID, err := newID()
+	if err != nil {
+		return err
+	}
 	now := unixNow()
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
-		VALUES (?, ?, ?, ?, ?, NULL)
+		INSERT INTO band_members (id, user_id, band_id, role, created_at, updated_at, deleted_at)
+		VALUES (?, ?, ?, ?, ?, ?, NULL)
 		ON CONFLICT(user_id, band_id) WHERE deleted_at IS NULL DO UPDATE SET
 			role = excluded.role,
 			updated_at = excluded.updated_at
-	`, userID, bandID, role, now, now); err != nil {
+	`, memberID, userID, bandID, role, now, now); err != nil {
 		return fmt.Errorf("upsert band member: %w", err)
 	}
 	return nil

@@ -241,9 +241,9 @@ func TestSQLiteStore_MigrationWipesOrphanedSongsAndEnforcesFK(t *testing.T) {
 			notes TEXT NOT NULL DEFAULT '',
 			attachments_json TEXT NOT NULL DEFAULT '[]'
 		);
-		INSERT INTO bands (id, name, created_at) VALUES ('band-valid', 'Banda Válida', '2026-01-01T00:00:00Z');
+		INSERT INTO bands (id, name, created_at) VALUES ('01977a00-0000-7000-8000-0000000000b1', 'Banda Válida', '2026-01-01T00:00:00Z');
 		INSERT INTO songs (id, band_id, name, position, created_at) VALUES
-			('song-valid', 'band-valid', 'Música Válida', 0, '2026-01-01T00:00:00Z'),
+			('01977a00-0000-7000-8000-0000000000c1', '01977a00-0000-7000-8000-0000000000b1', 'Música Válida', 0, '2026-01-01T00:00:00Z'),
 			('song-orphan-empty', '', 'Órfã Vazia', 1, '2026-01-01T00:00:00Z'),
 			('song-orphan-missing', 'band-ghost', 'Órfã Fantasma', 2, '2026-01-01T00:00:00Z');
 	`
@@ -264,8 +264,8 @@ func TestSQLiteStore_MigrationWipesOrphanedSongsAndEnforcesFK(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List failed: %v", err)
 	}
-	if len(songs) != 1 || songs[0].ID != "song-valid" || songs[0].BandID != "band-valid" {
-		t.Fatalf("expected only song-valid after migration wipe, got %+v", songs)
+	if len(songs) != 1 || songs[0].ID != "01977a00-0000-7000-8000-0000000000c1" || songs[0].BandID != "01977a00-0000-7000-8000-0000000000b1" {
+		t.Fatalf("expected only 01977a00-0000-7000-8000-0000000000c1 after migration wipe, got %+v", songs)
 	}
 
 	// Verify DB-level constraint rejects orphaned inserts even via raw SQL.

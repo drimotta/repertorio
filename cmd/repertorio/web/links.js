@@ -10,8 +10,8 @@
   const UI = global.RepertorioUI;
   const t = global.RepertorioI18n.t;
 
-  const songId = new URLSearchParams(global.location.search).get("id");
-  const baseURL = "/api/songs/" + encodeURIComponent(songId || "") + "/links";
+  const songId = document.getElementById("details-form").dataset.songId;
+  const baseURL = "/api/songs/" + encodeURIComponent(songId) + "/links";
 
   // Labels by category, in display order.
   const CATEGORIES = {

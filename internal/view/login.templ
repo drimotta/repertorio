@@ -5,17 +5,18 @@ package view
 import "software.drimotta.dev/repertorio/internal/i18n"
 
 // LoginPage renders the authentication view for Repertório localized for
-// locale.
+// locale. next is the path to open after signing in, which login.js reads from
+// the form's data-next attribute.
 //
 // Styling is handled via dedicated login-* classes in styles.css rather than
 // inline style attributes to keep markup maintainable and CSP-friendly.
-templ LoginPage(locale string) {
+templ LoginPage(locale, next string) {
 	@Layout(locale, i18n.T(locale, "login.page_title"), "/i18n.js", "/login.js") {
 		<main class="page login-page">
 			<header class="page-header login-header">
 				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
 			</header>
-			<form id="login-form" class="details-card login-card" novalidate>
+			<form id="login-form" class="details-card login-card" data-next={ next } novalidate>
 				<div class="login-fields">
 					<div>
 						<label for="login-email" class="details-label" data-i18n="login.email">{ i18n.T(locale, "login.email") }</label>

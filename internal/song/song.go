@@ -114,13 +114,14 @@ var MusicalKeys = []KeyEntry{
 	{Value: "Bm", Label: "Si menor", Group: "Menores"},
 }
 
-// SeedSongs provides the sample repertoire inserted into an empty database.
+// SeedSongs provides the sample repertoire inserted into an empty database. The
+// IDs are fixed UUIDv7 values so tests and demos can refer to them.
 var SeedSongs = []Song{
-	{ID: "seed-1", Name: "Caos Honesto", Duration: "04:20", Key: "Em", Position: 0},
-	{ID: "seed-2", Name: "Céu Azul", Duration: "03:19", Key: "A", Position: 1},
-	{ID: "seed-3", Name: "Luz dos Olhos", Duration: "04:15", Key: "G", Position: 2},
-	{ID: "seed-4", Name: "Por Enquanto", Duration: "04:05", Key: "Dm", Position: 3},
-	{ID: "seed-5", Name: "Tempo Perdido", Duration: "05:02", Key: "C", Position: 4},
+	{ID: "019b4d2f-0000-7001-8841-31815f073dc2", Name: "Caos Honesto", Duration: "04:20", Key: "Em", Position: 0},
+	{ID: "019b4d2f-0000-7002-8da3-2a9ec77bd879", Name: "Céu Azul", Duration: "03:19", Key: "A", Position: 1},
+	{ID: "019b4d2f-0000-7003-8e0e-e68de18afacf", Name: "Luz dos Olhos", Duration: "04:15", Key: "G", Position: 2},
+	{ID: "019b4d2f-0000-7004-8d20-51d598fdb4c6", Name: "Por Enquanto", Duration: "04:05", Key: "Dm", Position: 3},
+	{ID: "019b4d2f-0000-7005-8300-cc1c1b97c6cf", Name: "Tempo Perdido", Duration: "05:02", Key: "C", Position: 4},
 }
 
 var (
