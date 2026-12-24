@@ -38,6 +38,13 @@ func main() {
 	seed := flag.Bool("seed", true, "Seed sample songs when the database is empty")
 	flag.Parse()
 
+	appEnv := os.Getenv("ENV")
+	production := appEnv != "development" && appEnv != "test"
+	baseURL := os.Getenv("REPERTORIO_BASE_URL")
+	if err := server.CheckBaseURL(baseURL, production); err != nil {
+		log.Fatal(err)
+	}
+
 	st, err := store.OpenSQLite(*dbPath)
 	if err != nil {
 		log.Fatalf("open database: %v", err)
@@ -55,9 +62,6 @@ func main() {
 		log.Fatalf("load embedded web assets: %v", err)
 	}
 
-	appEnv := os.Getenv("ENV")
-	secureCookies := appEnv != "development" && appEnv != "test"
-
 	smtpCfg, err := mailer.LoadSMTPConfig(os.Getenv)
 	if err != nil {
 		log.Fatalf("load SMTP configuration: %v", err)
@@ -65,8 +69,8 @@ func main() {
 
 	appSrv := server.New(st, staticFS).
 		WithAuthRequired(true).
-		WithSecureCookies(secureCookies).
-		WithBaseURL(os.Getenv("REPERTORIO_BASE_URL"))
+		WithSecureCookies(production).
+		WithBaseURL(baseURL)
 	if smtpCfg != nil {
 		appSrv.WithMailer(mailer.NewSMTP(*smtpCfg))
 		log.Printf("SMTP relay enabled: %s:%s (from: %s)", smtpCfg.Host, smtpCfg.Port, smtpCfg.From)
