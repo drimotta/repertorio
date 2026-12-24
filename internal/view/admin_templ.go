@@ -653,7 +653,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</button></div><div id=\"overview-recent-users\" class=\"mini-list\"></div></div><div class=\"card panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_bands\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</button></div><div id=\"overview-recent-users\" class=\"row-list\"></div></div><div class=\"card panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_bands\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -687,7 +687,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</button></div><div id=\"overview-recent-bands\" class=\"mini-list\"></div></div></div></section>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 52, "</button></div><div id=\"overview-recent-bands\" class=\"row-list\"></div></div></div></section>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1696,7 +1696,7 @@ func adminModals(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "</button></form><p id=\"form-members-error\" class=\"form-error\" role=\"alert\"></p><div id=\"members-list\" class=\"members-list\"></div></div><div class=\"modal-footer\"><button type=\"button\" class=\"btn btn-outline\" data-close-modal data-i18n=\"admin.close\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 129, "</button></form><p id=\"form-members-error\" class=\"form-error\" role=\"alert\"></p><div id=\"members-list\" class=\"row-list members-list\"></div></div><div class=\"modal-footer\"><button type=\"button\" class=\"btn btn-outline\" data-close-modal data-i18n=\"admin.close\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2115,7 +2115,7 @@ func adminInviteModal(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 161, "</h3><div id=\"pending-invites-list\" class=\"band-invites invite-list\"></div></section><div class=\"modal-footer\"><button type=\"button\" class=\"btn btn-outline\" data-close-modal data-i18n=\"admin.close\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 161, "</h3><div id=\"pending-invites-list\" class=\"row-list invite-list\"></div></section><div class=\"modal-footer\"><button type=\"button\" class=\"btn btn-outline\" data-close-modal data-i18n=\"admin.close\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

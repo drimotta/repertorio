@@ -146,7 +146,7 @@ templ adminOverviewSection(locale string) {
 						@IconArrowRight()
 					</button>
 				</div>
-				<div id="overview-recent-users" class="mini-list"></div>
+				<div id="overview-recent-users" class="row-list"></div>
 			</div>
 			<div class="card panel-card">
 				<div class="panel-card-header">
@@ -156,7 +156,7 @@ templ adminOverviewSection(locale string) {
 						@IconArrowRight()
 					</button>
 				</div>
-				<div id="overview-recent-bands" class="mini-list"></div>
+				<div id="overview-recent-bands" class="row-list"></div>
 			</div>
 		</div>
 	</section>
@@ -383,7 +383,7 @@ templ adminModals(locale string) {
 					<button type="submit" class="btn btn-primary btn-sm" data-i18n="admin.add">{ i18n.T(locale, "admin.add") }</button>
 				</form>
 				<p id="form-members-error" class="form-error" role="alert"></p>
-				<div id="members-list" class="members-list"></div>
+				<div id="members-list" class="row-list members-list"></div>
 			</div>
 			<div class="modal-footer">
 				<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
@@ -502,7 +502,7 @@ templ adminInviteModal(locale string) {
 				// Inside the form so the footer closes the dialog, as in the others.
 				<section class="invite-pending" aria-labelledby="invite-pending-title">
 					<h3 id="invite-pending-title" class="field-label" data-i18n="band.invites">{ i18n.T(locale, "band.invites") }</h3>
-					<div id="pending-invites-list" class="band-invites invite-list"></div>
+					<div id="pending-invites-list" class="row-list invite-list"></div>
 				</section>
 				<div class="modal-footer">
 					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
