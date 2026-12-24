@@ -13,6 +13,7 @@
   const TOAST_DURATION_MS = 5000;
 
   const StoreAPI = global.RepertorioStore;
+  const t = global.RepertorioI18n.t;
   const store = StoreAPI.createStore();
 
   const elements = {
@@ -128,7 +129,7 @@
       if (filtered.length === 0) {
         const empty = document.createElement("div");
         empty.className = "key-dropdown-empty";
-        empty.textContent = "Nenhum tom encontrado";
+        empty.textContent = t("key.not_found");
         elements.keyDropdown.appendChild(empty);
         return;
       }
@@ -541,7 +542,7 @@
     span.tabIndex = 0;
     span.dataset.songId = song.id;
     span.dataset.field = field;
-    span.title = "Clique para editar";
+    span.title = t("list.edit_hint");
 
     return span;
   }
@@ -592,13 +593,13 @@
       attachDurationMask(input);
     } else if (field === "key") {
       input.classList.add("inline-editor--key");
-      input.placeholder = "Tom";
+      input.placeholder = t("composer.key_placeholder");
       input.maxLength = 12;
       input.setAttribute("role", "combobox");
       input.setAttribute("aria-autocomplete", "list");
       input.setAttribute("aria-controls", "key-dropdown");
     } else {
-      input.placeholder = "Nome da música";
+      input.placeholder = t("composer.name_label");
       input.maxLength = 120;
     }
 
@@ -801,7 +802,7 @@
       global.clearTimeout(toastTimer);
     }
 
-    elements.toastMessage.textContent = '"' + songName + '" removida';
+    elements.toastMessage.textContent = t("list.removed", { name: songName });
     elements.toast.hidden = false;
 
     toastTimer = global.setTimeout(function () {
@@ -868,12 +869,12 @@
   function renderSummary() {
     const summary = store.getSummary();
     if (summary.count === 0) {
-      elements.meta.textContent = "0 músicas";
+      elements.meta.textContent = t("list.count_other", { count: 0 });
       return;
     }
-    const label = summary.count === 1 ? "música" : "músicas";
+    const countKey = summary.count === 1 ? "list.count_one" : "list.count_other";
     elements.meta.textContent =
-      summary.count + " " + label + " · " + summary.totalDuration;
+      t(countKey, { count: summary.count }) + " · " + summary.totalDuration;
   }
 
   /**
@@ -889,8 +890,7 @@
     if (songs.length === 0) {
       const empty = document.createElement("div");
       empty.className = "table-empty";
-      empty.textContent =
-        'Nenhuma música no repertório ainda. Clique em "Adicionar música..." acima.';
+      empty.textContent = t("list.empty");
       elements.songList.appendChild(empty);
       return;
     }
@@ -910,7 +910,7 @@
 
       const handle = document.createElement("span");
       handle.className = "drag-handle";
-      handle.title = "Arrastar para reordenar";
+      handle.title = t("list.drag");
       handle.setAttribute("aria-hidden", "true");
       handle.appendChild(createDragHandleIcon());
 
@@ -935,8 +935,8 @@
       const detailsLink = document.createElement("a");
       detailsLink.className = "details-link";
       detailsLink.href = "/details?id=" + encodeURIComponent(song.id);
-      detailsLink.title = "Abrir detalhes";
-      detailsLink.setAttribute("aria-label", "Detalhes de " + song.name);
+      detailsLink.title = t("list.open_details");
+      detailsLink.setAttribute("aria-label", t("list.details_of", { name: song.name }));
       detailsLink.textContent = "↗";
       actionsWrap.appendChild(detailsLink);
 
@@ -944,8 +944,8 @@
       deleteBtn.type = "button";
       deleteBtn.className = "delete-button";
       deleteBtn.dataset.deleteId = song.id;
-      deleteBtn.title = "Remover música";
-      deleteBtn.setAttribute("aria-label", "Remover " + song.name);
+      deleteBtn.title = t("list.remove_song");
+      deleteBtn.setAttribute("aria-label", t("list.remove_named", { name: song.name }));
       deleteBtn.appendChild(createTrashIcon());
       actionsWrap.appendChild(deleteBtn);
 
@@ -1143,6 +1143,9 @@
 
   // Re-render whenever the API store hydrates or confirms an async write.
   global.addEventListener("repertorio:change", render);
+
+  // Row text is built here rather than translated through data-i18n.
+  global.addEventListener("repertorio:lang", render);
 
   // Initial render.
   render();
