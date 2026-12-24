@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // Scope limits the app to files it creates or that the user opens with it. It
@@ -38,12 +40,16 @@ var (
 	ErrStorageFull = errors.New("gdrive: storage quota exceeded")
 	// ErrFileMissing means the file is not in the user's Drive.
 	ErrFileMissing = errors.New("gdrive: file not found")
+	// errFileExists means the chosen file ID is already taken.
+	errFileExists = errors.New("gdrive: file already exists")
 )
 
 // Client talks to Google on behalf of users identified by refresh tokens.
 type Client struct {
 	cfg  Config
 	http *http.Client
+	// folders joins simultaneous searches for the same user's folder.
+	folders singleflight.Group
 }
 
 // New creates a Client from cfg.
@@ -264,6 +270,8 @@ func driveError(status int, body []byte) error {
 		return ErrStorageFull
 	case status == http.StatusNotFound:
 		return ErrFileMissing
+	case status == http.StatusConflict:
+		return errFileExists
 	}
 	return fmt.Errorf("gdrive: Drive request failed: status %d, reason %q", status, reason)
 }

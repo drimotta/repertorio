@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"software.drimotta.dev/repertorio/internal/gdrive"
@@ -209,7 +210,7 @@ func TestClient_DirectUpload(t *testing.T) {
 	token := connect(t, c, google)
 	ctx := context.Background()
 
-	session, err := c.StartUpload(ctx, token, gdrive.File{Name: "Ensaio.mp3", ContentType: "audio/mpeg", Size: 5})
+	session, err := c.StartUpload(ctx, token, gdrive.File{Name: "Ensaio.mp3", ContentType: "audio/mpeg", Size: 5}, "")
 	if err != nil || session.FileID == "" || session.URL == "" {
 		t.Fatalf("StartUpload = %+v, %v", session, err)
 	}
@@ -242,12 +243,80 @@ func TestClient_DirectUpload(t *testing.T) {
 		t.Errorf("sharing refused: %+v, %v, want an unshared upload", got, err)
 	}
 	google.FillStorage(true)
-	if _, err := c.StartUpload(ctx, token, gdrive.File{Name: "b", ContentType: "a/b", Size: 1}); !errors.Is(err, gdrive.ErrStorageFull) {
+	if _, err := c.StartUpload(ctx, token, gdrive.File{Name: "b", ContentType: "a/b", Size: 1}, ""); !errors.Is(err, gdrive.ErrStorageFull) {
 		t.Errorf("full account: %v, want ErrStorageFull", err)
 	}
 	google.RevokeAll()
 	if _, err := c.FinishUpload(ctx, token, session.FileID); !errors.Is(err, gdrive.ErrAccessRevoked) {
 		t.Errorf("revoked access: %v, want ErrAccessRevoked", err)
+	}
+}
+
+// put sends content to an upload session, as the browser does.
+func put(t *testing.T, address string) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPut, address, strings.NewReader("notes"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+}
+
+// TestClient_ResumeUpload retries an upload before and after its content
+// arrived, and after the owner threw the file away.
+func TestClient_ResumeUpload(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+	start := func(resume string) gdrive.Session {
+		t.Helper()
+		s, err := c.StartUpload(context.Background(), token, gdrive.File{Name: "a.mp3", ContentType: "audio/mpeg", Size: 5}, resume)
+		if err != nil {
+			t.Fatalf("StartUpload(%q): %v", resume, err)
+		}
+		return s
+	}
+
+	first := start("")
+	second := start(first.FileID)
+	if second.FileID != first.FileID || second.URL == "" {
+		t.Errorf("retry before the content arrived = %+v, want the same file and an address", second)
+	}
+	put(t, second.URL)
+	if third := start(first.FileID); third.FileID != first.FileID || third.URL != "" {
+		t.Errorf("retry after the content arrived = %+v, want nothing left to send", third)
+	}
+	if files := google.Files(); len(files) != 2 { // The folder and the file.
+		t.Errorf("files = %+v, want one upload", files)
+	}
+
+	google.Trash(first.FileID)
+	if s := start(first.FileID); s.FileID == first.FileID || s.URL == "" {
+		t.Errorf("retry after trashing = %+v, want a new file", s)
+	}
+	if _, err := c.FinishUpload(context.Background(), token, first.FileID); !errors.Is(err, gdrive.ErrFileMissing) {
+		t.Errorf("finishing a trashed file: %v, want ErrFileMissing", err)
+	}
+}
+
+// TestClient_ConcurrentUploadsShareFolder starts first uploads together, which
+// must not leave the user with several folders.
+func TestClient_ConcurrentUploadsShareFolder(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if _, err := c.StartUpload(context.Background(), token, gdrive.File{Name: "a", ContentType: "a/b", Size: 1}, ""); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if files := google.Files(); len(files) != 1 {
+		t.Errorf("%d folders, want 1", len(files))
 	}
 }
 

@@ -46,13 +46,24 @@ type Uploaded struct {
 
 // StartUpload prepares an upload into the app's folder whose content the
 // browser sends straight to Google. Call FinishUpload once it has.
-func (c *Client) StartUpload(ctx context.Context, refreshToken string, file File) (Session, error) {
+//
+// To retry an upload without storing the file twice, pass the FileID of the
+// earlier session as resume. If its content did arrive, the returned session has
+// no URL, as there is nothing left to send. A file that cannot be resumed, for
+// example because its owner threw it away, gets a new ID.
+func (c *Client) StartUpload(ctx context.Context, refreshToken string, file File, resume string) (Session, error) {
 	token, err := c.accessToken(ctx, refreshToken)
 	if err != nil {
 		return Session{}, err
 	}
+	if resume != "" {
+		session, err := c.resumeUpload(ctx, credentials{refreshToken, token}, file, resume)
+		if !errors.Is(err, errFileExists) {
+			return session, err
+		}
+	}
 	// Choosing the ID now lets FinishUpload find the file on its own, instead of
-	// trusting an ID reported by the browser.
+	// trusting an ID reported by the browser, and makes Google refuse duplicates.
 	var generated struct {
 		IDs []string `json:"ids"`
 	}
@@ -62,24 +73,60 @@ func (c *Client) StartUpload(ctx context.Context, refreshToken string, file File
 	if len(generated.IDs) == 0 {
 		return Session{}, errors.New("gdrive: Google returned no file ID")
 	}
-	address, err := c.openSession(ctx, token, generated.IDs[0], file)
+	address, err := c.openSession(ctx, credentials{refreshToken, token}, generated.IDs[0], file)
 	if err != nil {
 		return Session{}, err
 	}
 	return Session{FileID: generated.IDs[0], URL: address}, nil
 }
 
+// resumeUpload continues the upload of fileID. It returns errFileExists when the
+// ID is taken by a file that is no longer usable.
+func (c *Client) resumeUpload(ctx context.Context, user credentials, file File, fileID string) (Session, error) {
+	stored, err := c.findFile(ctx, user.access, fileID)
+	if errors.Is(err, ErrFileMissing) {
+		var address string
+		address, err = c.openSession(ctx, user, fileID, file)
+		if err == nil {
+			return Session{FileID: fileID, URL: address}, nil
+		}
+		if !errors.Is(err, errFileExists) {
+			return Session{}, err
+		}
+		// The first attempt may have completed between the two calls.
+		stored, err = c.findFile(ctx, user.access, fileID)
+	}
+	if errors.Is(err, ErrFileMissing) || err == nil && stored.Trashed {
+		return Session{}, errFileExists
+	}
+	if err != nil {
+		return Session{}, err
+	}
+	return Session{FileID: fileID}, nil
+}
+
+// findFile looks a file up by ID, including in the trash.
+func (c *Client) findFile(ctx context.Context, token, fileID string) (storedFile, error) {
+	var stored storedFile
+	path := "/files/" + url.PathEscape(fileID) + "?fields=id,webViewLink,trashed"
+	err := c.callDrive(ctx, token, http.MethodGet, path, nil, &stored)
+	return stored, err
+}
+
 // FinishUpload confirms that the content of fileID arrived and lets anyone with
 // the link view it. It returns ErrFileMissing when there is no such file.
+// Repeating it is harmless.
 func (c *Client) FinishUpload(ctx context.Context, refreshToken, fileID string) (Uploaded, error) {
 	token, err := c.accessToken(ctx, refreshToken)
 	if err != nil {
 		return Uploaded{}, err
 	}
-	var stored storedFile
-	path := "/files/" + url.PathEscape(fileID) + "?fields=id,webViewLink"
-	if err := c.callDrive(ctx, token, http.MethodGet, path, nil, &stored); err != nil {
+	stored, err := c.findFile(ctx, token, fileID)
+	if err != nil {
 		return Uploaded{}, err
+	}
+	if stored.Trashed {
+		return Uploaded{}, ErrFileMissing
 	}
 	return c.share(ctx, token, stored), nil
 }
@@ -91,7 +138,7 @@ func (c *Client) Upload(ctx context.Context, refreshToken string, file File, con
 	if err != nil {
 		return Uploaded{}, err
 	}
-	address, err := c.openSession(ctx, token, "", file)
+	address, err := c.openSession(ctx, credentials{refreshToken, token}, "", file)
 	if err != nil {
 		return Uploaded{}, err
 	}
@@ -106,6 +153,7 @@ func (c *Client) Upload(ctx context.Context, refreshToken string, file File, con
 type storedFile struct {
 	ID          string `json:"id"`
 	WebViewLink string `json:"webViewLink"`
+	Trashed     bool   `json:"trashed"`
 }
 
 // share lets anyone with the link view the file. The file exists by now, so it
@@ -115,6 +163,25 @@ func (c *Client) share(ctx context.Context, token string, file storedFile) Uploa
 	err := c.callDrive(context.WithoutCancel(ctx), token, http.MethodPost, "/files/"+url.PathEscape(file.ID)+"/permissions",
 		map[string]string{"type": "anyone", "role": "reader"}, nil)
 	return Uploaded{FileID: file.ID, URL: file.WebViewLink, Shared: err == nil}
+}
+
+// credentials are the two tokens of one user. Only the refresh token identifies
+// them across requests: Google issues a new access token every time.
+type credentials struct{ refresh, access string }
+
+// sharedFolder is ensureFolder for simultaneous uploads: without it, a user's
+// first ones would each miss the folder and create their own. This covers a
+// single server process, which is how the app runs.
+func (c *Client) sharedFolder(ctx context.Context, user credentials) (string, error) {
+	id, err, _ := c.folders.Do(user.refresh, func() (any, error) {
+		// Others may be waiting for this answer, so one of them leaving must not
+		// cancel it. Each call to Google has its own time limit.
+		return c.ensureFolder(context.WithoutCancel(ctx), user.access)
+	})
+	if err != nil {
+		return "", err
+	}
+	return id.(string), nil
 }
 
 // ensureFolder returns the ID of the app's folder, creating it when missing.
@@ -148,8 +215,8 @@ func (c *Client) ensureFolder(ctx context.Context, token string) (string, error)
 // openSession opens a resumable upload in the app's folder, the kind Google
 // recommends above 5 MB, and returns the address that takes the content.
 // Without a fileID, Google picks one.
-func (c *Client) openSession(ctx context.Context, token, fileID string, file File) (string, error) {
-	folderID, err := c.ensureFolder(ctx, token)
+func (c *Client) openSession(ctx context.Context, user credentials, fileID string, file File) (string, error) {
+	folderID, err := c.sharedFolder(ctx, user)
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +227,7 @@ func (c *Client) openSession(ctx context.Context, token, fileID string, file Fil
 
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := jsonRequest(ctx, token, http.MethodPost, c.cfg.Endpoints.Upload+"/files?uploadType=resumable&fields=id,webViewLink", metadata)
+	req, err := jsonRequest(ctx, user.access, http.MethodPost, c.cfg.Endpoints.Upload+"/files?uploadType=resumable&fields=id,webViewLink", metadata)
 	if err != nil {
 		return "", err
 	}

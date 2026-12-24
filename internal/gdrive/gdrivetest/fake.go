@@ -29,6 +29,8 @@ type File struct {
 	ID, Name, MIMEType, Parent string
 	Content                    []byte
 	Shared                     bool
+	// Trashed files still exist, but their owner threw them away.
+	Trashed bool
 }
 
 // Google is a fake Google. Exported fields switch on failures and may be
@@ -162,7 +164,7 @@ func (g *Google) token(w http.ResponseWriter, r *http.Request) {
 	if g.withholdScope {
 		scope = "openid"
 	}
-	body := map[string]any{"access_token": "access", "expires_in": 3599, "token_type": "Bearer", "scope": scope}
+	body := map[string]any{"access_token": g.nextID("access"), "expires_in": 3599, "token_type": "Bearer", "scope": scope}
 	switch r.FormValue("grant_type") {
 	case "authorization_code":
 		code := r.FormValue("code")
@@ -198,10 +200,11 @@ func (g *Google) revoke(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, map[string]any{})
 }
 
-// authorized rejects Drive calls without the access token the fake hands out.
+// authorized rejects Drive calls without an access token from the fake. Like
+// Google, it hands out a different one each time.
 func (g *Google) authorized(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer access" {
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer access") {
 			fail(w, http.StatusUnauthorized, "authError")
 			return
 		}
@@ -260,6 +263,10 @@ func (g *Google) startUpload(w http.ResponseWriter, r *http.Request) {
 	if in.ID == "" {
 		in.ID = g.nextID("file")
 	}
+	if g.stored(in.ID) != nil {
+		fail(w, http.StatusConflict, "fileIdInUse")
+		return
+	}
 	f := &File{ID: in.ID, Name: in.Name, MIMEType: r.Header.Get("X-Upload-Content-Type"), Parent: in.Parents[0]}
 	g.pending[f.ID] = f
 	g.origins[f.ID] = r.Header.Get("Origin")
@@ -276,13 +283,30 @@ func (g *Google) generateID(w http.ResponseWriter, _ *http.Request) {
 func (g *Google) get(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for _, f := range g.files {
-		if f.ID == r.PathValue("id") {
-			reply(w, http.StatusOK, map[string]string{"id": f.ID, "webViewLink": viewLink(f.ID)})
-			return
-		}
+	if f := g.stored(r.PathValue("id")); f != nil {
+		reply(w, http.StatusOK, map[string]any{"id": f.ID, "webViewLink": viewLink(f.ID), "trashed": f.Trashed})
+		return
 	}
 	fail(w, http.StatusNotFound, "notFound")
+}
+
+// stored returns the file with the given ID, or nil. Callers hold the lock.
+func (g *Google) stored(id string) *File {
+	for _, f := range g.files {
+		if f.ID == id {
+			return f
+		}
+	}
+	return nil
+}
+
+// Trash moves a file to the trash, as its owner can do in Google Drive.
+func (g *Google) Trash(id string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if f := g.stored(id); f != nil {
+		f.Trashed = true
+	}
 }
 
 // viewLink is the address that opens a stored file.
