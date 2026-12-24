@@ -75,7 +75,8 @@
 
   /** Shows a link that was just created. */
   function add(link) {
-    links = (links || []).concat(link);
+    // A retried upload can return a link that is already listed.
+    links = (links || []).filter(function (other) { return other.id !== link.id; }).concat(link);
     render();
   }
 

@@ -17,6 +17,10 @@
   // Pause before asking the server again after the connection dropped.
   const RETRY_DELAY_MS = 2000;
 
+  // Tickets of unfinished uploads, newest last, as [key, ticket] pairs.
+  const TICKETS_KEY = "repertorio.driveUploads";
+  const MAX_TICKETS = 20;
+
   const wrap = document.querySelector(".gdrive-menu-wrap");
   const menuBtn = document.getElementById("gdrive-btn");
   const menu = document.getElementById("gdrive-dropdown");
@@ -84,6 +88,38 @@
     uploadStatus.classList.toggle("is-error", Boolean(isError));
   }
 
+  /** Identifies a file well enough to notice that an upload is being retried. */
+  function uploadKey(file) {
+    return JSON.stringify([songId, category, file.name, file.size, file.lastModified]);
+  }
+
+  function loadTickets() {
+    try {
+      const saved = JSON.parse(global.localStorage.getItem(TICKETS_KEY));
+      return Array.isArray(saved) ? saved.filter(Array.isArray) : [];
+    } catch (_) {
+      return []; // Storage blocked or damaged: a retry just starts over.
+    }
+  }
+
+  function recallTicket(key) {
+    const entry = loadTickets().find(function (e) { return e[0] === key; });
+    return entry ? String(entry[1]) : "";
+  }
+
+  /**
+   * Keeps the ticket of an unfinished upload, so that picking the file again,
+   * even after closing the page, continues it instead of storing a second copy.
+   * An empty ticket forgets the upload.
+   */
+  function rememberTicket(key, ticket) {
+    const others = loadTickets().filter(function (e) { return e[0] !== key; });
+    if (ticket) others.push([key, ticket]);
+    try {
+      global.localStorage.setItem(TICKETS_KEY, JSON.stringify(others.slice(-MAX_TICKETS)));
+    } catch (_) { /* Storage blocked: uploading still works. */ }
+  }
+
   /**
    * Sends the content to Google, reporting progress. Uses XMLHttpRequest because
    * fetch cannot tell how much of a request was sent. Always resolves: the file
@@ -91,6 +127,8 @@
    * was not allowed to read Google's reply, so finish() has the last word.
    */
   function sendContent(session, file) {
+    // No address means Google already has the file from an earlier attempt.
+    if (!session.uploadUrl) return Promise.resolve();
     return new Promise(function (resolve) {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", session.uploadUrl);
@@ -121,9 +159,18 @@
 
   /** Uploads the file and resolves to the server's reply with the new link. */
   function send(file) {
-    return Shell.api("POST", uploadsURL, { category: category, name: file.name, type: file.type, size: file.size })
+    const key = uploadKey(file);
+    const request = {
+      category: category, name: file.name, type: file.type, size: file.size, ticket: recallTicket(key)
+    };
+    return Shell.api("POST", uploadsURL, request)
       .then(function (session) {
+        rememberTicket(key, session.ticket);
         return sendContent(session, file).then(function () { return finish(session.ticket, 3); });
+      })
+      .then(function (body) {
+        rememberTicket(key, "");
+        return body;
       });
   }
 
