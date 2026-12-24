@@ -17,8 +17,8 @@ func TestIndexPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Repertório</title>`,
 		`<link rel="stylesheet" href="/styles.css">`,
-		`icon-plus`,
-		`icon-chevron-down`,
+		`fa-plus`,
+		`fa-chevron-down`,
 		`id="repertoire-meta"`,
 		`id="song-composer"`,
 		`id="composer-trigger"`,
@@ -46,8 +46,8 @@ func TestIndexPage(t *testing.T) {
 			t.Errorf("IndexPage(pt-BR) missing %q", want)
 		}
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("IndexPage should use inline SVG icons instead of Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("IndexPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.IndexPage("en"))
@@ -66,8 +66,8 @@ func TestDetailsPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Detalhes — Repertório</title>`,
 		`<a href="/" class="back-link"`,
-		`icon-trash`,
-		`icon-gdrive`,
+		`fa-trash-can`,
+		`fa-google-drive`,
 		`id="save-status"`,
 		`id="save-details-btn"`,
 		`id="details-form"`,
@@ -104,8 +104,8 @@ func TestDetailsPage(t *testing.T) {
 	if strings.Contains(ptHTML, "index.html") {
 		t.Errorf("DetailsPage should link to clean route '/', not index.html")
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("DetailsPage should use inline SVG icons instead of Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("DetailsPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.DetailsPage("en"))
