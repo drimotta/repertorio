@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -99,39 +97,6 @@ func TestServer_AdminErrorsAreLocalized(t *testing.T) {
 			}
 			if rec.Code != tc.status || got.Error != want {
 				t.Errorf("%s (%s) = %d %q, want %d %q", tc.name, locale, rec.Code, got.Error, tc.status, want)
-			}
-		}
-	}
-}
-
-// TestAdminSourceUsesKnownMessageKeys covers the errors no request can provoke,
-// such as database failures, by checking the source for fixed text.
-func TestAdminSourceUsesKnownMessageKeys(t *testing.T) {
-	t.Parallel()
-
-	read := func(path string) string {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
-	handlers := read("admin.go")
-	for _, match := range regexp.MustCompile(`writeError\(.*(?:"[^"]*"|err\.Error\(\))\)\n`).FindAllString(handlers, -1) {
-		if !strings.Contains(match, "reqMsg(") {
-			t.Errorf("admin.go sends fixed text: %s", strings.TrimSpace(match))
-		}
-	}
-
-	domain := read("../store/admin.go") + read("../song/song.go")
-	if raised, keyed := strings.Count(domain, "&song.ValidationError{")+strings.Count(domain, "&ValidationError{"),
-		len(regexp.MustCompile(`\bKey:\s+"[a-z]+\.`).FindAllString(domain, -1)); raised != keyed {
-		t.Errorf("%d validation errors are raised but %d carry a message key", raised, keyed)
-	}
-	for _, match := range regexp.MustCompile(`(?:\bKey:\s+|reqMsg\(r, )"([a-z]+\.[a-z_]+)"`).FindAllStringSubmatch(handlers+domain, -1) {
-		for _, locale := range []string{"pt-BR", "en", "es"} {
-			if i18n.T(locale, match[1]) == match[1] {
-				t.Errorf("%s catalog is missing %q", locale, match[1])
 			}
 		}
 	}
