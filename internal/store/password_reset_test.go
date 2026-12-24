@@ -59,12 +59,12 @@ func TestSQLiteStore_PasswordResetLifecycle(t *testing.T) {
 	}
 
 	// Completing reset updates password, consumes token, and revokes existing sessions.
-	if err := st.CompletePasswordReset(ctx, token2, "new-strong-password"); err != nil {
+	if err := st.CompletePasswordReset(ctx, token2, "N3w!Password"); err != nil {
 		t.Fatalf("CompletePasswordReset failed: %v", err)
 	}
 
 	// Token cannot be reused.
-	if err := st.CompletePasswordReset(ctx, token2, "another-password"); !errors.Is(err, store.ErrInvalidResetToken) {
+	if err := st.CompletePasswordReset(ctx, token2, "An0ther!Pass"); !errors.Is(err, store.ErrInvalidResetToken) {
 		t.Fatalf("reused token err = %v, want ErrInvalidResetToken", err)
 	}
 
@@ -72,7 +72,7 @@ func TestSQLiteStore_PasswordResetLifecycle(t *testing.T) {
 	if _, err := st.AuthenticateUser(ctx, "alice@example.com", "old-password"); err == nil {
 		t.Fatalf("expected old password to fail after reset")
 	}
-	if _, err := st.AuthenticateUser(ctx, "alice@example.com", "new-strong-password"); err != nil {
+	if _, err := st.AuthenticateUser(ctx, "alice@example.com", "N3w!Password"); err != nil {
 		t.Fatalf("expected new password to succeed after reset: %v", err)
 	}
 

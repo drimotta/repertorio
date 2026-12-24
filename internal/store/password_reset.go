@@ -127,10 +127,14 @@ func (s *SQLiteStore) ValidatePasswordResetToken(ctx context.Context, token stri
 
 // CompletePasswordReset atomically validates token, updates the active user's
 // password hash and updated_at timestamp, marks the token as used, revokes
-// all active sessions for that user, and cancels a pending email change.
+// all active sessions for that user, and cancels a pending email change. A weak
+// password returns auth.ErrWeakPassword and leaves the token usable.
 func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassword string) error {
 	if strings.TrimSpace(token) == "" {
 		return ErrInvalidResetToken
+	}
+	if err := auth.ValidatePassword(newPassword); err != nil {
+		return err
 	}
 	hash, err := auth.HashPassword(newPassword)
 	if err != nil {

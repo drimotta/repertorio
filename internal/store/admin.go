@@ -232,8 +232,19 @@ func (s *SQLiteStore) adminGetUserByID(ctx context.Context, id string) (AdminUse
 	return u, nil
 }
 
-// errInvalidPassword is returned for passwords that cannot be hashed.
+// errInvalidPassword is returned when an admin leaves out a needed password.
 var errInvalidPassword = &song.ValidationError{Field: "password", Key: "admin.err_password_invalid", Message: "Senha inválida."}
+
+// checkAdminPassword applies the sign-up rules to a password set by an admin.
+func checkAdminPassword(password string) error {
+	if strings.TrimSpace(password) == "" {
+		return errInvalidPassword
+	}
+	if err := auth.ValidatePassword(password); err != nil {
+		return &song.ValidationError{Field: "password", Key: "signup.password_weak", Message: "A senha deve ter pelo menos 8 caracteres e incluir maiúscula, minúscula, número e símbolo."}
+	}
+	return nil
+}
 
 // validateAdminUser checks the normalized fields shared by the admin create
 // and update forms.
@@ -255,8 +266,8 @@ func (s *SQLiteStore) AdminCreateUser(ctx context.Context, in AdminUserCreateInp
 	if err := validateAdminUser(strings.TrimSpace(in.Email), strings.TrimSpace(in.Name)); err != nil {
 		return AdminUser{}, err
 	}
-	if strings.TrimSpace(in.Password) == "" {
-		return AdminUser{}, errInvalidPassword
+	if err := checkAdminPassword(in.Password); err != nil {
+		return AdminUser{}, err
 	}
 	u, err := s.createUser(ctx, in.Email, in.Phone, in.Name, in.Password, in.IsAdmin)
 	if err != nil {
@@ -291,9 +302,12 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 
 	hash := ""
 	if strings.TrimSpace(in.Password) != "" {
+		if err := checkAdminPassword(in.Password); err != nil {
+			return AdminUser{}, err
+		}
 		var err error
 		if hash, err = auth.HashPassword(in.Password); err != nil {
-			return AdminUser{}, errInvalidPassword
+			return AdminUser{}, err
 		}
 	}
 

@@ -20,8 +20,7 @@ import (
 )
 
 const (
-	minResetPasswordLen = 8
-	resetRateMaxReqs    = 5
+	resetRateMaxReqs = 5
 )
 
 // PasswordResetRepository defines the persistence operations required by the
@@ -103,12 +102,12 @@ func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", i18n.T(locale, "http.bad_request"))
 		return
 	}
-	if len(payload.Password) < minResetPasswordLen {
-		writeError(w, http.StatusBadRequest, "password", i18n.T(locale, "recovery.password_too_short"))
-		return
-	}
 
 	if err := s.resetRepo.CompletePasswordReset(r.Context(), payload.Token, payload.Password); err != nil {
+		if errors.Is(err, auth.ErrWeakPassword) {
+			writeError(w, http.StatusBadRequest, "password", i18n.T(locale, "signup.password_weak"))
+			return
+		}
 		if errors.Is(err, store.ErrInvalidResetToken) {
 			writeError(w, http.StatusBadRequest, "token", i18n.T(locale, "recovery.invalid_token"))
 			return

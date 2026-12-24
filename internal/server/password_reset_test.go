@@ -125,7 +125,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 3. Valid reset completes with 200 OK.
 	resetRec := httptest.NewRecorder()
 	h.ServeHTTP(resetRec, httptest.NewRequest(http.MethodPost, "/api/auth/reset-password",
-		bytes.NewBufferString(`{"token":"`+token+`","password":"new-password-456"}`)))
+		bytes.NewBufferString(`{"token":"`+token+`","password":"N3w!Password"}`)))
 	if resetRec.Code != http.StatusOK {
 		t.Fatalf("valid password reset = %d, want 200 (%s)", resetRec.Code, resetRec.Body.String())
 	}
@@ -133,7 +133,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 4. Reusing the token fails with 400.
 	reuseRec := httptest.NewRecorder()
 	h.ServeHTTP(reuseRec, httptest.NewRequest(http.MethodPost, "/api/auth/reset-password",
-		bytes.NewBufferString(`{"token":"`+token+`","password":"another-password-789"}`)))
+		bytes.NewBufferString(`{"token":"`+token+`","password":"An0ther!Pass"}`)))
 	if reuseRec.Code != http.StatusBadRequest {
 		t.Fatalf("reused token reset = %d, want 400", reuseRec.Code)
 	}
@@ -141,7 +141,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 5. User can log in with the new password.
 	loginRec := httptest.NewRecorder()
 	h.ServeHTTP(loginRec, httptest.NewRequest(http.MethodPost, "/api/auth/login",
-		bytes.NewBufferString(`{"email":"alice@example.com","password":"new-password-456"}`)))
+		bytes.NewBufferString(`{"email":"alice@example.com","password":"N3w!Password"}`)))
 	if loginRec.Code != http.StatusOK {
 		t.Fatalf("login with new password = %d, want 200 (%s)", loginRec.Code, loginRec.Body.String())
 	}

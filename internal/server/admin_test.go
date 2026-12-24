@@ -154,7 +154,7 @@ func TestServer_AdminCRUDFlows(t *testing.T) {
 		"name":     "Joao",
 		"email":    "joao@example.com",
 		"phone":    "+55 11 98888-7777",
-		"password": "secret",
+		"password": "S3cret!Pass",
 		"isAdmin":  false,
 	})
 	if rec.Code != http.StatusCreated {
