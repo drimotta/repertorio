@@ -25,8 +25,9 @@ func TestPhoneStyles(t *testing.T) {
 	t.Parallel()
 	for name, wants := range map[string][]string{
 		// Safari zooms into any focused field whose text is under 16px.
-		"shell.css": {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
-		"admin.css": {"font-size: 16px", ".member-row"},
+		"styles.css": {"font-size: 16px", "touch-action: none", ".details-row--meta"},
+		"shell.css":  {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
+		"admin.css":  {"font-size: 16px", ".member-row"},
 	} {
 		rules := mobileRules(t, name)
 		for _, want := range wants {
@@ -34,6 +35,10 @@ func TestPhoneStyles(t *testing.T) {
 				t.Errorf("%s has no %q for phones", name, want)
 			}
 		}
+	}
+	// A plain 1fr column grows with a long link name and widens the whole page.
+	if strings.Contains(mobileRules(t, "styles.css"), "columns: 1fr;") {
+		t.Error("one-column grids need minmax(0, 1fr) so that long names cannot widen the page")
 	}
 	// The drawer always has room for its labels, however the desktop sidebar was left.
 	if !strings.Contains(readWebAsset(t, "shell.css"), "@media (min-width: 761px) {\n  .app-shell.is-collapsed") {
