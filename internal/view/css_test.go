@@ -35,3 +35,28 @@ func TestHiddenElementsShareOneRule(t *testing.T) {
 		}
 	}
 }
+
+// TestRepeatedColorsAreTokens checks that a color used more than once is a token
+// in :root, so that it can be reused by name and changed in one place.
+func TestRepeatedColorsAreTokens(t *testing.T) {
+	t.Parallel()
+	root := regexp.MustCompile(`(?s):root \{.*?\n\}`)
+	color := regexp.MustCompile(`#[0-9A-Fa-f]{3,8}\b|rgba\([^)]*\)`)
+	tokens := map[string]bool{}
+	for _, value := range color.FindAllString(root.FindString(readCSS(t, "styles.css")), -1) {
+		tokens[strings.ToUpper(value)] = true
+	}
+	uses := map[string]int{}
+	for _, name := range ownStylesheets {
+		for _, value := range color.FindAllString(root.ReplaceAllString(readCSS(t, name), ""), -1) {
+			uses[strings.ToUpper(value)]++
+		}
+	}
+	for value, count := range uses {
+		if tokens[value] {
+			t.Errorf("%s has a token but is written out %d times", value, count)
+		} else if count > 1 {
+			t.Errorf("%s is written out %d times without a token", value, count)
+		}
+	}
+}
