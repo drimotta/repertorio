@@ -75,3 +75,12 @@ func TestSettingsTextFollowsLanguageSwitch(t *testing.T) {
 		}
 	}
 }
+
+// TestConfirmedEmailFormIsHidden guards against .login-fields, which sets a
+// display value, keeping the form on screen after confirm-email.js hides it.
+func TestConfirmedEmailFormIsHidden(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readWebAsset(t, "styles.css"), ".login-fields[hidden] {\n  display: none;") {
+		t.Error("styles.css does not hide .login-fields[hidden]")
+	}
+}

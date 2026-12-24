@@ -1405,6 +1405,10 @@ a.link-name:hover {
   gap: 16px;
 }
 
+.login-fields[hidden] {
+  display: none;
+}
+
 .login-input {
   border: 1.5px solid var(--line-grid);
   border-radius: 12px;
