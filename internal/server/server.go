@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -147,7 +148,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/songs/{id}", s.requireSongAccess(s.handleDeleteSong))
 
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
-	mux.HandleFunc("GET /details", s.handleDetailsPage)
+	mux.HandleFunc("GET /details/{id}", s.handleDetailsPage)
+	mux.HandleFunc("GET /details", handleLegacyDetails)
 	mux.HandleFunc("GET /band", s.handleBandPage)
 	mux.HandleFunc("GET /projects", s.handleProjectsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
@@ -200,7 +202,18 @@ func (s *Server) handleIndexPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r)))
+	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r), r.PathValue("id")))
+}
+
+// handleLegacyDetails keeps links shared while songs were addressed as
+// /details?id=... working.
+func handleLegacyDetails(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Redirect(w, r, "/", http.StatusMovedPermanently)
+		return
+	}
+	http.Redirect(w, r, "/details/"+url.PathEscape(id), http.StatusMovedPermanently)
 }
 
 func (s *Server) handleBandPage(w http.ResponseWriter, r *http.Request) {

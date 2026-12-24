@@ -882,7 +882,7 @@
 
       const detailsLink = document.createElement("a");
       detailsLink.className = "details-link";
-      detailsLink.href = "/details?id=" + encodeURIComponent(song.id);
+      detailsLink.href = "/details/" + encodeURIComponent(song.id);
       detailsLink.title = t("list.open_details");
       detailsLink.setAttribute("aria-label", t("list.details_of", { name: song.name }));
       detailsLink.appendChild(global.RepertorioShell.icon("fa-solid fa-arrow-up-right-from-square"));

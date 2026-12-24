@@ -10,7 +10,7 @@
   const t = global.RepertorioI18n.t;
 
   const params = new URLSearchParams(global.location.search);
-  const songId = params.get("id") || "";
+  const songId = document.getElementById("details-form").dataset.songId;
 
   const wrap = document.querySelector(".gdrive-menu-wrap");
   const menuBtn = document.getElementById("gdrive-btn");

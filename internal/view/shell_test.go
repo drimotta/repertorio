@@ -21,7 +21,7 @@ func TestAppShellPages(t *testing.T) {
 		active string
 	}{
 		"index":    {view.IndexPage("en"), `href="/" class="nav-item is-active" aria-current="page"`},
-		"details":  {view.DetailsPage("en"), `href="/" class="nav-item is-active"`},
+		"details":  {view.DetailsPage("en", "abc-1"), `href="/" class="nav-item is-active"`},
 		"band":     {view.BandPage("en"), `href="/band" class="nav-item is-active" aria-current="page"`},
 		"projects": {view.ProjectsPage("en"), `href="/projects" class="nav-item is-active" aria-current="page"`},
 	} {

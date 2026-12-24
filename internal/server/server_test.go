@@ -60,7 +60,7 @@ func TestServer_CleanPageRoutes(t *testing.T) {
 			wants:  []string{`<html lang="es">`, `Añadir canción...`},
 		},
 		{
-			path:  "/details",
+			path:  "/details/abc-1",
 			wants: []string{`id="details-form"`, `href="/"`},
 		},
 		{
