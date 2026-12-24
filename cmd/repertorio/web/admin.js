@@ -6,6 +6,8 @@
 (function (global, document) {
   "use strict";
 
+  const t = global.RepertorioI18n.t;
+
   const state = {
     section: "overview",
     me: null,
@@ -418,6 +420,10 @@
     await refreshBandMembersList();
   }
 
+  /**
+   * Reloads the members dialog of the active band: the users still available
+   * to add, and one row per current member with its translated role.
+   */
   async function refreshBandMembersList() {
     const band = state.activeBandForMembers;
     if (!band) return;
@@ -446,10 +452,10 @@
       }
       listEl.innerHTML = members.map(function (m) {
         const nextRole = m.role === "owner" ? "member" : "owner";
-        const toggleLabel = m.role === "owner" ? "Tornar membro" : "Tornar owner";
+        const toggleLabel = t(m.role === "owner" ? "admin.make_member" : "admin.make_owner");
         const badge = m.role === "owner"
-          ? '<span class="badge badge-admin">Owner</span>'
-          : '<span class="badge badge-user">Membro</span>';
+          ? '<span class="badge badge-admin">' + escapeHTML(t("admin.owner")) + '</span>'
+          : '<span class="badge badge-user">' + escapeHTML(t("admin.member")) + '</span>';
         return (
           '<div class="member-row">' +
             '<div>' +
@@ -457,7 +463,7 @@
               '<div class="mini-row-sub">' + escapeHTML(m.userEmail) + '</div>' +
             '</div>' +
             '<div class="member-actions">' +
-              '<button type="button" class="btn btn-outline btn-sm" data-toggle-member-role="' + escapeHTML(m.userId) + '" data-next-role="' + nextRole + '">' + toggleLabel + '</button>' +
+              '<button type="button" class="btn btn-outline btn-sm" data-toggle-member-role="' + escapeHTML(m.userId) + '" data-next-role="' + nextRole + '">' + escapeHTML(toggleLabel) + '</button>' +
               '<button type="button" class="icon-btn is-danger" data-remove-member="' + escapeHTML(m.userId) + '" title="Remover membro">' +
                 '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>' +
               '</button>' +
@@ -719,7 +725,7 @@
         const role = toggleBtn.dataset.nextRole;
         try {
           await api("PUT", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members/" + encodeURIComponent(userId), { role: role });
-          showToast("Papel atualizado.");
+          showToast(t("admin.role_updated"));
           await refreshBandMembersList();
         } catch (err) {
           document.getElementById("form-members-error").textContent = err.message;
