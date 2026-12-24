@@ -950,6 +950,9 @@ body {
 }
 
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.85rem;
   color: var(--ink-muted);
   text-decoration: none;
@@ -1366,48 +1369,49 @@ body {
 }
 
 /* ==========================================================================
-   Inline SVG Icon Proportions
+   Font Awesome Icon Proportions
    ========================================================================== */
 
 .icon {
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
+  font-size: 0.95rem;
 }
 
 .composer-idle-plus .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  font-size: 1.25rem;
 }
 
 .composer-submit .icon {
-  width: 1rem;
-  height: 1rem;
+  font-size: 1rem;
 }
 
 .key-caret .icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  font-size: 0.85rem;
 }
 
 .delete-button .icon {
-  width: 0.95rem;
-  height: 0.95rem;
+  font-size: 0.95rem;
 }
 
 .drag-handle .icon {
-  width: 0.9rem;
-  height: 0.9rem;
+  font-size: 0.9rem;
 }
 
 .gdrive-button .icon {
-  width: 1.05rem;
-  height: 1.05rem;
+  font-size: 1.05rem;
 }
 
 .gdrive-item .icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  font-size: 0.85rem;
+}
+
+.back-link .icon,
+.streaming-open .icon,
+.details-link .icon,
+.sort-indicator .icon {
+  font-size: 0.8rem;
 }
 
 /* Invite-only sign-up form (single details-card box) */

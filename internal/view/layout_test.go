@@ -44,6 +44,7 @@ func TestLayout(t *testing.T) {
 		`<meta charset="UTF-8">`,
 		`<meta name="viewport" content="width=device-width, initial-scale=1.0">`,
 		`<title>Test — Repertoire</title>`,
+		`<link rel="stylesheet" href="/fontawesome.css?v=deadbeef1234">`,
 		`<link rel="stylesheet" href="/styles.css?v=deadbeef1234">`,
 		`<main id="probe">hello</main>`,
 		`<script defer src="/i18n.js?v=deadbeef1234"></script>`,
@@ -54,8 +55,8 @@ func TestLayout(t *testing.T) {
 			t.Errorf("Layout output missing %q\nfull output:\n%s", want, html)
 		}
 	}
-	if strings.Contains(html, "font-awesome") {
-		t.Errorf("Layout should not load Font Awesome CDN\nfull output:\n%s", html)
+	if strings.Contains(html, "//cdnjs.") {
+		t.Errorf("Layout should serve Font Awesome itself, not from a CDN\nfull output:\n%s", html)
 	}
 }
 
@@ -67,28 +68,25 @@ func TestIcons(t *testing.T) {
 		component templ.Component
 		wantClass string
 	}{
-		{"IconPlus", view.IconPlus(), "icon-plus"},
-		{"IconChevronDown", view.IconChevronDown(), "icon-chevron-down"},
-		{"IconTrash", view.IconTrash(), "icon-trash"},
-		{"IconGoogleDrive", view.IconGoogleDrive(), "icon-gdrive"},
-		{"IconArrowUp", view.IconArrowUp(), "icon-arrow-up"},
+		{"IconPlus", view.IconPlus(), "fa-solid fa-plus"},
+		{"IconChevronDown", view.IconChevronDown(), "fa-solid fa-chevron-down"},
+		{"IconTrash", view.IconTrash(), "fa-regular fa-trash-can"},
+		{"IconGoogleDrive", view.IconGoogleDrive(), "fa-brands fa-google-drive"},
+		{"IconArrowUp", view.IconArrowUp(), "fa-solid fa-arrow-up"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			out := renderComponent(t, tc.component)
-			if !strings.Contains(out, "<svg") {
-				t.Errorf("%s should render an inline SVG icon\ngot: %s", tc.name, out)
-			}
 			if !strings.Contains(out, tc.wantClass) {
 				t.Errorf("%s output missing class %q\ngot: %s", tc.name, tc.wantClass, out)
 			}
 			if !strings.Contains(out, `aria-hidden="true"`) {
 				t.Errorf("%s output missing aria-hidden=\"true\"\ngot: %s", tc.name, out)
 			}
-			if strings.Contains(out, "fa-") {
-				t.Errorf("%s should not use Font Awesome classes\ngot: %s", tc.name, out)
+			if strings.Contains(out, "<svg") {
+				t.Errorf("%s should use the icon font, not inline SVG\ngot: %s", tc.name, out)
 			}
 		})
 	}

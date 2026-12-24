@@ -141,14 +141,20 @@ templ adminOverviewSection(locale string) {
 			<div class="panel-card">
 				<div class="panel-card-header">
 					<h2 class="panel-card-title" data-i18n="admin.recent_users">{ i18n.T(locale, "admin.recent_users") }</h2>
-					<button type="button" class="btn btn-ghost btn-sm" data-jump="users" data-i18n="admin.view_all">{ i18n.T(locale, "admin.view_all") }</button>
+					<button type="button" class="btn btn-ghost btn-sm" data-jump="users">
+						<span data-i18n="admin.view_all">{ i18n.T(locale, "admin.view_all") }</span>
+						@IconArrowRight()
+					</button>
 				</div>
 				<div id="overview-recent-users" class="mini-list"></div>
 			</div>
 			<div class="panel-card">
 				<div class="panel-card-header">
 					<h2 class="panel-card-title" data-i18n="admin.recent_bands">{ i18n.T(locale, "admin.recent_bands") }</h2>
-					<button type="button" class="btn btn-ghost btn-sm" data-jump="bands" data-i18n="admin.view_all_f">{ i18n.T(locale, "admin.view_all_f") }</button>
+					<button type="button" class="btn btn-ghost btn-sm" data-jump="bands">
+						<span data-i18n="admin.view_all_f">{ i18n.T(locale, "admin.view_all_f") }</span>
+						@IconArrowRight()
+					</button>
 				</div>
 				<div id="overview-recent-bands" class="mini-list"></div>
 			</div>

@@ -146,7 +146,9 @@ templ sortColumnHeader(locale, cellClass, sortKey, ariaKey, i18nKey, initialSort
 	<div class={ "table-cell", cellClass } role="columnheader" aria-sort={ initialSort }>
 		<button type="button" class="sort-button" data-sort={ sortKey } aria-label={ i18n.T(locale, ariaKey) }>
 			<span data-i18n={ i18nKey }>{ i18n.T(locale, i18nKey) }</span>
-			<span class="sort-indicator" aria-hidden="true">▾</span>
+			<span class="sort-indicator" aria-hidden="true">
+				@IconCaretDown()
+			</span>
 		</button>
 	</div>
 }

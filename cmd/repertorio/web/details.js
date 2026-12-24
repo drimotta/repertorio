@@ -102,7 +102,8 @@
       del.type = "button";
       del.className = "delete-button";
       del.title = "Remover anexo";
-      del.textContent = "×";
+      del.setAttribute("aria-label", del.title + ": " + link.textContent);
+      del.appendChild(global.RepertorioShell.icon("fa-solid fa-xmark"));
       del.addEventListener("click", function () {
         attachments.splice(idx, 1);
         renderAttachments();
