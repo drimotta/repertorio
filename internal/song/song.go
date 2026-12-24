@@ -122,8 +122,7 @@ var MusicalKeys = []KeyEntry{
 	{Value: "Bm", Label: "Si menor", Group: "Menores"},
 }
 
-// SeedSongs provides the default sample repertoire used for initial seeding
-// and the "Restaurar exemplo" action.
+// SeedSongs provides the sample repertoire inserted into an empty database.
 var SeedSongs = []Song{
 	{ID: "seed-1", Name: "Caos Honesto", Duration: "04:20", Key: "Em", Position: 0},
 	{ID: "seed-2", Name: "Céu Azul", Duration: "03:19", Key: "A", Position: 1},

@@ -374,8 +374,8 @@ func (s *SQLiteStore) ExpireInvite(ctx context.Context, token string) error {
 //
 // Membership is checked before burning the token so an accidental click by an
 // existing band mate leaves the invite usable for the intended recipient.
-// Someone removed earlier has their soft-deleted membership revived, always as
-// a regular member even if they used to be an owner.
+// Someone removed earlier gets a new membership, always as a regular member;
+// the record of their previous one is left untouched.
 func (s *SQLiteStore) AcceptBandInviteForUser(ctx context.Context, token, userID, stageName, instrument string) (auth.Band, error) {
 	inv, err := s.GetInvite(ctx, token)
 	if err != nil {
@@ -406,13 +406,10 @@ func (s *SQLiteStore) AcceptBandInviteForUser(ctx context.Context, token, userID
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
 		VALUES (?, ?, 'member', ?, ?, ?, ?)
-		ON CONFLICT(user_id, band_id) DO UPDATE SET
-			role = excluded.role,
-			stage_name = excluded.stage_name,
-			instrument = excluded.instrument,
-			updated_at = excluded.updated_at,
-			deleted_at = NULL
 	`, userID, inv.BandID, normStage, normInst, now, now); err != nil {
+		if isUniqueConstraintErr(err) {
+			return auth.Band{}, ErrAlreadyBandMember
+		}
 		return auth.Band{}, fmt.Errorf("insert band member from invite: %w", err)
 	}
 

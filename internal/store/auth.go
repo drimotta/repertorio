@@ -277,7 +277,7 @@ func (s *SQLiteStore) ListBandsForUser(ctx context.Context, userID string) ([]au
 }
 
 // AddBandMemberByEmail attaches an existing active user (found by email) to an
-// active bandID, reviving a previously soft-deleted membership if present.
+// active bandID, starting a new membership if an earlier one ended.
 func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, role string) error {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	if role != "owner" && role != "member" {
@@ -302,10 +302,9 @@ func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, r
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
 		VALUES (?, ?, ?, ?, ?, NULL)
-		ON CONFLICT(user_id, band_id) DO UPDATE SET
+		ON CONFLICT(user_id, band_id) WHERE deleted_at IS NULL DO UPDATE SET
 			role = excluded.role,
-			updated_at = excluded.updated_at,
-			deleted_at = NULL
+			updated_at = excluded.updated_at
 	`, userID, bandID, role, now, now); err != nil {
 		return fmt.Errorf("add band member: %w", err)
 	}

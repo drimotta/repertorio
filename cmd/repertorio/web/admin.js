@@ -423,7 +423,8 @@
     if (!band) return;
     try {
       const data = await api("GET", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members");
-      const members = data.members || [];
+      // The API also returns ended memberships, one per past stay in the band.
+      const members = (data.members || []).filter(function (m) { return !m.deletedAt; });
       const memberIds = new Set(members.map(function (m) { return m.userId; }));
 
       const sel = document.getElementById("member-user-select");
