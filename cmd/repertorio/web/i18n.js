@@ -283,7 +283,7 @@
       "join.have_account": "Já tem conta? Entre para aceitar o convite",
       "nav.projects": "Projetos",
       "nav.settings": "Configurações",
-      "settings.subtitle": "Seus dados de conta, valem para todas as suas bandas.",
+      "settings.subtitle": "Os dados da sua conta, usados em todas as suas bandas.",
       "settings.profile": "Perfil",
       "settings.save_profile": "Salvar perfil",
       "settings.profile_saved": "Perfil salvo.",
