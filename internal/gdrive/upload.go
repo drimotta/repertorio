@@ -131,6 +131,12 @@ func (c *Client) sendFile(ctx context.Context, session string, file Upload) (Upl
 	req.Header.Set("Content-Type", file.ContentType)
 	res, err := c.http.Do(req)
 	if err != nil {
+		// Callers log this error; the upload address in it works as a password
+		// for the session, so keep only the cause.
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
 		return Uploaded{}, fmt.Errorf("gdrive: send file: %w", err)
 	}
 	defer res.Body.Close()

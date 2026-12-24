@@ -48,6 +48,8 @@ type Server struct {
 	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
 	linkRepo      LinkRepository
+	connRepo      GoogleConnectionRepository
+	drive         *driveIntegration
 	mailer        mailer.Sender
 	baseURL       string
 	resetLimiter  *resetRateLimiter
@@ -88,6 +90,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if lr, ok := repo.(LinkRepository); ok {
 		s.linkRepo = lr
+	}
+	if cr, ok := repo.(GoogleConnectionRepository); ok {
+		s.connRepo = cr
 	}
 	return s
 }
@@ -156,6 +161,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerBandRoutes(mux)
 	s.registerProjectRoutes(mux)
 	s.registerLinkRoutes(mux)
+	s.registerDriveRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {

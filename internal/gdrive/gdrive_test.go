@@ -189,6 +189,21 @@ func TestClient_UploadFailures(t *testing.T) {
 	}
 }
 
+// TestClient_UploadErrorHidesSession checks that a failed transfer does not leak
+// the upload address, which grants write access on its own.
+func TestClient_UploadErrorHidesSession(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+
+	_, err := c.Upload(context.Background(), token, gdrive.Upload{
+		Name: "a.mp3", ContentType: "audio/mpeg", Size: 50, Body: strings.NewReader("short"),
+	})
+	if err == nil || strings.Contains(err.Error(), "/session/") {
+		t.Errorf("err = %v, want a failure without the upload address", err)
+	}
+}
+
 func TestClient_Revoke(t *testing.T) {
 	t.Parallel()
 	c, google := newClient(t)
