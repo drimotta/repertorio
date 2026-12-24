@@ -16,27 +16,29 @@ import (
 // Song represents a single entry in a band's musical repertoire, including
 // lifecycle audit timestamps in unix seconds (DeletedAt is 0 while active).
 type Song struct {
-	ID        string `json:"id"`
-	BandID    string `json:"bandId"`
-	Name      string `json:"name"`
-	Duration  string `json:"duration"`
-	Key       string `json:"key"`
-	Position  int    `json:"position"`
-	CreatedAt int64  `json:"createdAt,omitempty"`
-	UpdatedAt int64  `json:"updatedAt,omitempty"`
-	DeletedAt int64  `json:"deletedAt,omitempty"`
+	ID       string `json:"id"`
+	BandID   string `json:"bandId"`
+	Name     string `json:"name"`
+	Duration string `json:"duration"`
+	Key      string `json:"key"`
+	Position int    `json:"position"`
+	// StreamingURL is what the listing's play icon opens. It is stored as typed,
+	// so check the scheme before linking to it.
+	StreamingURL string `json:"streamingUrl,omitempty"`
+	CreatedAt    int64  `json:"createdAt,omitempty"`
+	UpdatedAt    int64  `json:"updatedAt,omitempty"`
+	DeletedAt    int64  `json:"deletedAt,omitempty"`
 }
 
 // Details holds the extended metadata shown on the song details page.
 type Details struct {
 	Song
-	IsCover      bool   `json:"isCover"`
-	CoverArtist  string `json:"coverArtist"`
-	BPM          string `json:"bpm"`
-	Tuning       string `json:"tuning"`
-	StreamingURL string `json:"streamingUrl"`
-	Lyrics       string `json:"lyrics"`
-	Notes        string `json:"notes"`
+	IsCover     bool   `json:"isCover"`
+	CoverArtist string `json:"coverArtist"`
+	BPM         string `json:"bpm"`
+	Tuning      string `json:"tuning"`
+	Lyrics      string `json:"lyrics"`
+	Notes       string `json:"notes"`
 }
 
 // CreateInput holds raw user-supplied fields for creating a new song.

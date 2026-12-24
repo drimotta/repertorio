@@ -111,14 +111,16 @@ func TestSQLiteStore_Details(t *testing.T) {
 	}
 
 	updated, err := s.UpdateDetails(ctx, created.ID, song.Details{
-		Song:         song.Song{Name: "Cerveja", Duration: "3:45", Key: "f#m"},
-		IsCover:      true,
-		CoverArtist:  "Leandro & Leonardo",
-		BPM:          "118",
-		Tuning:       "Drop F#",
-		StreamingURL: "https://open.spotify.com/track/example",
-		Lyrics:       "Letra de exemplo...",
-		Notes:        "Entrar com violão",
+		Song: song.Song{
+			Name: "Cerveja", Duration: "3:45", Key: "f#m",
+			StreamingURL: "https://open.spotify.com/track/example",
+		},
+		IsCover:     true,
+		CoverArtist: "Leandro & Leonardo",
+		BPM:         "118",
+		Tuning:      "Drop F#",
+		Lyrics:      "Letra de exemplo...",
+		Notes:       "Entrar com violão",
 	})
 	if err != nil {
 		t.Fatalf("UpdateDetails failed: %v", err)
@@ -136,6 +138,22 @@ func TestSQLiteStore_Details(t *testing.T) {
 	}
 	if fetched.Lyrics != "Letra de exemplo..." || fetched.Notes != "Entrar com violão" {
 		t.Fatalf("unexpected fetched text fields: %+v", fetched)
+	}
+
+	// The listing shows a play icon next to songs with a streaming link, and
+	// must keep it after an inline edit.
+	const wantURL = "https://open.spotify.com/track/example"
+	listed, err := s.ListByBand(ctx, band.ID)
+	if err != nil || len(listed) != 1 || listed[0].StreamingURL != wantURL {
+		t.Errorf("ListByBand = %+v, %v, want one song with its streaming link", listed, err)
+	}
+	all, err := s.List(ctx)
+	if err != nil || len(all) != 1 || all[0].StreamingURL != wantURL {
+		t.Errorf("List = %+v, %v, want one song with its streaming link", all, err)
+	}
+	renamed, err := s.UpdateField(ctx, created.ID, "name", "Cerveja 2")
+	if err != nil || renamed.StreamingURL != wantURL {
+		t.Errorf("UpdateField = %+v, %v, want the streaming link kept", renamed, err)
 	}
 }
 

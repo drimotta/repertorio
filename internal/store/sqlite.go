@@ -190,7 +190,8 @@ func (s *SQLiteStore) seedDemo(ctx context.Context) error {
 // by their stored manual position.
 func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at,
+		       s.streaming_url
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.deleted_at IS NULL AND b.deleted_at IS NULL
@@ -208,7 +209,8 @@ func (s *SQLiteStore) List(ctx context.Context) ([]song.Song, error) {
 // ordered by position.
 func (s *SQLiteStore) ListByBand(ctx context.Context, bandID string) ([]song.Song, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at,
+		       s.streaming_url
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.band_id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
@@ -229,7 +231,7 @@ func scanSongs(rows *sql.Rows) ([]song.Song, error) {
 		var item song.Song
 		if err := rows.Scan(
 			&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key,
-			&item.Position, &item.CreatedAt, &item.UpdatedAt,
+			&item.Position, &item.CreatedAt, &item.UpdatedAt, &item.StreamingURL,
 		); err != nil {
 			return nil, fmt.Errorf("scan song: %w", err)
 		}
@@ -569,13 +571,14 @@ func (s *SQLiteStore) SongBandID(ctx context.Context, id string) (string, error)
 func (s *SQLiteStore) getByID(ctx context.Context, id string) (song.Song, error) {
 	var item song.Song
 	err := s.db.QueryRowContext(ctx, `
-		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at
+		SELECT s.id, s.band_id, s.name, s.duration, s.key_sig, s.position, s.created_at, s.updated_at,
+		       s.streaming_url
 		FROM songs s
 		JOIN bands b ON b.id = s.band_id
 		WHERE s.id = ? AND s.deleted_at IS NULL AND b.deleted_at IS NULL
 	`, id).Scan(
 		&item.ID, &item.BandID, &item.Name, &item.Duration, &item.Key,
-		&item.Position, &item.CreatedAt, &item.UpdatedAt,
+		&item.Position, &item.CreatedAt, &item.UpdatedAt, &item.StreamingURL,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return song.Song{}, ErrNotFound

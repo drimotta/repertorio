@@ -20,6 +20,7 @@ import (
 	"software.drimotta.dev/repertorio/internal/mailer"
 	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
+	"software.drimotta.dev/repertorio/internal/streaming"
 	"software.drimotta.dev/repertorio/internal/view"
 )
 
@@ -340,6 +341,20 @@ func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, created)
 }
 
+// songDetailsResponse is a song's details plus the player for its streaming
+// link, which is null when the link has none.
+type songDetailsResponse struct {
+	song.Details
+	Player *streaming.Player `json:"streamingPlayer"`
+}
+
+// withPlayer adds the player derived from the song's streaming link. It is
+// worked out on every request, never stored, so supporting another service
+// also covers links saved earlier.
+func withPlayer(d song.Details) songDetailsResponse {
+	return songDetailsResponse{Details: d, Player: streaming.PlayerFor(d.StreamingURL)}
+}
+
 func (s *Server) handleGetSongDetails(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	details, err := s.repo.GetDetails(r.Context(), id)
@@ -347,7 +362,7 @@ func (s *Server) handleGetSongDetails(w http.ResponseWriter, r *http.Request) {
 		handleRepoError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, details)
+	writeJSON(w, http.StatusOK, withPlayer(details))
 }
 
 func (s *Server) handleUpdateSongDetails(w http.ResponseWriter, r *http.Request) {
@@ -362,7 +377,7 @@ func (s *Server) handleUpdateSongDetails(w http.ResponseWriter, r *http.Request)
 		handleRepoError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, updated)
+	writeJSON(w, http.StatusOK, withPlayer(updated))
 }
 
 func (s *Server) handleUpdateSongField(w http.ResponseWriter, r *http.Request) {
