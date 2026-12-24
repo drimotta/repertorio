@@ -184,6 +184,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wide screens sort by the table header instead of the menu. */
+.listing-summary {
+  display: contents;
+}
+
+.sort-menu {
+  display: none;
+}
+
 /* ==========================================================================
    Two-State Pill Composer (docs/input-state.jpg)
    ========================================================================== */
@@ -1560,6 +1569,33 @@ a.link-name:hover {
   .page-header {
     flex-direction: column;
     gap: 6px;
+  }
+
+  .listing-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .listing-summary .page-meta {
+    flex: 0 0 auto;
+  }
+
+  .sort-menu {
+    display: block;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    /* Safari zooms into any focused field whose text is under 16px. */
+    font: 700 16px var(--font-body);
+    color: var(--ink-secondary);
+    text-align-last: right;
+    text-overflow: ellipsis;
   }
 
   .login-page {

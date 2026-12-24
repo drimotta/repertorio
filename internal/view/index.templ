@@ -13,13 +13,35 @@ templ IndexPage(locale string) {
 			<!-- Minimal title bar showcasing Engebrechtre display typography and live repertoire metrics -->
 			<header class="page-header">
 				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
-				<p class="page-meta" id="repertoire-meta" aria-live="polite"></p>
+				<div class="listing-summary">
+					<p class="page-meta" id="repertoire-meta" aria-live="polite"></p>
+					@sortMenu(locale)
+				</div>
 			</header>
 			@composerSection(locale)
 			@listingSection(locale)
 		</main>
 		@floatingOverlays(locale)
 	}
+}
+
+// sortMenu renders the choice of song order for phones, which do not show the
+// table header and its sort buttons. Each value is a field and a direction.
+templ sortMenu(locale string) {
+	<select id="sort-menu" class="sort-menu" aria-label={ i18n.T(locale, "sort.label") } data-i18n-label="sort.label">
+		@sortOption(locale, "custom:asc", "sort.custom")
+		@sortOption(locale, "name:asc", "sort.name_asc")
+		@sortOption(locale, "name:desc", "sort.name_desc")
+		@sortOption(locale, "duration:asc", "sort.duration_asc")
+		@sortOption(locale, "duration:desc", "sort.duration_desc")
+		@sortOption(locale, "key:asc", "sort.key_asc")
+		@sortOption(locale, "key:desc", "sort.key_desc")
+	</select>
+}
+
+// sortOption renders one order of sortMenu, translated on the page as well.
+templ sortOption(locale, value, i18nKey string) {
+	<option value={ value } data-i18n={ i18nKey }>{ i18n.T(locale, i18nKey) }</option>
 }
 
 // composerSection renders the two-state pill input bar modeled after

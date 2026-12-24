@@ -377,6 +377,15 @@
       return getSort();
     }
 
+    /**
+     * Shows the songs by field ("custom" is the saved manual order), in the
+     * given direction ("asc" or "desc").
+     */
+    function setSort(field, direction) {
+      sortField = field;
+      sortDirection = direction;
+    }
+
     function getSort() {
       return { field: sortField, direction: sortDirection };
     }
@@ -400,6 +409,7 @@
       remove: remove,
       restore: restore,
       toggleSort: toggleSort,
+      setSort: setSort,
       getSort: getSort,
       getSummary: getSummary
     };

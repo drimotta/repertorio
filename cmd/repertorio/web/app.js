@@ -27,6 +27,7 @@
     composerKeyToggle: document.getElementById("composer-key-toggle"),
     composerFeedback: document.getElementById("composer-feedback"),
     songList: document.getElementById("song-list"),
+    sortMenu: document.getElementById("sort-menu"),
     sortButtons: Array.from(document.querySelectorAll(".sort-button")),
     keyDropdown: document.getElementById("key-dropdown"),
     toast: document.getElementById("toast"),
@@ -867,11 +868,14 @@
      ======================================================================== */
 
   /**
-   * Synchronizes the header sort indicators (aria-sort) with store.getSort().
+   * Synchronizes the sort menu and the header indicators (aria-sort) with
+   * store.getSort().
    * Clears all indicators when the user switches to manual drag order.
    */
   function renderSortHeaders() {
     const sort = store.getSort();
+    // The manual order has a single direction, whatever the last sort used.
+    elements.sortMenu.value = sort.field === "custom" ? "custom:asc" : sort.field + ":" + sort.direction;
     elements.sortButtons.forEach(function (button) {
       const cell = button.closest(".table-cell");
       if (!cell) return;
@@ -1113,6 +1117,13 @@
       store.toggleSort(button.dataset.sort);
       render();
     });
+  });
+
+  // The same orders, chosen from the menu that phones show instead of headers.
+  elements.sortMenu.addEventListener("change", function () {
+    const order = elements.sortMenu.value.split(":");
+    store.setSort(order[0], order[1]);
+    render();
   });
 
   // Delegate inline editing and row deletion inside the listing.
