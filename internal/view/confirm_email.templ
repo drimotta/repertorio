@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// ConfirmEmailPage asks the owner of a new email address to confirm it. An empty
+// address means the link is not valid and renders a notice instead of the form.
+templ ConfirmEmailPage(locale, token, address string) {
+	@Layout(locale, i18n.T(locale, "settings.confirm_page_title"), "/i18n.js", "/confirm-email.js") {
+		<main class="page login-page">
+			<header class="page-header login-header">
+				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
+			</header>
+			<section class="details-card login-card">
+				<div class="login-fields">
+					<h2 class="login-subtitle" data-i18n="settings.confirm_title">{ i18n.T(locale, "settings.confirm_title") }</h2>
+					if address != "" {
+						<form id="confirm-email-form" class="login-fields" data-token={ token }>
+							<p class="login-description">
+								<span data-i18n="settings.confirm_description">{ i18n.T(locale, "settings.confirm_description") }</span>
+								<strong>{ address }</strong>
+							</p>
+							<button type="submit" class="save-button login-submit" data-i18n="settings.confirm_submit">{ i18n.T(locale, "settings.confirm_submit") }</button>
+						</form>
+						<p id="confirm-email-feedback" class="composer-feedback login-error" role="status" aria-live="polite"></p>
+					} else {
+						<p class="login-description" data-i18n="settings.confirm_invalid">{ i18n.T(locale, "settings.confirm_invalid") }</p>
+					}
+					<div class="login-footer">
+						<a href="/" class="login-link" data-i18n="settings.confirm_continue">{ i18n.T(locale, "settings.confirm_continue") }</a>
+					</div>
+				</div>
+			</section>
+		</main>
+	}
+}

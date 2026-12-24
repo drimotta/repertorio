@@ -48,12 +48,14 @@ type Server struct {
 	bandRepo      BandRepository
 	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
+	accountRepo   AccountRepository
 	linkRepo      LinkRepository
 	connRepo      GoogleConnectionRepository
 	drive         *driveIntegration
 	mailer        mailer.Sender
 	baseURL       string
 	resetLimiter  *resetRateLimiter
+	accountLimit  *resetRateLimiter
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
@@ -67,6 +69,7 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
 		resetLimiter:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
+		accountLimit:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
 		secureCookies: true,
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),
@@ -88,6 +91,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
+	}
+	if ac, ok := repo.(AccountRepository); ok {
+		s.accountRepo = ac
 	}
 	if lr, ok := repo.(LinkRepository); ok {
 		s.linkRepo = lr
@@ -162,6 +168,7 @@ func (s *Server) Handler() http.Handler {
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
+	s.registerAccountRoutes(mux)
 	s.registerBandRoutes(mux)
 	s.registerProjectRoutes(mux)
 	s.registerLinkRoutes(mux)

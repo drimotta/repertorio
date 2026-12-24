@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// SettingsPage renders the account settings. Each section is its own form, since
+// they are saved separately and only some ask for the current password.
+// settings.js fills in the user's data once the shell has loaded the session.
+templ SettingsPage(locale string) {
+	@AppShell(locale, i18n.T(locale, "settings.page_title"), pageSettings, "nav.settings", "/phone-input.js", "/settings.js") {
+		@phoneInputAssets()
+		<main class="app-content settings-page">
+			<div class="section-header">
+				<div>
+					<h1 class="section-title" data-i18n="nav.settings">{ i18n.T(locale, "nav.settings") }</h1>
+					<p class="section-subtitle" data-i18n="settings.subtitle">{ i18n.T(locale, "settings.subtitle") }</p>
+				</div>
+			</div>
+			@settingsForm(locale, "profile-form", "settings.profile", "settings.save_profile") {
+				@settingsField(locale, "settings-name", "name", "text", "signup.name", "name")
+				@settingsField(locale, "settings-phone", "phone", "tel", "signup.phone", "tel")
+			}
+			@settingsForm(locale, "email-form", "settings.email", "settings.send_link") {
+				<p class="settings-text">
+					<span data-i18n="settings.email_current">{ i18n.T(locale, "settings.email_current") }</span>
+					<strong id="settings-current-email"></strong>
+				</p>
+				@settingsField(locale, "settings-email", "email", "email", "settings.email_new", "email")
+				@settingsField(locale, "settings-email-password", "currentPassword", "password", "settings.password_current", "current-password")
+				<p class="field-hint" data-i18n="settings.email_hint">{ i18n.T(locale, "settings.email_hint") }</p>
+			}
+			@settingsForm(locale, "password-form", "settings.password", "settings.change_password") {
+				// Tells password managers which account the new password belongs to.
+				<input id="settings-username" type="text" autocomplete="username" readonly hidden/>
+				@settingsField(locale, "settings-password-current", "currentPassword", "password", "settings.password_current", "current-password")
+				@settingsField(locale, "settings-password-new", "newPassword", "password", "recovery.new_password", "new-password")
+				@settingsField(locale, "settings-password-confirm", "passwordConfirm", "password", "recovery.confirm_password", "new-password")
+				<p class="field-hint">
+					<span data-i18n="signup.password_hint">{ i18n.T(locale, "signup.password_hint") }</span>
+					<span data-i18n="settings.password_sessions">{ i18n.T(locale, "settings.password_sessions") }</span>
+				</p>
+			}
+			<section class="settings-card">
+				<h2 class="band-section-title">
+					<label for="settings-language" data-i18n="settings.language">{ i18n.T(locale, "settings.language") }</label>
+				</h2>
+				// Languages are named in themselves, so people can find their own.
+				<select id="settings-language" class="field-input" aria-describedby="settings-language-hint">
+					<option value="pt-BR" selected?={ locale == "pt-BR" }>Português (Brasil)</option>
+					<option value="en" selected?={ locale == "en" }>English</option>
+					<option value="es" selected?={ locale == "es" }>Español</option>
+				</select>
+				<p id="settings-language-hint" class="field-hint" data-i18n="settings.language_hint">{ i18n.T(locale, "settings.language_hint") }</p>
+			</section>
+		</main>
+	}
+}
+
+// settingsForm renders one section of the settings page: a card with a title,
+// the slotted fields, a message line, and a submit button. The button starts
+// disabled until settings.js can handle the form.
+templ settingsForm(locale, id, titleKey, submitKey string) {
+	<form id={ id } class="settings-card" aria-labelledby={ id + "-title" } novalidate>
+		<h2 id={ id + "-title" } class="band-section-title" data-i18n={ titleKey }>{ i18n.T(locale, titleKey) }</h2>
+		{ children... }
+		<p class="form-error" role="status" aria-live="polite"></p>
+		<button type="submit" class="btn btn-primary" data-i18n={ submitKey } disabled>{ i18n.T(locale, submitKey) }</button>
+	</form>
+}
+
+// settingsField renders a labeled input. name matches the field the API reports
+// in its errors, which lets settings.js focus the input at fault.
+templ settingsField(locale, id, name, inputType, labelKey, autocomplete string) {
+	<div class="field">
+		<label for={ id } class="field-label" data-i18n={ labelKey }>{ i18n.T(locale, labelKey) }</label>
+		<input id={ id } name={ name } type={ inputType } class="field-input" autocomplete={ autocomplete }/>
+	</div>
+}
