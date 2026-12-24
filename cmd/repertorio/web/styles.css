@@ -220,6 +220,25 @@ textarea {
   box-shadow: var(--shadow-pill);
 }
 
+/* Low-key action inside panes and menus, where a full button would shout. */
+.text-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
 /* A bordered list floating next to its trigger. Position it with its own class. */
 .popover {
   padding: 6px;
@@ -391,11 +410,6 @@ textarea {
   font-size: 1.05rem;
   color: var(--ink-primary);
   caret-color: var(--sky-vivid);
-}
-
-.composer-input::placeholder {
-  color: var(--ink-muted);
-  opacity: 0.72;
 }
 
 .composer-input:focus {
@@ -591,24 +605,16 @@ textarea {
 
 /* Table headers styled like the body typeface (Gravity) per design feedback */
 .sort-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
   margin: -2px -4px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font-weight: 700;
   font-size: 0.98rem;
   letter-spacing: 0.01em;
   line-height: 1.3;
-  color: var(--ink-primary);
   transition: color var(--transition-fast);
 }
 
 .sort-button:hover,
 .sort-button:focus-visible {
+  text-decoration: none;
   color: var(--sky-vivid);
   outline: none;
 }
@@ -844,26 +850,8 @@ textarea {
    Details Page (docs/details.jpg & docs/google-drive-dropdown.jpg)
    ========================================================================== */
 
-/* Play icon next to the name of songs with a streaming link */
-.play-link {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: -4px 0 -4px 10px;
-  border-radius: var(--radius-inline);
-  color: var(--sky-vivid);
-  text-decoration: none;
-}
-
-.play-link:hover,
-.play-link:focus-visible {
-  background: var(--surface-hover);
-  outline: none;
-}
-
+/* Small icons beside a song: play its streaming link, or open its details. */
+.play-link,
 .details-link {
   display: inline-flex;
   align-items: center;
@@ -871,8 +859,25 @@ textarea {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-inline);
-  color: var(--ink-muted);
   text-decoration: none;
+}
+
+.play-link:hover,
+.play-link:focus-visible,
+.details-link:hover,
+.details-link:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.play-link {
+  flex: 0 0 auto;
+  margin: -4px 0 -4px 10px;
+  color: var(--sky-vivid);
+}
+
+.details-link {
+  color: var(--ink-muted);
   font-size: 0.9rem;
   opacity: 0.6;
   transition: opacity var(--transition-fast), color var(--transition-fast), background-color var(--transition-fast);
@@ -882,8 +887,6 @@ textarea {
 .details-link:focus-visible {
   opacity: 1;
   color: var(--sky-vivid);
-  background: var(--surface-hover);
-  outline: none;
 }
 
 .details-header {
@@ -973,6 +976,7 @@ textarea {
   outline: none;
 }
 
+.composer-input::placeholder,
 .details-input::placeholder {
   color: var(--ink-muted);
   opacity: 0.72;
@@ -1109,25 +1113,6 @@ textarea {
   white-space: nowrap;
   font-size: 0.78rem;
   color: var(--ink-muted);
-}
-
-/* Low-key action inside panes and menus, where a full button would shout. */
-.text-button {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
-  border: 0;
-  background: transparent;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  cursor: pointer;
-}
-
-.text-button:hover {
-  text-decoration: underline;
 }
 
 .details-body {
@@ -1773,7 +1758,6 @@ a.link-name:hover {
     height: 44px;
   }
 
-  .sort-button,
   .save-button,
   .gdrive-button,
   .menu-item,
