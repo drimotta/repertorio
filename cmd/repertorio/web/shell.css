@@ -62,6 +62,12 @@
   justify-content: center;
 }
 
+/* The gear and the sign-out button do not fit side by side in the narrow bar. */
+.app-shell.is-collapsed .sidebar-account {
+  flex-direction: column;
+  padding: 8px 0;
+}
+
 .sidebar-brand {
   height: 58px;
   padding: 0 16px;
@@ -211,7 +217,17 @@
   border: 1px solid rgba(137, 207, 243, 0.45);
 }
 
+.sidebar-account .icon-btn {
+  flex-shrink: 0;
+}
+
+.sidebar-account .icon-btn.is-active {
+  background: var(--sky-pale);
+  color: var(--ink-primary);
+}
+
 .account-meta {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -898,4 +914,55 @@ summary.band-section-title {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Settings page
+   ========================================================================== */
+
+.settings-page {
+  max-width: 640px;
+}
+
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 18px 20px 20px;
+  background: #FFFFFF;
+  border: 1px solid rgba(137, 207, 243, 0.65);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(11, 37, 56, 0.04);
+}
+
+.settings-card .band-section-title,
+.settings-card .field-hint,
+.settings-text {
+  margin: 0;
+}
+
+.settings-text {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.settings-card .btn {
+  align-self: flex-start;
+}
+
+.settings-card .form-error:empty {
+  display: none;
+}
+
+.settings-card .form-error.is-success {
+  color: var(--ink-secondary);
+}
+
+.settings-card .field-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.settings-card .iti {
+  width: 100%;
 }
