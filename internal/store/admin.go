@@ -270,6 +270,10 @@ func (s *SQLiteStore) AdminCreateUser(ctx context.Context, in AdminUserCreateInp
 
 // AdminUpdateUser updates profile fields, admin status, updated_at, and
 // optionally resets the password hash when in.Password is non-empty.
+//
+// A new password ends every session of the user, because it is how an admin
+// shuts out someone who broke into the account. A new password or email also
+// cancels the links sent earlier, which would let that person back in.
 func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUserUpdateInput) (AdminUser, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(in.Email))
 	normName := strings.TrimSpace(in.Name)
@@ -285,22 +289,37 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 	}
 	now := unixNow()
 
-	var (
-		res sql.Result
-		err error
-	)
+	hash := ""
 	if strings.TrimSpace(in.Password) != "" {
-		hash, hashErr := auth.HashPassword(in.Password)
-		if hashErr != nil {
+		var err error
+		if hash, err = auth.HashPassword(in.Password); err != nil {
 			return AdminUser{}, errInvalidPassword
 		}
-		res, err = s.db.ExecContext(ctx, `
+	}
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return AdminUser{}, fmt.Errorf("begin admin update user tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	var oldEmail string
+	err = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id = ?`, id).Scan(&oldEmail)
+	if errors.Is(err, sql.ErrNoRows) {
+		return AdminUser{}, ErrNotFound
+	}
+	if err != nil {
+		return AdminUser{}, fmt.Errorf("lookup user email: %w", err)
+	}
+
+	if hash != "" {
+		_, err = tx.ExecContext(ctx, `
 			UPDATE users
 			SET email = ?, phone = ?, name = ?, is_admin = ?, password_hash = ?, updated_at = ?
 			WHERE id = ?
 		`, normEmail, normPhone, normName, adminInt, hash, now, id)
 	} else {
-		res, err = s.db.ExecContext(ctx, `
+		_, err = tx.ExecContext(ctx, `
 			UPDATE users
 			SET email = ?, phone = ?, name = ?, is_admin = ?, updated_at = ?
 			WHERE id = ?
@@ -312,12 +331,24 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 		}
 		return AdminUser{}, fmt.Errorf("admin update user: %w", err)
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return AdminUser{}, fmt.Errorf("admin update user rows affected: %w", err)
+
+	if hash != "" {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+			return AdminUser{}, fmt.Errorf("end user sessions: %w", err)
+		}
 	}
-	if affected == 0 {
-		return AdminUser{}, ErrNotFound
+	if hash != "" || normEmail != oldEmail {
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL
+		`, id); err != nil {
+			return AdminUser{}, fmt.Errorf("cancel password resets: %w", err)
+		}
+		if err := cancelEmailChanges(ctx, tx, id); err != nil {
+			return AdminUser{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return AdminUser{}, fmt.Errorf("commit admin update user tx: %w", err)
 	}
 	return s.adminGetUserByID(ctx, id)
 }
