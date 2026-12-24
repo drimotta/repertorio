@@ -177,11 +177,11 @@ func TestServer_APILifecycle(t *testing.T) {
 		t.Fatalf("POST /api/songs/restore status = %d, want 201 (%s)", rec.Code, rec.Body.String())
 	}
 
-	// POST /api/songs/reset restores seed tracks.
+	// The demo reset wiped every band's songs, so its route must stay gone.
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/songs/reset", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /api/songs/reset status = %d, want 200", rec.Code)
+	if rec.Code == http.StatusOK {
+		t.Fatalf("POST /api/songs/reset must not exist, got 200")
 	}
 }
 

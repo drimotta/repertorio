@@ -33,7 +33,6 @@ func TestIndexPage(t *testing.T) {
 		`data-sort="duration"`,
 		`data-sort="key"`,
 		`id="song-list"`,
-		`id="reset-demo-btn"`,
 		`id="key-dropdown"`,
 		`id="toast"`,
 		`id="toast-message"`,
@@ -52,7 +51,7 @@ func TestIndexPage(t *testing.T) {
 	}
 
 	enHTML := renderComponent(t, view.IndexPage("en"))
-	for _, want := range []string{`<html lang="en">`, `<title>Repertoire</title>`, `Add song...`, `Restore example`} {
+	for _, want := range []string{`<html lang="en">`, `<title>Repertoire</title>`, `Add song...`} {
 		if !strings.Contains(enHTML, want) {
 			t.Errorf("IndexPage(en) missing localized text %q", want)
 		}

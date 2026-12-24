@@ -109,16 +109,12 @@ func TestSQLiteStore_CRUDAndReorder(t *testing.T) {
 		t.Fatalf("got %d songs after restore, want %d", len(list), len(song.SeedSongs)+1)
 	}
 
-	// ResetDemo.
-	if err := s.ResetDemo(ctx); err != nil {
-		t.Fatalf("ResetDemo failed: %v", err)
+	// Seeding again must never touch existing songs.
+	if err := s.SeedIfEmpty(ctx); err != nil {
+		t.Fatalf("second SeedIfEmpty failed: %v", err)
 	}
-	list, err = s.List(ctx)
-	if err != nil {
-		t.Fatalf("List after ResetDemo failed: %v", err)
-	}
-	if len(list) != len(song.SeedSongs) {
-		t.Fatalf("got %d songs after ResetDemo, want %d", len(list), len(song.SeedSongs))
+	if again, err := s.List(ctx); err != nil || len(again) != len(list) {
+		t.Fatalf("second seed changed songs: got %d, want %d (%v)", len(again), len(list), err)
 	}
 }
 

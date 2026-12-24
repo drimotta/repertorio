@@ -801,25 +801,6 @@ body {
   color: var(--ink-muted);
 }
 
-.reset-link {
-  border: 0;
-  padding: 4px 8px;
-  background: transparent;
-  font-family: var(--font-body);
-  font-size: 0.82rem;
-  color: var(--ink-muted);
-  cursor: pointer;
-  border-radius: 6px;
-  transition: color var(--transition-fast), background-color var(--transition-fast);
-}
-
-.reset-link:hover,
-.reset-link:focus-visible {
-  color: var(--sky-vivid);
-  background: rgba(160, 233, 255, 0.25);
-  outline: none;
-}
-
 /* ==========================================================================
    Undo Toast
    ========================================================================== */

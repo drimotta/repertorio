@@ -33,7 +33,6 @@ type Repository interface {
 	Reorder(ctx context.Context, orderedIDs []string) error
 	Delete(ctx context.Context, id string) (song.Song, error)
 	Restore(ctx context.Context, item song.Song) error
-	ResetDemo(ctx context.Context) error
 }
 
 // BandSongRepository is optionally implemented by repositories that support
@@ -132,7 +131,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
 	mux.HandleFunc("PUT /api/songs/reorder", s.requireAuth(s.handleReorderSongs))
 	mux.HandleFunc("POST /api/songs/restore", s.requireAuth(s.handleRestoreSong))
-	mux.HandleFunc("POST /api/songs/reset", s.requireAuth(s.handleResetDemo))
 	mux.HandleFunc("GET /api/songs/{id}", s.requireAuth(s.handleGetSongDetails))
 	mux.HandleFunc("PUT /api/songs/{id}/details", s.requireAuth(s.handleUpdateSongDetails))
 	mux.HandleFunc("PATCH /api/songs/{id}", s.requireAuth(s.handleUpdateSongField))
@@ -343,22 +341,6 @@ func (s *Server) handleRestoreSong(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, item)
-}
-
-func (s *Server) handleResetDemo(w http.ResponseWriter, r *http.Request) {
-	if err := s.repo.ResetDemo(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao restaurar o exemplo.")
-		return
-	}
-	items, err := s.repo.List(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"songs":   items,
-		"summary": song.ComputeSummary(items),
-	})
 }
 
 func handleRepoError(w http.ResponseWriter, err error) {

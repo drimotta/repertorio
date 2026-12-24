@@ -27,7 +27,6 @@
     composerFeedback: document.getElementById("composer-feedback"),
     songList: document.getElementById("song-list"),
     sortButtons: Array.from(document.querySelectorAll(".sort-button")),
-    resetDemoBtn: document.getElementById("reset-demo-btn"),
     keyDropdown: document.getElementById("key-dropdown"),
     toast: document.getElementById("toast"),
     toastMessage: document.getElementById("toast-message"),
@@ -1139,14 +1138,6 @@
     store.restore(lastDeleted.song, lastDeleted.index);
     lastDeleted = null;
     hideToast();
-    render();
-  });
-
-  // Reset seeded example songs for quick visual validation.
-  elements.resetDemoBtn.addEventListener("click", function () {
-    lastDeleted = null;
-    hideToast();
-    store.resetDemo();
     render();
   });
 

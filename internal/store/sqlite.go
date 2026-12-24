@@ -131,61 +131,39 @@ func (s *SQLiteStore) SeedIfEmpty(ctx context.Context) error {
 	if count > 0 {
 		return nil
 	}
-	return s.ResetDemo(ctx)
+	return s.seedDemo(ctx)
 }
 
-// ResetDemo ensures the default demo band is active, soft-deletes any currently
-// active songs, and upserts song.SeedSongs inside a single transaction so no
-// records are hard-deleted and no orphaned songs exist.
-func (s *SQLiteStore) ResetDemo(ctx context.Context) error {
+// seedDemo inserts the demo band and song.SeedSongs in a single transaction. It
+// only ever inserts, so it cannot alter or remove existing data.
+func (s *SQLiteStore) seedDemo(ctx context.Context) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin reset tx: %w", err)
+		return fmt.Errorf("begin seed tx: %w", err)
 	}
 	defer tx.Rollback()
 
 	now := unixNow()
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO bands (id, name, created_at, updated_at, deleted_at)
-		VALUES (?, ?, ?, ?, NULL)
-		ON CONFLICT(id) DO UPDATE SET
-			name = excluded.name,
-			updated_at = excluded.updated_at,
-			deleted_at = NULL
+		INSERT INTO bands (id, name, created_at, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(id) DO NOTHING
 	`, DefaultSeedBandID, DefaultSeedBandName, now, now); err != nil {
-		return fmt.Errorf("ensure seed band: %w", err)
-	}
-
-	// Soft-delete existing active songs instead of issuing DELETE FROM songs so
-	// previously created tracks remain recoverable in the database.
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE songs
-		SET deleted_at = ?, updated_at = ?
-		WHERE deleted_at IS NULL
-	`, now, now); err != nil {
-		return fmt.Errorf("soft-clear songs: %w", err)
+		return fmt.Errorf("insert seed band: %w", err)
 	}
 
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at, deleted_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
-		ON CONFLICT(id) DO UPDATE SET
-			band_id = excluded.band_id,
-			name = excluded.name,
-			duration = excluded.duration,
-			key_sig = excluded.key_sig,
-			position = excluded.position,
-			updated_at = excluded.updated_at,
-			deleted_at = NULL
+		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
-		return fmt.Errorf("prepare seed upsert: %w", err)
+		return fmt.Errorf("prepare seed insert: %w", err)
 	}
 	defer stmt.Close()
 
 	for i, item := range song.SeedSongs {
 		if _, err := stmt.ExecContext(ctx, item.ID, DefaultSeedBandID, item.Name, item.Duration, item.Key, i, now, now); err != nil {
-			return fmt.Errorf("upsert seed song %s: %w", item.ID, err)
+			return fmt.Errorf("insert seed song %s: %w", item.ID, err)
 		}
 	}
 	return tx.Commit()

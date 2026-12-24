@@ -2,7 +2,7 @@
  * RepertorioStore (Go + SQLite API adapter).
  *
  * Keeps the exact interface expected by app.js while persisting all CRUD,
- * reordering, undo-restore, and reset actions to the Go backend (/api/songs).
+ * reordering, and undo-restore actions to the Go backend (/api/songs).
  */
 (function (global) {
   "use strict";
@@ -388,25 +388,6 @@
       return { field: sortField, direction: sortDirection };
     }
 
-    function resetDemo() {
-      sortField = "custom";
-      sortDirection = "asc";
-      fetch("/api/songs/reset", { method: "POST" })
-        .then(function (res) {
-          if (!res.ok) throw new Error("reset failed");
-          return res.json();
-        })
-        .then(function (data) {
-          if (data && Array.isArray(data.songs)) {
-            songs = data.songs;
-            notifyChange();
-          }
-        })
-        .catch(function () {
-          loadFromAPI();
-        });
-    }
-
     function getSummary() {
       const totalSeconds = songs.reduce(function (acc, song) {
         const sec = parseDurationSeconds(song.duration);
@@ -427,7 +408,6 @@
       restore: restore,
       toggleSort: toggleSort,
       getSort: getSort,
-      resetDemo: resetDemo,
       getSummary: getSummary
     };
   }
