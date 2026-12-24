@@ -87,10 +87,10 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 		adminInt int
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, email, phone, name, is_admin, password_hash, created_at, updated_at
+		SELECT id, email, phone, name, is_admin, locale, password_hash, created_at, updated_at
 		FROM users
 		WHERE email = ? AND deleted_at IS NULL
-	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &hash, &u.CreatedAt, &u.UpdatedAt)
+	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.Locale, &hash, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
@@ -134,11 +134,11 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 		expiresAt int64
 	)
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.created_at, u.updated_at, s.expires_at
+		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.locale, u.created_at, u.updated_at, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token = ? AND u.deleted_at IS NULL
-	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.CreatedAt, &u.UpdatedAt, &expiresAt)
+	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.Locale, &u.CreatedAt, &u.UpdatedAt, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
