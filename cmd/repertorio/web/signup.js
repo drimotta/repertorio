@@ -1,7 +1,6 @@
 /**
  * Invite-only sign-up page controller for Repertório.
- * Initializes intl-tel-input for the phone selector (when loaded), toggles the
- * band name input for solo artists, validates password confirmation, and submits
+ * Toggles the band name input for solo artists, validates password confirmation, and submits
  * registration to POST /api/auth/signup/{token}.
  */
 (function (global, document) {
@@ -26,34 +25,7 @@
   const errorEl = document.getElementById("signup-error");
   const submitBtn = document.getElementById("signup-submit");
 
-  let iti = null;
-  function initPhoneInput() {
-    if (!phoneInput || iti || typeof global.intlTelInput !== "function") {
-      return;
-    }
-    iti = global.intlTelInput(phoneInput, {
-      initialCountry: "br",
-      nationalMode: false,
-      strictMode: true,
-      formatOnDisplay: true,
-      autoPlaceholder: "polite",
-      loadUtils: function () {
-        return import("https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js");
-      }
-    });
-  }
-
-  initPhoneInput();
-  global.addEventListener("load", initPhoneInput);
-
-  if (phoneInput) {
-    phoneInput.addEventListener("input", function () {
-      const cleaned = phoneInput.value.replace(/[^\d+\s()-]/g, "");
-      if (phoneInput.value !== cleaned) {
-        phoneInput.value = cleaned;
-      }
-    });
-  }
+  const phoneField = global.RepertorioPhone.attach(phoneInput);
 
   if (soloToggle && bandGroup && bandInput) {
     const syncSoloState = function () {
@@ -90,20 +62,11 @@
       return;
     }
 
-    const rawPhone = phoneInput ? phoneInput.value.trim() : "";
-    const phone = iti && typeof iti.getNumber === "function"
-      ? iti.getNumber()
-      : rawPhone;
-    const phoneDigits = phone.replace(/[\s()-]/g, "");
-    if (rawPhone) {
-      const hasUtilsValid = iti && typeof iti.isValidNumber === "function" ? iti.isValidNumber() : null;
-      if (hasUtilsValid === false || !/^\+?[1-9]\d{6,14}$/.test(phoneDigits)) {
-        errorEl.textContent = t("signup.phone_invalid");
-        if (phoneInput) {
-          phoneInput.focus();
-        }
-        return;
-      }
+    const phone = phoneField.read();
+    if (phone === null) {
+      errorEl.textContent = t("signup.phone_invalid");
+      phoneInput.focus();
+      return;
     }
 
     submitBtn.disabled = true;
