@@ -227,10 +227,14 @@ func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string
 		return auth.Band{}, fmt.Errorf("insert band: %w", err)
 	}
 
+	memberID, err := newID()
+	if err != nil {
+		return auth.Band{}, err
+	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at)
-		VALUES (?, ?, 'owner', ?, ?)
-	`, creatorUserID, id, now, now); err != nil {
+		INSERT INTO band_members (id, user_id, band_id, role, created_at, updated_at)
+		VALUES (?, ?, ?, 'owner', ?, ?)
+	`, memberID, creatorUserID, id, now, now); err != nil {
 		return auth.Band{}, fmt.Errorf("add band owner: %w", err)
 	}
 
@@ -299,14 +303,18 @@ func (s *SQLiteStore) AddBandMemberByEmail(ctx context.Context, bandID, email, r
 		return fmt.Errorf("find user by email: %w", err)
 	}
 
+	memberID, err := newID()
+	if err != nil {
+		return err
+	}
 	now := unixNow()
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
-		VALUES (?, ?, ?, ?, ?, NULL)
+		INSERT INTO band_members (id, user_id, band_id, role, created_at, updated_at, deleted_at)
+		VALUES (?, ?, ?, ?, ?, ?, NULL)
 		ON CONFLICT(user_id, band_id) WHERE deleted_at IS NULL DO UPDATE SET
 			role = excluded.role,
 			updated_at = excluded.updated_at
-	`, userID, bandID, role, now, now); err != nil {
+	`, memberID, userID, bandID, role, now, now); err != nil {
 		return fmt.Errorf("add band member: %w", err)
 	}
 	return nil

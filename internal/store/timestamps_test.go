@@ -139,8 +139,8 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 		t.Fatalf("insert band relying on SQLite defaults: %v", err)
 	}
 	if _, err := rawDB.Exec(`
-		INSERT INTO band_members (user_id, band_id, role)
-		VALUES ('u-default', 'b-default', 'owner')
+		INSERT INTO band_members (id, user_id, band_id, role)
+		VALUES ('m-default', 'u-default', 'b-default', 'owner')
 	`); err != nil {
 		t.Fatalf("insert band_member relying on SQLite defaults: %v", err)
 	}
@@ -291,27 +291,27 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		);
 
 		INSERT INTO users (id, email, phone, name, password_hash, created_at, is_admin)
-		VALUES ('u1', 'alice@example.com', '+5511999999999', 'Alice', 'hash1', '2026-06-01T10:00:00.123456789Z', 1);
+		VALUES ('01977a00-0000-7000-8000-0000000000a1', 'alice@example.com', '+5511999999999', 'Alice', 'hash1', '2026-06-01T10:00:00.123456789Z', 1);
 
 		INSERT INTO bands (id, name, created_at)
-		VALUES ('b1', 'Os Mutantes', '2026-06-02T12:00:00Z');
+		VALUES ('01977a00-0000-7000-8000-0000000000b1', 'Os Mutantes', '2026-06-02T12:00:00Z');
 
 		INSERT INTO band_members (user_id, band_id, role)
-		VALUES ('u1', 'b1', 'owner');
+		VALUES ('01977a00-0000-7000-8000-0000000000a1', '01977a00-0000-7000-8000-0000000000b1', 'owner');
 
 		INSERT INTO songs (id, band_id, name, duration, key_sig, position, created_at, lyrics)
-		VALUES ('s1', 'b1', 'Balada do Louco', '04:01', 'C', 0, '2026-06-03T15:00:00Z', 'Dizem que sou louco...');
+		VALUES ('01977a00-0000-7000-8000-0000000000c1', '01977a00-0000-7000-8000-0000000000b1', 'Balada do Louco', '04:01', 'C', 0, '2026-06-03T15:00:00Z', 'Dizem que sou louco...');
 
 		INSERT INTO sessions (token, user_id, expires_at, current_band_id)
-		VALUES ('sess1', 'u1', '2026-12-30T10:00:00Z', 'b1');
+		VALUES ('sess1', '01977a00-0000-7000-8000-0000000000a1', '2026-12-30T10:00:00Z', '01977a00-0000-7000-8000-0000000000b1');
 
 		INSERT INTO invites (token, band_id, email, expires_at, created_at, created_by)
-		VALUES ('inv001', 'b1', 'bob@example.com', '2026-12-30T10:00:00Z', '2026-12-23T10:00:00Z', 'u1');
+		VALUES ('inv001', '01977a00-0000-7000-8000-0000000000b1', 'bob@example.com', '2026-12-30T10:00:00Z', '2026-12-23T10:00:00Z', '01977a00-0000-7000-8000-0000000000a1');
 
 		INSERT INTO password_resets (token_hash, user_id, expires_at, used_at, created_at)
 		VALUES
-			('hash001', 'u1', '2026-12-23T11:00:00Z', '', '2026-12-23T10:00:00Z'),
-			('hash002', 'u1', '2026-12-22T11:00:00Z', '2026-12-22T10:30:00Z', '2026-12-22T10:00:00Z');
+			('hash001', '01977a00-0000-7000-8000-0000000000a1', '2026-12-23T11:00:00Z', '', '2026-12-23T10:00:00Z'),
+			('hash002', '01977a00-0000-7000-8000-0000000000a1', '2026-12-22T11:00:00Z', '2026-12-22T10:30:00Z', '2026-12-22T10:00:00Z');
 	`
 	if _, err := rawDB.Exec(seedV7SQL); err != nil {
 		_ = rawDB.Close()
@@ -352,10 +352,10 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		query string
 		want  sql.NullInt64
 	}{
-		{"user created_at", `SELECT created_at FROM users WHERE id = 'u1'`, at("2026-06-01T10:00:00Z")},
-		{"user updated_at", `SELECT updated_at FROM users WHERE id = 'u1'`, at("2026-06-01T10:00:00Z")},
-		{"band created_at", `SELECT created_at FROM bands WHERE id = 'b1'`, at("2026-06-02T12:00:00Z")},
-		{"song created_at", `SELECT created_at FROM songs WHERE id = 's1'`, at("2026-06-03T15:00:00Z")},
+		{"user created_at", `SELECT created_at FROM users WHERE id = '01977a00-0000-7000-8000-0000000000a1'`, at("2026-06-01T10:00:00Z")},
+		{"user updated_at", `SELECT updated_at FROM users WHERE id = '01977a00-0000-7000-8000-0000000000a1'`, at("2026-06-01T10:00:00Z")},
+		{"band created_at", `SELECT created_at FROM bands WHERE id = '01977a00-0000-7000-8000-0000000000b1'`, at("2026-06-02T12:00:00Z")},
+		{"song created_at", `SELECT created_at FROM songs WHERE id = '01977a00-0000-7000-8000-0000000000c1'`, at("2026-06-03T15:00:00Z")},
 		{"session created_at", `SELECT created_at FROM sessions WHERE token = 'sess1'`, at("2026-12-23T10:00:00Z")},
 		{"session expires_at", `SELECT expires_at FROM sessions WHERE token = 'sess1'`, at("2026-12-30T10:00:00Z")},
 		{"invite expires_at", `SELECT expires_at FROM invites WHERE token = 'inv001'`, at("2026-12-30T10:00:00Z")},
@@ -373,7 +373,7 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 	}
 
 	var memberCreated, memberUpdated int64
-	if err := verifyDB.QueryRow(`SELECT created_at, updated_at FROM band_members WHERE user_id = 'u1' AND band_id = 'b1'`).Scan(&memberCreated, &memberUpdated); err != nil {
+	if err := verifyDB.QueryRow(`SELECT created_at, updated_at FROM band_members WHERE user_id = '01977a00-0000-7000-8000-0000000000a1' AND band_id = '01977a00-0000-7000-8000-0000000000b1'`).Scan(&memberCreated, &memberUpdated); err != nil {
 		t.Fatalf("query migrated band_member: %v", err)
 	}
 	assertRecentUnix(t, "migrated band_member created_at", memberCreated)
@@ -383,8 +383,8 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 	if err := verifyDB.QueryRow(`SELECT current_band_id FROM sessions WHERE token = 'sess1'`).Scan(&sessBand); err != nil {
 		t.Fatalf("query migrated session: %v", err)
 	}
-	if sessBand != "b1" {
-		t.Errorf("migrated session current_band_id = %q, want b1", sessBand)
+	if sessBand != "01977a00-0000-7000-8000-0000000000b1" {
+		t.Errorf("migrated session current_band_id = %q, want the band above", sessBand)
 	}
 
 	// Rolling back must hand v7 code the RFC3339 text it knows how to parse.
@@ -403,8 +403,8 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 		}
 	}
 	for _, tc := range []struct{ query, want string }{
-		{`SELECT created_at FROM users WHERE id = 'u1'`, "2026-06-01T10:00:00Z"},
-		{`SELECT created_at FROM songs WHERE id = 's1'`, "2026-06-03T15:00:00Z"},
+		{`SELECT created_at FROM users WHERE id = '01977a00-0000-7000-8000-0000000000a1'`, "2026-06-01T10:00:00Z"},
+		{`SELECT created_at FROM songs WHERE id = '01977a00-0000-7000-8000-0000000000c1'`, "2026-06-03T15:00:00Z"},
 		{`SELECT expires_at FROM sessions WHERE token = 'sess1'`, "2026-12-30T10:00:00Z"},
 		{`SELECT COALESCE(used_at, 'null') FROM invites WHERE token = 'inv001'`, "null"},
 		{`SELECT used_at FROM password_resets WHERE token_hash = 'hash001'`, ""},
