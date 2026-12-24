@@ -3,6 +3,7 @@
 package view_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestPhoneStyles(t *testing.T) {
 		// Safari zooms into any focused field whose text is under 16px.
 		"styles.css": {"font-size: 16px", ".details-row--meta"},
 		"shell.css":  {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
-		"admin.css":  {"font-size: 16px", ".member-row"},
+		"admin.css":  {".member-row"},
 	} {
 		rules := mobileRules(t, name)
 		for _, want := range wants {
@@ -35,6 +36,10 @@ func TestPhoneStyles(t *testing.T) {
 				t.Errorf("%s has no %q for phones", name, want)
 			}
 		}
+	}
+	// The admin toolbar takes the 16px text from .field-input, in shell.css.
+	if regexp.MustCompile(`class="toolbar-(input|select)`).MatchString(readWebAsset(t, "../../../internal/view/admin.templ")) {
+		t.Error("toolbar fields must also carry .field-input")
 	}
 	// Songs are not laid out in columns on phones, so column names would mislead.
 	if !strings.Contains(mobileRules(t, "styles.css"), ".table-header {\n    display: none;") {

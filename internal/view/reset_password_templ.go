@@ -63,7 +63,7 @@ func ResetPasswordPage(locale, token string, tokenValid bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if tokenValid {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<form id=\"reset-form\" class=\"details-card login-card\" novalidate><input id=\"reset-token\" name=\"token\" type=\"hidden\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "<form id=\"reset-form\" class=\"sheet details-card login-card\" novalidate><input id=\"reset-token\" name=\"token\" type=\"hidden\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -159,7 +159,7 @@ func ResetPasswordPage(locale, token string, tokenValid bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section class=\"details-card login-card\"><div class=\"login-fields\"><h2 class=\"login-subtitle\" data-i18n=\"recovery.reset_title\">")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 11, "<section class=\"sheet details-card login-card\"><div class=\"login-fields\"><h2 class=\"login-subtitle\" data-i18n=\"recovery.reset_title\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

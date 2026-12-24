@@ -8,13 +8,7 @@
  */
 
 .admin-body {
-  margin: 0;
-  min-height: 100vh;
-  background: linear-gradient(180deg, #FFFFFF 0%, #F7FDFF 45%, #ECFAFE 100%);
-  color: var(--ink-primary);
-  font-family: var(--font-body);
   font-size: 14px;
-  line-height: 1.5;
 }
 
 .admin-section {
@@ -37,11 +31,7 @@
 }
 
 .kpi-card {
-  background: #FFFFFF;
-  border: 1px solid rgba(137, 207, 243, 0.6);
-  border-radius: 12px;
   padding: 18px 20px;
-  box-shadow: 0 1px 2px rgba(11, 37, 56, 0.04);
 }
 
 .kpi-label {
@@ -73,11 +63,7 @@
 }
 
 .panel-card {
-  background: #FFFFFF;
-  border: 1px solid rgba(137, 207, 243, 0.6);
-  border-radius: 12px;
   padding: 16px 18px;
-  box-shadow: 0 1px 2px rgba(11, 37, 56, 0.04);
 }
 
 .panel-card-header {
@@ -94,21 +80,15 @@
   color: var(--ink-primary);
 }
 
-.mini-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .mini-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: #F7FDFF;
-  border: 1px solid rgba(137, 207, 243, 0.35);
+  border-radius: var(--radius-control);
+  background: var(--surface-page);
+  border: 1px solid var(--line-faint);
 }
 
 .mini-row-primary {
@@ -151,42 +131,32 @@
   pointer-events: none;
 }
 
+/* Both also carry .field-input; these are its compact form for toolbars. */
 .toolbar-input,
 .toolbar-select {
-  width: 100%;
   height: 36px;
-  background: #FFFFFF;
-  border: 1px solid var(--sky-mid);
-  border-radius: 8px;
-  color: var(--ink-primary);
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  outline: none;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .toolbar-input {
-  padding: 0 12px 0 34px;
+  padding-left: 34px;
 }
 
 .toolbar-select {
   width: auto;
   min-width: 180px;
-  padding: 0 12px;
 }
 
-.toolbar-input:focus,
-.toolbar-select:focus,
 .field-input:focus {
   border-color: var(--sky-vivid);
-  box-shadow: 0 0 0 3px rgba(160, 233, 255, 0.52);
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 
 .filter-pills {
   display: inline-flex;
-  background: #FFFFFF;
-  border: 1px solid rgba(137, 207, 243, 0.65);
-  border-radius: 8px;
+  background: var(--surface-card);
+  border: 1px solid var(--line-card);
+  border-radius: var(--radius-control);
   padding: 3px;
   gap: 2px;
 }
@@ -196,18 +166,17 @@
   border: none;
   background: transparent;
   color: var(--ink-secondary);
-  font-family: var(--font-body);
   font-size: 12.5px;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-inline);
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .filter-pill.is-active {
   background: var(--ink-primary);
-  color: #FFFFFF;
+  color: var(--ink-inverse);
 }
 
 /* Band Members Modal */
@@ -224,9 +193,6 @@
 }
 
 .members-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   max-height: 280px;
   overflow-y: auto;
   margin-top: 8px;
@@ -238,9 +204,9 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border: 1px solid rgba(137, 207, 243, 0.5);
-  border-radius: 9px;
-  background: #F7FDFF;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface-page);
 }
 
 .member-actions {
@@ -249,7 +215,7 @@
   gap: 6px;
 }
 
-/* Invitation Modal (rows reuse .band-invite-row from shell.css) */
+/* Invitation Modal (rows reuse .invite-row from shell.css) */
 .invite-link-row {
   display: flex;
   gap: 8px;
@@ -263,7 +229,7 @@
   /* Offsets the line .form-error reserves above, so no gap shows without one. */
   margin-top: -14px;
   padding-top: 14px;
-  border-top: 1px solid rgba(137, 207, 243, 0.45);
+  border-top: 1px solid var(--line-soft);
 }
 
 .invite-pending .field-label {
@@ -276,7 +242,7 @@
 }
 
 /* Long details wrap in place; the buttons drop below only on narrow screens. */
-.invite-list .band-invite-link {
+.invite-list .invite-link {
   flex: 1 1 200px;
 }
 
@@ -365,7 +331,6 @@
   .toolbar-input,
   .toolbar-select {
     height: 44px;
-    font-size: 16px;
   }
 
   .filter-pill {

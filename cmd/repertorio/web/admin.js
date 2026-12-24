@@ -852,10 +852,10 @@
   }
 
   function inviteRow(inv) {
-    const row = el("div", "band-invite-row");
+    const row = el("div", "invite-row");
     const expires = t("band.expires") + " " +
       new Date(inv.expiresAt * 1000).toLocaleDateString(global.RepertorioI18n.getLocale());
-    const info = el("div", "band-invite-link");
+    const info = el("div", "invite-link");
     info.append(
       el("div", "mini-row-primary", inv.bandName || t("admin.invite_any_band")),
       el("div", "cell-muted", [inv.email, inv.token, expires].filter(Boolean).join(" · "))

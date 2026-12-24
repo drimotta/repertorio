@@ -16,7 +16,7 @@ templ DetailsPage(locale, songID string) {
 	@AppShell(locale, i18n.T(locale, "details.page_title"), pageDetails, "details.title", "/store.js", "/ui.js", "/links.js", "/drive.js", "/details.js") {
 		<main class="page details-page">
 			@detailsHeader(locale)
-			<form id="details-form" class="details-card" data-song-id={ songID } novalidate>
+			<form id="details-form" class="sheet details-card" data-song-id={ songID } novalidate>
 				@detailsTopRow(locale)
 				@detailsMetaRow(locale)
 				@detailsLinksRow(locale)
@@ -188,15 +188,15 @@ templ driveMenu(locale string) {
 			@IconGoogleDrive()
 			<span>GDRIVE</span>
 		</button>
-		<div id="gdrive-dropdown" class="gdrive-dropdown" hidden>
+		<div id="gdrive-dropdown" class="popover gdrive-dropdown" hidden>
 			<p id="drive-message" class="gdrive-note" hidden></p>
-			<a id="drive-connect" class="gdrive-item" href="/api/google-drive/connect" hidden>
+			<a id="drive-connect" class="menu-item" href="/api/google-drive/connect" hidden>
 				@IconGoogleDrive()
 				<span id="drive-connect-label"></span>
 			</a>
 			<div id="drive-upload" hidden>
 				for _, category := range link.Categories {
-					<button type="button" class="gdrive-item" data-category={ string(category) }>
+					<button type="button" class="menu-item" data-category={ string(category) }>
 						@IconArrowUp()
 						<span data-i18n={ categoryKey(category) }>{ i18n.T(locale, categoryKey(category)) }</span>
 					</button>

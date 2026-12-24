@@ -41,8 +41,8 @@ templ SettingsPage(locale string) {
 					<span data-i18n="settings.password_sessions">{ i18n.T(locale, "settings.password_sessions") }</span>
 				</p>
 			}
-			<section class="settings-card">
-				<h2 class="band-section-title">
+			<section class="card settings-card">
+				<h2 class="page-section-title">
 					<label for="settings-language" data-i18n="settings.language">{ i18n.T(locale, "settings.language") }</label>
 				</h2>
 				// Languages are named in themselves, so people can find their own.
@@ -61,8 +61,8 @@ templ SettingsPage(locale string) {
 // the slotted fields, a message line, and a submit button. The button starts
 // disabled until settings.js can handle the form.
 templ settingsForm(locale, id, titleKey, submitKey string) {
-	<form id={ id } class="settings-card" aria-labelledby={ id + "-title" } novalidate>
-		<h2 id={ id + "-title" } class="band-section-title" data-i18n={ titleKey }>{ i18n.T(locale, titleKey) }</h2>
+	<form id={ id } class="card settings-card" aria-labelledby={ id + "-title" } novalidate>
+		<h2 id={ id + "-title" } class="page-section-title" data-i18n={ titleKey }>{ i18n.T(locale, titleKey) }</h2>
 		{ children... }
 		<p class="form-error" role="status" aria-live="polite"></p>
 		<button type="submit" class="btn btn-primary" data-i18n={ submitKey } disabled>{ i18n.T(locale, submitKey) }</button>

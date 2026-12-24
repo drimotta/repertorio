@@ -57,7 +57,7 @@ func ConfirmEmailPage(locale, token, address string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1></header><section class=\"details-card login-card\"><div class=\"login-fields\"><h2 class=\"login-subtitle\" data-i18n=\"settings.confirm_title\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1></header><section class=\"sheet details-card login-card\"><div class=\"login-fields\"><h2 class=\"login-subtitle\" data-i18n=\"settings.confirm_title\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

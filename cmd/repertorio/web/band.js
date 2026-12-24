@@ -65,10 +65,10 @@
   }
 
   function inviteRow(inv) {
-    const row = el("div", "band-invite-row");
+    const row = el("div", "invite-row");
     const info = el("div");
     info.append(
-      el("div", "band-invite-link", Shell.inviteURL(inv.token)),
+      el("div", "invite-link", Shell.inviteURL(inv.token)),
       el("div", "cell-muted", t("band.expires") + " " +
         new Date(inv.expiresAt * 1000).toLocaleDateString(global.RepertorioI18n.getLocale()))
     );

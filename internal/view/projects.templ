@@ -21,21 +21,21 @@ templ ProjectsPage(locale string) {
 					@createButton(locale, "new-tour-btn", "project.new_tour")
 				</div>
 			</div>
-			<section class="band-section" aria-labelledby="upcoming-heading">
-				<h2 id="upcoming-heading" class="band-section-title" data-i18n="project.upcoming">{ i18n.T(locale, "project.upcoming") }</h2>
+			<section class="page-section" aria-labelledby="upcoming-heading">
+				<h2 id="upcoming-heading" class="page-section-title" data-i18n="project.upcoming">{ i18n.T(locale, "project.upcoming") }</h2>
 				@projectTable(locale, "upcoming-rows", stopColumns)
 			</section>
-			<section class="band-section" aria-labelledby="tours-heading">
-				<h2 id="tours-heading" class="band-section-title" data-i18n="project.tours">{ i18n.T(locale, "project.tours") }</h2>
+			<section class="page-section" aria-labelledby="tours-heading">
+				<h2 id="tours-heading" class="page-section-title" data-i18n="project.tours">{ i18n.T(locale, "project.tours") }</h2>
 				@projectTable(locale, "tour-rows", []string{"project.name", "project.dates", "project.setlist"})
 			</section>
-			<details id="past-section" class="band-section" hidden>
-				<summary class="band-section-title" data-i18n="project.past">{ i18n.T(locale, "project.past") }</summary>
+			<details id="past-section" class="page-section" hidden>
+				<summary class="page-section-title" data-i18n="project.past">{ i18n.T(locale, "project.past") }</summary>
 				@projectTable(locale, "past-rows", stopColumns)
 			</details>
-			<section id="venues-section" class="band-section" aria-labelledby="venues-heading" hidden>
+			<section id="venues-section" class="page-section" aria-labelledby="venues-heading" hidden>
 				<div class="section-header">
-					<h2 id="venues-heading" class="band-section-title" data-i18n="project.venues">{ i18n.T(locale, "project.venues") }</h2>
+					<h2 id="venues-heading" class="page-section-title" data-i18n="project.venues">{ i18n.T(locale, "project.venues") }</h2>
 					@createButton(locale, "new-venue-btn", "project.new_venue")
 				</div>
 				@projectTable(locale, "venue-rows", []string{"project.name", "project.address", "project.city"})
@@ -59,7 +59,7 @@ templ createButton(locale, id, labelKey string) {
 // projectTable renders an empty table with translated headings and a trailing
 // actions column.
 templ projectTable(locale, bodyID string, columns []string) {
-	<div class="table-card">
+	<div class="card table-card">
 		<div class="table-scroll">
 			<table class="data-table">
 				<thead>

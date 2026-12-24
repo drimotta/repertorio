@@ -87,7 +87,7 @@ func ProjectsPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div></div><section class=\"band-section\" aria-labelledby=\"upcoming-heading\"><h2 id=\"upcoming-heading\" class=\"band-section-title\" data-i18n=\"project.upcoming\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</div></div><section class=\"page-section\" aria-labelledby=\"upcoming-heading\"><h2 id=\"upcoming-heading\" class=\"page-section-title\" data-i18n=\"project.upcoming\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -108,7 +108,7 @@ func ProjectsPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</section><section class=\"band-section\" aria-labelledby=\"tours-heading\"><h2 id=\"tours-heading\" class=\"band-section-title\" data-i18n=\"project.tours\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</section><section class=\"page-section\" aria-labelledby=\"tours-heading\"><h2 id=\"tours-heading\" class=\"page-section-title\" data-i18n=\"project.tours\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -129,7 +129,7 @@ func ProjectsPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</section><details id=\"past-section\" class=\"band-section\" hidden><summary class=\"band-section-title\" data-i18n=\"project.past\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</section><details id=\"past-section\" class=\"page-section\" hidden><summary class=\"page-section-title\" data-i18n=\"project.past\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -150,7 +150,7 @@ func ProjectsPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</details><section id=\"venues-section\" class=\"band-section\" aria-labelledby=\"venues-heading\" hidden><div class=\"section-header\"><h2 id=\"venues-heading\" class=\"band-section-title\" data-i18n=\"project.venues\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</details><section id=\"venues-section\" class=\"page-section\" aria-labelledby=\"venues-heading\" hidden><div class=\"section-header\"><h2 id=\"venues-heading\" class=\"page-section-title\" data-i18n=\"project.venues\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -292,7 +292,7 @@ func projectTable(locale, bodyID string, columns []string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"card table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

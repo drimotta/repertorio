@@ -83,7 +83,7 @@ func BandPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</button></div><section class=\"band-section\" aria-labelledby=\"members-heading\"><h2 id=\"members-heading\" class=\"band-section-title\" data-i18n=\"band.members\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "</button></div><section class=\"page-section\" aria-labelledby=\"members-heading\"><h2 id=\"members-heading\" class=\"page-section-title\" data-i18n=\"band.members\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -96,7 +96,7 @@ func BandPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</h2><div class=\"table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "</h2><div class=\"card table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -145,7 +145,7 @@ func BandPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</th></tr></thead> <tbody id=\"band-members\"></tbody></table></div></div></section><section id=\"band-invites-section\" class=\"band-section\" aria-labelledby=\"invites-heading\" hidden><div class=\"section-header\"><div><h2 id=\"invites-heading\" class=\"band-section-title\" data-i18n=\"band.invites\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</th></tr></thead> <tbody id=\"band-members\"></tbody></table></div></div></section><section id=\"band-invites-section\" class=\"page-section\" aria-labelledby=\"invites-heading\" hidden><div class=\"section-header\"><div><h2 id=\"invites-heading\" class=\"page-section-title\" data-i18n=\"band.invites\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -192,7 +192,7 @@ func BandPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span></button></div><div id=\"band-invites\" class=\"band-invites\"></div></section></main>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "</span></button></div><div id=\"band-invites\" class=\"row-list\"></div></section></main>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -20,11 +20,11 @@ func TestAppShellPages(t *testing.T) {
 		page   templ.Component
 		active string
 	}{
-		"index":    {view.IndexPage("en"), `href="/" class="nav-item is-active" aria-current="page"`},
-		"details":  {view.DetailsPage("en", "abc-1"), `href="/" class="nav-item is-active"`},
-		"band":     {view.BandPage("en"), `href="/band" class="nav-item is-active" aria-current="page"`},
+		"index":    {view.IndexPage("en"), `href="/" class="menu-item nav-item is-active" aria-current="page"`},
+		"details":  {view.DetailsPage("en", "abc-1"), `href="/" class="menu-item nav-item is-active"`},
+		"band":     {view.BandPage("en"), `href="/band" class="menu-item nav-item is-active" aria-current="page"`},
 		"settings": {view.SettingsPage("en"), `href="/settings" id="shell-settings-link" class="icon-btn is-active" aria-current="page"`},
-		"projects": {view.ProjectsPage("en"), `href="/projects" class="nav-item is-active" aria-current="page"`},
+		"projects": {view.ProjectsPage("en"), `href="/projects" class="menu-item nav-item is-active" aria-current="page"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

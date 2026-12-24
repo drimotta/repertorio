@@ -230,7 +230,7 @@
     const main = document.querySelector(".app-main > main");
     main.className = "page login-page";
     main.innerHTML =
-      '<form class="details-card signup-card" novalidate>' +
+      '<form class="sheet details-card signup-card" novalidate>' +
         '<div class="details-row"><div class="details-cell"><h1 class="signup-heading" data-i18n="band.create_title"></h1></div></div>' +
         '<div class="details-row"><div class="details-cell">' +
           '<input id="first-band-name" type="text" class="details-input" maxlength="120" data-i18n-placeholder="band.create_name" data-i18n-label="band.create_name"/>' +

@@ -58,7 +58,7 @@ func ForgotPasswordPage(locale string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1></header><form id=\"forgot-form\" class=\"details-card login-card\" novalidate><div class=\"login-fields\"><div><h2 class=\"login-subtitle\" data-i18n=\"recovery.title\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</h1></header><form id=\"forgot-form\" class=\"sheet details-card login-card\" novalidate><div class=\"login-fields\"><div><h2 class=\"login-subtitle\" data-i18n=\"recovery.title\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

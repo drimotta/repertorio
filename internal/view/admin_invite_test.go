@@ -37,7 +37,7 @@ func TestInviteModalUsesSharedFormStyles(t *testing.T) {
 		`<input id="invite-link-output" type="text" class="field-input"`,
 		`<label for="invite-band-select" class="field-label"`,
 		`<label for="invite-email-input" class="field-label"`,
-		`id="pending-invites-list" class="band-invites`,
+		`id="pending-invites-list" class="row-list`,
 	} {
 		if !strings.Contains(modal, want) {
 			t.Errorf("invite modal missing %q", want)

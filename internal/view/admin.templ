@@ -42,28 +42,28 @@ templ adminSidebar(locale string) {
 		</div>
 		<nav class="sidebar-nav">
 			<div class="sidebar-group-label" data-i18n="admin.maintenance">{ i18n.T(locale, "admin.maintenance") }</div>
-			<button type="button" class="nav-item is-active" data-section="overview">
+			<button type="button" class="menu-item nav-item is-active" data-section="overview">
 				@IconDashboard()
 				<span class="nav-label" data-i18n="admin.overview">{ i18n.T(locale, "admin.overview") }</span>
 			</button>
-			<button type="button" class="nav-item" data-section="users">
+			<button type="button" class="menu-item nav-item" data-section="users">
 				@IconUsers()
 				<span class="nav-label" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</span>
 				<span class="nav-count" id="nav-count-users">0</span>
 			</button>
-			<button type="button" class="nav-item" data-section="bands">
+			<button type="button" class="menu-item nav-item" data-section="bands">
 				@IconMusic()
 				<span class="nav-label" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</span>
 				<span class="nav-count" id="nav-count-bands">0</span>
 			</button>
-			<button type="button" class="nav-item" data-section="songs">
+			<button type="button" class="menu-item nav-item" data-section="songs">
 				@IconListMusic()
 				<span class="nav-label" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</span>
 				<span class="nav-count" id="nav-count-songs">0</span>
 			</button>
 		</nav>
 		<div class="sidebar-footer">
-			<a href="/" class="sidebar-link">
+			<a href="/" class="menu-item sidebar-link">
 				@IconArrowLeft()
 				<span data-i18n="admin.back">{ i18n.T(locale, "admin.back") }</span>
 			</a>
@@ -116,29 +116,29 @@ templ adminOverviewSection(locale string) {
 			</div>
 		</div>
 		<div class="kpi-grid">
-			<article class="kpi-card">
+			<article class="card kpi-card">
 				<div class="kpi-label" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</div>
 				<div class="kpi-value" id="stat-users">0</div>
 				<div class="kpi-meta"><span id="stat-admins">0</span> <span data-i18n="admin.stat_admins">{ i18n.T(locale, "admin.stat_admins") }</span></div>
 			</article>
-			<article class="kpi-card">
+			<article class="card kpi-card">
 				<div class="kpi-label" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</div>
 				<div class="kpi-value" id="stat-bands">0</div>
 				<div class="kpi-meta" data-i18n="admin.stat_bands_meta">{ i18n.T(locale, "admin.stat_bands_meta") }</div>
 			</article>
-			<article class="kpi-card">
+			<article class="card kpi-card">
 				<div class="kpi-label" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</div>
 				<div class="kpi-value" id="stat-songs">0</div>
 				<div class="kpi-meta" data-i18n="admin.songs_meta">{ i18n.T(locale, "admin.songs_meta") }</div>
 			</article>
-			<article class="kpi-card">
+			<article class="card kpi-card">
 				<div class="kpi-label" data-i18n="admin.sessions">{ i18n.T(locale, "admin.sessions") }</div>
 				<div class="kpi-value" id="stat-sessions">0</div>
 				<div class="kpi-meta" data-i18n="admin.sessions_meta">{ i18n.T(locale, "admin.sessions_meta") }</div>
 			</article>
 		</div>
 		<div class="overview-panels">
-			<div class="panel-card">
+			<div class="card panel-card">
 				<div class="panel-card-header">
 					<h2 class="panel-card-title" data-i18n="admin.recent_users">{ i18n.T(locale, "admin.recent_users") }</h2>
 					<button type="button" class="btn btn-ghost btn-sm" data-jump="users">
@@ -146,9 +146,9 @@ templ adminOverviewSection(locale string) {
 						@IconArrowRight()
 					</button>
 				</div>
-				<div id="overview-recent-users" class="mini-list"></div>
+				<div id="overview-recent-users" class="row-list"></div>
 			</div>
-			<div class="panel-card">
+			<div class="card panel-card">
 				<div class="panel-card-header">
 					<h2 class="panel-card-title" data-i18n="admin.recent_bands">{ i18n.T(locale, "admin.recent_bands") }</h2>
 					<button type="button" class="btn btn-ghost btn-sm" data-jump="bands">
@@ -156,7 +156,7 @@ templ adminOverviewSection(locale string) {
 						@IconArrowRight()
 					</button>
 				</div>
-				<div id="overview-recent-bands" class="mini-list"></div>
+				<div id="overview-recent-bands" class="row-list"></div>
 			</div>
 		</div>
 	</section>
@@ -178,7 +178,7 @@ templ adminUsersSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="users-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_users") } data-i18n-placeholder="admin.search_users"/>
+				<input id="users-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_users") } data-i18n-placeholder="admin.search_users"/>
 			</div>
 			<div class="filter-pills" role="group" aria-label={ i18n.T(locale, "admin.filter_role_aria") }>
 				<button type="button" class="filter-pill is-active" data-user-filter="all" data-i18n="admin.all">{ i18n.T(locale, "admin.all") }</button>
@@ -186,7 +186,7 @@ templ adminUsersSection(locale string) {
 				<button type="button" class="filter-pill" data-user-filter="regular" data-i18n="admin.regular_users">{ i18n.T(locale, "admin.regular_users") }</button>
 			</div>
 		</div>
-		<div class="table-card">
+		<div class="card table-card">
 			<div class="table-scroll">
 				<table class="data-table">
 					<thead>
@@ -223,10 +223,10 @@ templ adminBandsSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="bands-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_bands") } data-i18n-placeholder="admin.search_bands"/>
+				<input id="bands-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_bands") } data-i18n-placeholder="admin.search_bands"/>
 			</div>
 		</div>
-		<div class="table-card">
+		<div class="card table-card">
 			<div class="table-scroll">
 				<table class="data-table">
 					<thead>
@@ -261,13 +261,13 @@ templ adminSongsSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="songs-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_songs") } data-i18n-placeholder="admin.search_songs"/>
+				<input id="songs-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_songs") } data-i18n-placeholder="admin.search_songs"/>
 			</div>
-			<select id="songs-band-filter" class="toolbar-select" aria-label={ i18n.T(locale, "admin.filter_band_aria") }>
+			<select id="songs-band-filter" class="field-input toolbar-select" aria-label={ i18n.T(locale, "admin.filter_band_aria") }>
 				<option value="all" data-i18n="admin.all_bands">{ i18n.T(locale, "admin.all_bands") }</option>
 			</select>
 		</div>
-		<div class="table-card">
+		<div class="card table-card">
 			<div class="table-scroll">
 				<table class="data-table">
 					<thead>
@@ -383,7 +383,7 @@ templ adminModals(locale string) {
 					<button type="submit" class="btn btn-primary btn-sm" data-i18n="admin.add">{ i18n.T(locale, "admin.add") }</button>
 				</form>
 				<p id="form-members-error" class="form-error" role="alert"></p>
-				<div id="members-list" class="members-list"></div>
+				<div id="members-list" class="row-list members-list"></div>
 			</div>
 			<div class="modal-footer">
 				<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
@@ -502,7 +502,7 @@ templ adminInviteModal(locale string) {
 				// Inside the form so the footer closes the dialog, as in the others.
 				<section class="invite-pending" aria-labelledby="invite-pending-title">
 					<h3 id="invite-pending-title" class="field-label" data-i18n="band.invites">{ i18n.T(locale, "band.invites") }</h3>
-					<div id="pending-invites-list" class="band-invites invite-list"></div>
+					<div id="pending-invites-list" class="row-list invite-list"></div>
 				</section>
 				<div class="modal-footer">
 					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.close">{ i18n.T(locale, "admin.close") }</button>
