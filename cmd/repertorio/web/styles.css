@@ -159,6 +159,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Browsers give form controls a font of their own. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -268,7 +276,6 @@ body {
   border: 0;
   border-radius: var(--radius-pill);
   cursor: text;
-  font-family: var(--font-body);
   font-size: 1.05rem;
   color: var(--ink-muted);
   text-align: left;
@@ -337,7 +344,6 @@ body {
   padding: 10px 6px;
   border: 0;
   background: transparent;
-  font-family: var(--font-body);
   font-size: 1.05rem;
   color: var(--ink-primary);
   caret-color: var(--sky-vivid);
@@ -455,7 +461,6 @@ body {
 
 .key-dropdown-group {
   padding: 6px 10px 4px;
-  font-family: var(--font-body);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -478,7 +483,6 @@ body {
   border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
-  font-family: var(--font-body);
   font-size: 0.94rem;
   color: var(--ink-primary);
   text-align: left;
@@ -574,7 +578,6 @@ body {
   border: 0;
   background: transparent;
   cursor: pointer;
-  font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.98rem;
   letter-spacing: 0.01em;
@@ -591,7 +594,6 @@ body {
 
 .sort-indicator {
   display: inline-block;
-  font-family: var(--font-body);
   font-size: 0.95rem;
   line-height: 1;
   color: var(--sky-vivid);
@@ -685,7 +687,6 @@ body {
   border: 1.5px solid var(--sky-vivid);
   border-radius: var(--radius-inline);
   background: var(--surface-card);
-  font-family: var(--font-body);
   font-size: 0.98rem;
   color: var(--ink-primary);
   box-shadow: 0 0 0 3px var(--focus-halo);
@@ -805,7 +806,6 @@ body {
   border-radius: var(--radius-pill);
   background: var(--sky-vivid);
   color: var(--ink-inverse);
-  font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.82rem;
   cursor: pointer;
@@ -901,7 +901,6 @@ body {
   border-radius: var(--radius-pill);
   background: var(--sky-vivid);
   color: var(--ink-inverse);
-  font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.9rem;
   cursor: pointer;
@@ -956,7 +955,6 @@ body {
   width: 100%;
   border: 0;
   background: transparent;
-  font-family: var(--font-body);
   font-size: 0.98rem;
   color: var(--ink-primary);
   outline: none;
@@ -1052,7 +1050,6 @@ body {
   border-radius: var(--radius-control);
   background: var(--surface-page);
   color: var(--ink-primary);
-  font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.82rem;
   letter-spacing: 0.04em;
@@ -1088,7 +1085,6 @@ body {
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  font-family: var(--font-body);
   font-size: 0.92rem;
   color: var(--ink-primary);
   text-align: left;
@@ -1145,7 +1141,6 @@ body {
   padding: 2px 4px;
   border: 0;
   background: transparent;
-  font-family: var(--font-body);
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--ink-primary);
@@ -1186,7 +1181,6 @@ body {
 
 .details-label {
   margin: 0 0 8px;
-  font-family: var(--font-body);
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1201,7 +1195,6 @@ body {
   border: 0;
   resize: vertical;
   background: transparent;
-  font-family: var(--font-body);
   font-size: 0.95rem;
   line-height: 1.6;
   color: var(--ink-primary);
@@ -1245,7 +1238,6 @@ body {
 
 .links-group-title {
   margin: 0 0 6px;
-  font-family: var(--font-body);
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--ink-primary);
@@ -1332,7 +1324,6 @@ a.link-name:hover {
 
 .login-subtitle {
   margin: 0 0 6px;
-  font-family: var(--font-body);
   font-size: 1.08rem;
   font-weight: 700;
   color: var(--ink-primary);
