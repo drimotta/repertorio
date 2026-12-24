@@ -9,6 +9,14 @@
   const params = new URLSearchParams(global.location.search);
   const songId = params.get("id");
   const StoreAPI = global.RepertorioStore;
+  const t = global.RepertorioI18n.t;
+
+  // Attachment categories are stored in Portuguese; these are their labels.
+  const CATEGORY_KEYS = {
+    "tab/partitura": "details.tab_sheet",
+    "gravação": "details.recording",
+    "ideias": "details.ideas"
+  };
 
   const els = {
     form: document.getElementById("details-form"),
@@ -36,15 +44,29 @@
 
   let attachments = [];
   let prevDuration = "";
+  let songName = "";
+  let isLoaded = false;
 
-  // Populate major/minor datalist options from the shared catalog.
-  if (StoreAPI && Array.isArray(StoreAPI.MUSICAL_KEYS)) {
-    StoreAPI.MUSICAL_KEYS.forEach(function (entry) {
+  /** Fills the major/minor suggestions with names in the current language. */
+  function renderKeyOptions() {
+    els.keyList.replaceChildren.apply(els.keyList, StoreAPI.MUSICAL_KEYS.map(function (entry) {
       const opt = document.createElement("option");
       opt.value = entry.value;
       opt.label = entry.label;
-      els.keyList.appendChild(opt);
-    });
+      return opt;
+    }));
+  }
+
+  /** Returns the translated name of a stored attachment category. */
+  function categoryLabel(category) {
+    if (!category) return t("details.file");
+    const key = CATEGORY_KEYS[category];
+    return key ? t(key) : category;
+  }
+
+  /** Shows the saved song name in the browser tab. */
+  function updatePageTitle() {
+    document.title = (songName || t("details.title")) + " — " + t("app.title");
   }
 
   function setStatus(text, isError) {
@@ -78,7 +100,7 @@
     if (!attachments.length) {
       const empty = document.createElement("li");
       empty.className = "attachments-empty";
-      empty.textContent = 'Nenhum arquivo ainda. Use o botão GDRIVE acima.';
+      empty.textContent = t("details.attachments_empty");
       els.attachmentsList.appendChild(empty);
       return;
     }
@@ -89,7 +111,7 @@
 
       const badge = document.createElement("span");
       badge.className = "attachment-badge";
-      badge.textContent = att.category || "arquivo";
+      badge.textContent = categoryLabel(att.category);
 
       const link = document.createElement("a");
       link.className = "attachment-link";
@@ -101,7 +123,7 @@
       const del = document.createElement("button");
       del.type = "button";
       del.className = "delete-button";
-      del.title = "Remover anexo";
+      del.title = t("details.remove_attachment");
       del.setAttribute("aria-label", del.title + ": " + link.textContent);
       del.appendChild(global.RepertorioShell.icon("fa-solid fa-xmark"));
       del.addEventListener("click", function () {
@@ -119,7 +141,7 @@
 
   function loadDetails() {
     if (!songId) {
-      setStatus("Música não informada.", true);
+      setStatus(t("details.no_song"), true);
       return;
     }
     fetch("/api/songs/" + encodeURIComponent(songId))
@@ -148,22 +170,26 @@
         syncCoverVisibility();
         syncStreamingLink();
         renderAttachments();
-        document.title = (d.name || "Detalhes") + " — Repertório";
+        songName = d.name || "";
+        isLoaded = true;
+        updatePageTitle();
       })
       .catch(function () {
-        setStatus("Não foi possível carregar os detalhes.", true);
+        setStatus(t("details.load_failed"), true);
       });
   }
 
   function saveDetails() {
     if (!songId) return;
-    setStatus("Salvando...");
+    setStatus(t("details.saving"));
 
+    // The server only knows Portuguese key names, so "D minor" is sent as "Dm".
+    const key = StoreAPI.normalizeKey(els.key.value);
     const payload = {
       id: songId,
       name: els.name.value,
       duration: els.duration.value,
-      key: els.key.value,
+      key: key.ok ? key.value : els.key.value,
       isCover: els.isCover.checked,
       coverArtist: els.isCover.checked ? els.coverArtist.value : "",
       bpm: els.bpm.value,
@@ -181,7 +207,7 @@
     })
       .then(function (res) {
         return res.json().then(function (body) {
-          if (!res.ok) throw new Error(body.error || "Erro ao salvar.");
+          if (!res.ok) throw new Error(body.error || t("details.save_failed"));
           return body;
         });
       })
@@ -189,8 +215,9 @@
         els.duration.value = saved.duration || "";
         prevDuration = els.duration.value;
         els.key.value = saved.key || "";
-        document.title = (saved.name || "Detalhes") + " — Repertório";
-        setStatus("Salvo");
+        songName = saved.name || "";
+        updatePageTitle();
+        setStatus(t("details.saved"));
       })
       .catch(function (err) {
         setStatus(err.message, true);
@@ -234,9 +261,9 @@
     els.gdriveDropdown.hidden = true;
     els.gdriveBtn.setAttribute("aria-expanded", "false");
 
-    const name = global.prompt("Nome do arquivo/link (" + category + "):");
+    const name = global.prompt(t("details.prompt_name", { category: categoryLabel(category) }));
     if (!name) return;
-    const url = global.prompt("URL do Google Drive (opcional):", "https://drive.google.com/");
+    const url = global.prompt(t("details.prompt_url"), "https://drive.google.com/");
     if (url === null) return;
 
     attachments.push({
@@ -260,5 +287,14 @@
     saveDetails();
   });
 
+  global.addEventListener("repertorio:lang", function () {
+    renderKeyOptions();
+    // Before the song arrives there is nothing to redraw.
+    if (!isLoaded) return;
+    renderAttachments();
+    updatePageTitle();
+  });
+
+  renderKeyOptions();
   loadDetails();
 })(window, document);

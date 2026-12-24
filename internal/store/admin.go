@@ -232,9 +232,32 @@ func (s *SQLiteStore) adminGetUserByID(ctx context.Context, id string) (AdminUse
 	return u, nil
 }
 
+// errInvalidPassword is returned for passwords that cannot be hashed.
+var errInvalidPassword = &song.ValidationError{Field: "password", Key: "admin.err_password_invalid", Message: "Senha inválida."}
+
+// validateAdminUser checks the normalized fields shared by the admin create
+// and update forms.
+func validateAdminUser(email, name string) error {
+	if email == "" || !strings.Contains(email, "@") {
+		return &song.ValidationError{Field: "email", Key: "admin.err_email_invalid", Message: "E-mail inválido."}
+	}
+	if name == "" {
+		return &song.ValidationError{Field: "name", Key: "admin.err_name_required", Message: "O nome não pode ficar vazio."}
+	}
+	return nil
+}
+
 // AdminCreateUser validates and inserts a new user account, mapping duplicate
 // active email constraints to ErrConflict so the API can return HTTP 409.
 func (s *SQLiteStore) AdminCreateUser(ctx context.Context, in AdminUserCreateInput) (AdminUser, error) {
+	// createUser returns plain errors for these, which the API would report as
+	// an internal failure instead of pointing at the field.
+	if err := validateAdminUser(strings.TrimSpace(in.Email), strings.TrimSpace(in.Name)); err != nil {
+		return AdminUser{}, err
+	}
+	if strings.TrimSpace(in.Password) == "" {
+		return AdminUser{}, errInvalidPassword
+	}
 	u, err := s.createUser(ctx, in.Email, in.Phone, in.Name, in.Password, in.IsAdmin)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
@@ -252,11 +275,8 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 	normName := strings.TrimSpace(in.Name)
 	normPhone := strings.TrimSpace(in.Phone)
 
-	if normEmail == "" || !strings.Contains(normEmail, "@") {
-		return AdminUser{}, &song.ValidationError{Field: "email", Message: "E-mail inválido."}
-	}
-	if normName == "" {
-		return AdminUser{}, &song.ValidationError{Field: "name", Message: "O nome não pode ficar vazio."}
+	if err := validateAdminUser(normEmail, normName); err != nil {
+		return AdminUser{}, err
 	}
 
 	adminInt := 0
@@ -272,7 +292,7 @@ func (s *SQLiteStore) AdminUpdateUser(ctx context.Context, id string, in AdminUs
 	if strings.TrimSpace(in.Password) != "" {
 		hash, hashErr := auth.HashPassword(in.Password)
 		if hashErr != nil {
-			return AdminUser{}, &song.ValidationError{Field: "password", Message: "Senha inválida."}
+			return AdminUser{}, errInvalidPassword
 		}
 		res, err = s.db.ExecContext(ctx, `
 			UPDATE users
@@ -491,7 +511,7 @@ func (s *SQLiteStore) adminGetBandByID(ctx context.Context, id string) (AdminBan
 func (s *SQLiteStore) AdminCreateBand(ctx context.Context, name, ownerUserID string) (AdminBand, error) {
 	normName := strings.TrimSpace(name)
 	if normName == "" {
-		return AdminBand{}, &song.ValidationError{Field: "name", Message: "O nome da banda não pode ficar vazio."}
+		return AdminBand{}, &song.ValidationError{Field: "name", Key: "band.name_required", Message: "O nome da banda não pode ficar vazio."}
 	}
 
 	id, err := newID()
@@ -519,7 +539,7 @@ func (s *SQLiteStore) AdminCreateBand(ctx context.Context, name, ownerUserID str
 			SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL
 		`, ownerUserID).Scan(&exists); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				return AdminBand{}, &song.ValidationError{Field: "ownerUserId", Message: "Usuário proprietário não encontrado."}
+				return AdminBand{}, &song.ValidationError{Field: "ownerUserId", Key: "admin.err_owner_not_found", Message: "Usuário proprietário não encontrado."}
 			}
 			return AdminBand{}, fmt.Errorf("check owner user: %w", err)
 		}
@@ -541,7 +561,7 @@ func (s *SQLiteStore) AdminCreateBand(ctx context.Context, name, ownerUserID str
 func (s *SQLiteStore) AdminUpdateBand(ctx context.Context, id, name string) (AdminBand, error) {
 	normName := strings.TrimSpace(name)
 	if normName == "" {
-		return AdminBand{}, &song.ValidationError{Field: "name", Message: "O nome da banda não pode ficar vazio."}
+		return AdminBand{}, &song.ValidationError{Field: "name", Key: "band.name_required", Message: "O nome da banda não pode ficar vazio."}
 	}
 
 	now := unixNow()
@@ -873,10 +893,10 @@ func (s *SQLiteStore) AdminCreateSong(ctx context.Context, in AdminSongInput) (A
 	}
 
 	if clean.BandID == "" {
-		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Selecione uma banda para a música."}
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Key: "song.band_required", Message: "Selecione uma banda para a música."}
 	}
 	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
-		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Key: "song.band_not_found", Message: "Banda não encontrada."}
 	}
 	bandID := clean.BandID
 
@@ -923,10 +943,10 @@ func (s *SQLiteStore) AdminUpdateSong(ctx context.Context, id string, in AdminSo
 	}
 
 	if clean.BandID == "" {
-		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Selecione uma banda para a música."}
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Key: "song.band_required", Message: "Selecione uma banda para a música."}
 	}
 	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
-		return AdminSong{}, &song.ValidationError{Field: "bandId", Message: "Banda não encontrada."}
+		return AdminSong{}, &song.ValidationError{Field: "bandId", Key: "song.band_not_found", Message: "Banda não encontrada."}
 	}
 	bandID := clean.BandID
 
@@ -993,6 +1013,7 @@ func (s *SQLiteStore) AdminRestoreSong(ctx context.Context, id string) (AdminSon
 	if err := s.requireActiveBand(ctx, existing.BandID); err != nil {
 		return AdminSong{}, &song.ValidationError{
 			Field:   "bandId",
+			Key:     "admin.err_restore_band_first",
 			Message: "Restaure a banda antes de restaurar esta música.",
 		}
 	}

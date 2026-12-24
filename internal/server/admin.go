@@ -103,12 +103,12 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux) {
 func (s *Server) handleAdminListInvites(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.inviteRepo.(*store.SQLiteStore)
 	if !ok {
-		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "admin.err_invites_unavailable"))
 		return
 	}
 	items, err := st.ListPendingInvites(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Failed to load pending invites.")
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"invites": items})
@@ -118,16 +118,16 @@ func (s *Server) handleAdminListInvites(w http.ResponseWriter, r *http.Request) 
 func (s *Server) handleAdminExpireInvite(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.inviteRepo.(*store.SQLiteStore)
 	if !ok {
-		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "admin.err_invites_unavailable"))
 		return
 	}
 	token := r.PathValue("token")
 	if err := st.ExpireInvite(r.Context(), token); err != nil {
 		if errors.Is(err, store.ErrInviteNotFound) {
-			writeError(w, http.StatusNotFound, "", "Invite not found.")
+			writeError(w, http.StatusNotFound, "", reqMsg(r, "admin.err_invite_not_found"))
 			return
 		}
-		writeError(w, http.StatusInternalServerError, "", "Failed to expire invite.")
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -137,7 +137,7 @@ func (s *Server) handleAdminExpireInvite(w http.ResponseWriter, r *http.Request)
 // optionally bound to an existing band or pre-filled email address.
 func (s *Server) handleAdminCreateInvite(w http.ResponseWriter, r *http.Request) {
 	if s.inviteRepo == nil {
-		writeError(w, http.StatusNotImplemented, "", "Invites not configured.")
+		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "admin.err_invites_unavailable"))
 		return
 	}
 	var payload struct {
@@ -149,7 +149,7 @@ func (s *Server) handleAdminCreateInvite(w http.ResponseWriter, r *http.Request)
 	}
 	st, ok := s.inviteRepo.(*store.SQLiteStore)
 	if !ok {
-		writeError(w, http.StatusNotImplemented, "", "Invites not supported by store.")
+		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "admin.err_invites_unavailable"))
 		return
 	}
 	var createdBy string
@@ -158,7 +158,7 @@ func (s *Server) handleAdminCreateInvite(w http.ResponseWriter, r *http.Request)
 	}
 	inv, err := st.CreateInviteBy(r.Context(), payload.BandID, payload.Email, createdBy, 0)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "", err.Error())
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
@@ -198,7 +198,7 @@ func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.adminRepo.AdminGetStats(r.Context())
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, stats)
@@ -207,7 +207,7 @@ func (s *Server) handleAdminStats(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := s.adminRepo.AdminListUsers(r.Context())
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"users": users})
@@ -216,12 +216,12 @@ func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminCreateUser(w http.ResponseWriter, r *http.Request) {
 	var in store.AdminUserCreateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	created, err := s.adminRepo.AdminCreateUser(r.Context(), in)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -231,16 +231,16 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var in store.AdminUserUpdateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	if actor, ok := r.Context().Value(userContextKey{}).(auth.User); ok && actor.ID == id && !in.IsAdmin {
-		writeError(w, http.StatusBadRequest, "isAdmin", "Você não pode remover seu próprio acesso de administrador.")
+		writeError(w, http.StatusBadRequest, "isAdmin", reqMsg(r, "admin.err_self_demote"))
 		return
 	}
 	updated, err := s.adminRepo.AdminUpdateUser(r.Context(), id, in)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -249,11 +249,11 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if actor, ok := r.Context().Value(userContextKey{}).(auth.User); ok && actor.ID == id {
-		writeError(w, http.StatusBadRequest, "", "Você não pode excluir sua própria conta.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "admin.err_self_delete"))
 		return
 	}
 	if err := s.adminRepo.AdminDeleteUser(r.Context(), id); err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -262,7 +262,7 @@ func (s *Server) handleAdminDeleteUser(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminListBands(w http.ResponseWriter, r *http.Request) {
 	bands, err := s.adminRepo.AdminListBands(r.Context())
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"bands": bands})
@@ -274,12 +274,12 @@ func (s *Server) handleAdminCreateBand(w http.ResponseWriter, r *http.Request) {
 		OwnerUserID string `json:"ownerUserId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	created, err := s.adminRepo.AdminCreateBand(r.Context(), payload.Name, payload.OwnerUserID)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -291,12 +291,12 @@ func (s *Server) handleAdminUpdateBand(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	updated, err := s.adminRepo.AdminUpdateBand(r.Context(), id, payload.Name)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -305,7 +305,7 @@ func (s *Server) handleAdminUpdateBand(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminDeleteBand(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.adminRepo.AdminDeleteBand(r.Context(), id); err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -315,7 +315,7 @@ func (s *Server) handleAdminListBandMembers(w http.ResponseWriter, r *http.Reque
 	id := r.PathValue("id")
 	members, err := s.adminRepo.AdminListBandMembers(r.Context(), id)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"members": members})
@@ -328,11 +328,11 @@ func (s *Server) handleAdminUpsertBandMember(w http.ResponseWriter, r *http.Requ
 		Role string `json:"role"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	if err := s.adminRepo.AdminUpsertBandMember(r.Context(), bandID, userID, payload.Role); err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -342,7 +342,7 @@ func (s *Server) handleAdminRemoveBandMember(w http.ResponseWriter, r *http.Requ
 	bandID := r.PathValue("id")
 	userID := r.PathValue("userId")
 	if err := s.adminRepo.AdminRemoveBandMember(r.Context(), bandID, userID); err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -351,7 +351,7 @@ func (s *Server) handleAdminRemoveBandMember(w http.ResponseWriter, r *http.Requ
 func (s *Server) handleAdminListSongs(w http.ResponseWriter, r *http.Request) {
 	songs, err := s.adminRepo.AdminListSongs(r.Context())
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"songs": songs})
@@ -360,12 +360,12 @@ func (s *Server) handleAdminListSongs(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminCreateSong(w http.ResponseWriter, r *http.Request) {
 	var in store.AdminSongInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	created, err := s.adminRepo.AdminCreateSong(r.Context(), in)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -375,12 +375,12 @@ func (s *Server) handleAdminUpdateSong(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var in store.AdminSongInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	updated, err := s.adminRepo.AdminUpdateSong(r.Context(), id, in)
 	if err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -389,25 +389,27 @@ func (s *Server) handleAdminUpdateSong(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminDeleteSong(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if err := s.adminRepo.AdminDeleteSong(r.Context(), id); err != nil {
-		handleAdminRepoError(w, err)
+		handleAdminRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func handleAdminRepoError(w http.ResponseWriter, err error) {
+// handleAdminRepoError maps store errors to HTTP responses in the caller's
+// language. Unexpected errors get a generic message so no internals leak.
+func handleAdminRepoError(w http.ResponseWriter, r *http.Request, err error) {
 	var valErr *song.ValidationError
 	if errors.As(err, &valErr) {
-		writeError(w, http.StatusBadRequest, valErr.Field, valErr.Message)
+		writeError(w, http.StatusBadRequest, valErr.Field, validationMsg(r, valErr))
 		return
 	}
 	if errors.Is(err, store.ErrConflict) {
-		writeError(w, http.StatusConflict, "email", "Já existe um registro com este valor.")
+		writeError(w, http.StatusConflict, "email", reqMsg(r, "admin.err_conflict"))
 		return
 	}
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "", "Registro não encontrado.")
+		writeError(w, http.StatusNotFound, "", reqMsg(r, "admin.err_not_found"))
 		return
 	}
-	writeError(w, http.StatusInternalServerError, "", "Erro interno ao acessar o banco de dados.")
+	writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
 }

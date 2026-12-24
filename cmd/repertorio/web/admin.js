@@ -6,6 +6,8 @@
 (function (global, document) {
   "use strict";
 
+  const t = global.RepertorioI18n.t;
+
   // Row icons as markup, because the admin tables are built from HTML strings.
   const TRASH_ICON = global.RepertorioShell.icon("fa-regular fa-trash-can").outerHTML;
   const REMOVE_ICON = global.RepertorioShell.icon("fa-solid fa-xmark").outerHTML;
@@ -22,25 +24,19 @@
     pendingConfirm: null
   };
 
-  const SECTION_LABELS = {
-    overview: "Visão Geral",
-    users: "Usuários",
-    bands: "Bandas",
-    songs: "Músicas"
-  };
+  /**
+   * Translates a catalog key for use inside an HTML string.
+   * @param {string} key Catalog key.
+   * @param {Object<string, *>} [params] Placeholder values by name.
+   * @returns {string} Escaped text.
+   */
+  function th(key, params) {
+    return escapeHTML(t(key, params));
+  }
 
+  /** Returns the translated name of a section, whose key matches its id. */
   function sectionLabel(section) {
-    const keyMap = {
-      overview: "admin.overview",
-      users: "admin.users",
-      bands: "admin.bands",
-      songs: "admin.songs"
-    };
-    const key = keyMap[section];
-    if (key && global.RepertorioI18n && typeof global.RepertorioI18n.t === "function") {
-      return global.RepertorioI18n.t(key);
-    }
-    return SECTION_LABELS[section] || section;
+    return t("admin." + section);
   }
 
   // =========================================================================
@@ -65,7 +61,7 @@
       data = null;
     }
     if (!res.ok) {
-      const msg = (data && data.error) || "Erro ao comunicar com o servidor.";
+      const msg = (data && data.error) || t("admin.server_error");
       throw new Error(msg);
     }
     return data;
@@ -83,7 +79,7 @@
   }
 
   /**
-   * Formats an API timestamp as a pt-BR calendar date, or an em dash if unset.
+   * Formats an API timestamp as a calendar date in the current locale, or an em dash if unset.
    * @param {number} unixSeconds Unix timestamp in seconds.
    * @returns {string}
    */
@@ -92,7 +88,7 @@
     // The API sends seconds; Date expects milliseconds.
     const d = new Date(unixSeconds * 1000);
     if (Number.isNaN(d.getTime())) return "—";
-    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    return d.toLocaleDateString(global.RepertorioI18n.getLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
   }
 
   function escapeHTML(str) {
@@ -124,7 +120,7 @@
       state.songs = (songsRes && songsRes.songs) || [];
       renderAll();
     } catch (err) {
-      showToast(err.message || "Falha ao carregar dados.", true);
+      showToast(err.message || t("admin.load_failed"), true);
     }
   }
 
@@ -144,7 +140,7 @@
 
   function renderAccount() {
     if (!state.me) return;
-    document.getElementById("admin-user-name").textContent = state.me.name || "Administrador";
+    document.getElementById("admin-user-name").textContent = state.me.name || t("admin.administrator");
     document.getElementById("admin-user-email").textContent = state.me.email || "";
   }
 
@@ -164,11 +160,11 @@
     const usersEl = document.getElementById("overview-recent-users");
     const recentUsers = state.users.slice(0, 5);
     usersEl.innerHTML = recentUsers.length === 0
-      ? '<p class="cell-muted">Nenhum usuário cadastrado.</p>'
+      ? '<p class="cell-muted">' + th("admin.users_empty") + '</p>'
       : recentUsers.map(function (u) {
           const badge = u.isAdmin
-            ? '<span class="badge badge-admin">Admin</span>'
-            : '<span class="badge badge-user">Usuário</span>';
+            ? '<span class="badge badge-admin">' + th("admin.admin_badge") + '</span>'
+            : '<span class="badge badge-user">' + th("admin.user") + '</span>';
           return (
             '<div class="mini-row">' +
               '<div>' +
@@ -183,13 +179,13 @@
     const bandsEl = document.getElementById("overview-recent-bands");
     const recentBands = state.bands.slice(0, 5);
     bandsEl.innerHTML = recentBands.length === 0
-      ? '<p class="cell-muted">Nenhuma banda cadastrada.</p>'
+      ? '<p class="cell-muted">' + th("admin.bands_empty") + '</p>'
       : recentBands.map(function (b) {
           return (
             '<div class="mini-row">' +
               '<div>' +
                 '<div class="mini-row-primary">' + escapeHTML(b.name) + '</div>' +
-                '<div class="mini-row-sub">' + b.memberCount + ' membro(s) · ' + b.songCount + ' música(s)</div>' +
+                '<div class="mini-row-sub">' + th("admin.member_count", { count: b.memberCount }) + ' · ' + th("admin.song_count", { count: b.songCount }) + '</div>' +
               '</div>' +
               '<span class="badge badge-outline">' + formatDate(b.createdAt) + '</span>' +
             '</div>'
@@ -212,18 +208,18 @@
 
     const tbody = document.getElementById("users-tbody");
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">Nenhum usuário encontrado.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">' + th("admin.users_not_found") + '</td></tr>';
       return;
     }
 
     tbody.innerHTML = filtered.map(function (u) {
       const isSelf = state.me && state.me.id === u.id;
       const roleBadge = u.isAdmin
-        ? '<span class="badge badge-admin">Admin</span>'
-        : '<span class="badge badge-user">Usuário</span>';
+        ? '<span class="badge badge-admin">' + th("admin.admin_badge") + '</span>'
+        : '<span class="badge badge-user">' + th("admin.user") + '</span>';
       return (
         '<tr>' +
-          '<td class="cell-primary">' + escapeHTML(u.name) + (isSelf ? ' <span class="badge badge-sky">você</span>' : '') + '</td>' +
+          '<td class="cell-primary">' + escapeHTML(u.name) + (isSelf ? ' <span class="badge badge-sky">' + th("admin.you") + '</span>' : '') + '</td>' +
           '<td>' + escapeHTML(u.email) + '</td>' +
           '<td class="cell-muted">' + (u.phone ? escapeHTML(u.phone) : '—') + '</td>' +
           '<td>' + roleBadge + '</td>' +
@@ -231,8 +227,8 @@
           '<td class="cell-muted">' + formatDate(u.createdAt) + '</td>' +
           '<td class="col-actions">' +
             '<div class="row-actions">' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-edit-user="' + escapeHTML(u.id) + '">Editar</button>' +
-              '<button type="button" class="icon-btn is-danger" data-delete-user="' + escapeHTML(u.id) + '"' + (isSelf ? ' disabled title="Não é possível excluir sua própria conta"' : ' title="Excluir usuário"') + '>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-edit-user="' + escapeHTML(u.id) + '">' + th("admin.edit") + '</button>' +
+              '<button type="button" class="icon-btn is-danger" data-delete-user="' + escapeHTML(u.id) + '"' + (isSelf ? ' disabled title="' + th("admin.delete_self") + '"' : ' title="' + th("admin.delete_user") + '"') + '>' +
                 TRASH_ICON +
               '</button>' +
             '</div>' +
@@ -251,7 +247,7 @@
 
     const tbody = document.getElementById("bands-tbody");
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">Nenhuma banda encontrada.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">' + th("admin.bands_not_found") + '</td></tr>';
       return;
     }
 
@@ -261,16 +257,16 @@
           '<td class="cell-primary">' + escapeHTML(b.name) + '</td>' +
           '<td class="col-num">' +
             '<button type="button" class="badge badge-outline badge-clickable" data-manage-members="' + escapeHTML(b.id) + '">' +
-              b.memberCount + ' membro(s)' +
+              th("admin.member_count", { count: b.memberCount }) +
             '</button>' +
           '</td>' +
           '<td class="col-num">' + b.songCount + '</td>' +
           '<td class="cell-muted">' + formatDate(b.createdAt) + '</td>' +
           '<td class="col-actions">' +
             '<div class="row-actions">' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-manage-members="' + escapeHTML(b.id) + '">Membros</button>' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-edit-band="' + escapeHTML(b.id) + '">Editar</button>' +
-              '<button type="button" class="icon-btn is-danger" data-delete-band="' + escapeHTML(b.id) + '" title="Excluir banda">' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-manage-members="' + escapeHTML(b.id) + '">' + th("admin.members") + '</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-edit-band="' + escapeHTML(b.id) + '">' + th("admin.edit") + '</button>' +
+              '<button type="button" class="icon-btn is-danger" data-delete-band="' + escapeHTML(b.id) + '" title="' + th("admin.delete_band") + '">' +
                 TRASH_ICON +
               '</button>' +
             '</div>' +
@@ -283,7 +279,7 @@
   function renderSongsBandFilter() {
     const sel = document.getElementById("songs-band-filter");
     const prev = sel.value || "all";
-    sel.innerHTML = '<option value="all">Todas as bandas</option>' +
+    sel.innerHTML = '<option value="all">' + th("admin.all_bands") + '</option>' +
       state.bands.map(function (b) {
         return '<option value="' + escapeHTML(b.id) + '">' + escapeHTML(b.name) + '</option>';
       }).join("");
@@ -307,17 +303,17 @@
 
     const tbody = document.getElementById("songs-tbody");
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">Nenhuma música encontrada.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">' + th("admin.songs_not_found") + '</td></tr>';
       return;
     }
 
     tbody.innerHTML = filtered.map(function (s) {
       const bandLabel = s.bandName
         ? '<span class="badge badge-sky">' + escapeHTML(s.bandName) + '</span>'
-        : '<span class="cell-muted">Sem banda</span>';
+        : '<span class="cell-muted">' + th("admin.no_band") + '</span>';
       const typeLabel = s.isCover
-        ? '<span class="badge badge-outline">Cover' + (s.coverArtist ? ' · ' + escapeHTML(s.coverArtist) : '') + '</span>'
-        : '<span class="badge badge-user">Autoral</span>';
+        ? '<span class="badge badge-outline">' + th("admin.cover") + (s.coverArtist ? ' · ' + escapeHTML(s.coverArtist) : '') + '</span>'
+        : '<span class="badge badge-user">' + th("admin.original") + '</span>';
       return (
         '<tr>' +
           '<td class="cell-primary">' + escapeHTML(s.name) + '</td>' +
@@ -329,8 +325,8 @@
           '<td class="cell-muted">' + (s.tuning ? escapeHTML(s.tuning) : '—') + '</td>' +
           '<td class="col-actions">' +
             '<div class="row-actions">' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-edit-song="' + escapeHTML(s.id) + '">Editar</button>' +
-              '<button type="button" class="icon-btn is-danger" data-delete-song="' + escapeHTML(s.id) + '" title="Excluir música">' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-edit-song="' + escapeHTML(s.id) + '">' + th("admin.edit") + '</button>' +
+              '<button type="button" class="icon-btn is-danger" data-delete-song="' + escapeHTML(s.id) + '" title="' + th("admin.delete_song") + '">' +
                 TRASH_ICON +
               '</button>' +
             '</div>' +
@@ -380,7 +376,7 @@
 
   function openUserModal(user) {
     const isEdit = Boolean(user);
-    document.getElementById("modal-user-title").textContent = isEdit ? "Editar usuário" : "Novo usuário";
+    document.getElementById("modal-user-title").textContent = t(isEdit ? "admin.edit_user" : "admin.new_user");
     document.getElementById("user-id").value = isEdit ? user.id : "";
     document.getElementById("user-name").value = isEdit ? user.name : "";
     document.getElementById("user-email").value = isEdit ? user.email : "";
@@ -396,14 +392,14 @@
 
   function openBandModal(band) {
     const isEdit = Boolean(band);
-    document.getElementById("modal-band-title").textContent = isEdit ? "Editar banda" : "Nova banda";
+    document.getElementById("modal-band-title").textContent = t(isEdit ? "admin.edit_band" : "admin.new_band");
     document.getElementById("band-id").value = isEdit ? band.id : "";
     document.getElementById("band-name").value = isEdit ? band.name : "";
     const ownerField = document.getElementById("band-owner-field");
     ownerField.hidden = isEdit;
     if (!isEdit) {
       const sel = document.getElementById("band-owner");
-      sel.innerHTML = '<option value="">Nenhum</option>' +
+      sel.innerHTML = '<option value="">' + th("admin.none") + '</option>' +
         state.users.map(function (u) {
           return '<option value="' + escapeHTML(u.id) + '">' + escapeHTML(u.name) + ' (' + escapeHTML(u.email) + ')</option>';
         }).join("");
@@ -415,13 +411,17 @@
 
   async function openBandMembersModal(band) {
     state.activeBandForMembers = band;
-    document.getElementById("modal-members-title").textContent = "Membros — " + band.name;
-    document.getElementById("modal-members-subtitle").textContent = "Adicione, altere o papel ou remova participantes desta banda.";
+    document.getElementById("modal-members-title").textContent = t("admin.members") + " — " + band.name;
+    document.getElementById("modal-members-subtitle").textContent = t("admin.members_subtitle");
     document.getElementById("form-members-error").textContent = "";
     openModal("modal-members");
     await refreshBandMembersList();
   }
 
+  /**
+   * Reloads the members dialog of the active band: the users still available
+   * to add, and one row per current member with its translated role.
+   */
   async function refreshBandMembersList() {
     const band = state.activeBandForMembers;
     if (!band) return;
@@ -434,7 +434,7 @@
       const sel = document.getElementById("member-user-select");
       const available = state.users.filter(function (u) { return !memberIds.has(u.id); });
       if (available.length === 0) {
-        sel.innerHTML = '<option value="">Todos os usuários já participam</option>';
+        sel.innerHTML = '<option value="">' + th("admin.all_users_joined") + '</option>';
         sel.disabled = true;
       } else {
         sel.disabled = false;
@@ -445,15 +445,15 @@
 
       const listEl = document.getElementById("members-list");
       if (members.length === 0) {
-        listEl.innerHTML = '<p class="cell-muted">Esta banda ainda não possui membros.</p>';
+        listEl.innerHTML = '<p class="cell-muted">' + th("admin.members_empty") + '</p>';
         return;
       }
       listEl.innerHTML = members.map(function (m) {
         const nextRole = m.role === "owner" ? "member" : "owner";
-        const toggleLabel = m.role === "owner" ? "Tornar membro" : "Tornar owner";
+        const toggleLabel = t(m.role === "owner" ? "admin.make_member" : "admin.make_owner");
         const badge = m.role === "owner"
-          ? '<span class="badge badge-admin">Owner</span>'
-          : '<span class="badge badge-user">Membro</span>';
+          ? '<span class="badge badge-admin">' + th("admin.owner") + '</span>'
+          : '<span class="badge badge-user">' + th("admin.member") + '</span>';
         return (
           '<div class="member-row">' +
             '<div>' +
@@ -461,8 +461,8 @@
               '<div class="mini-row-sub">' + escapeHTML(m.userEmail) + '</div>' +
             '</div>' +
             '<div class="member-actions">' +
-              '<button type="button" class="btn btn-outline btn-sm" data-toggle-member-role="' + escapeHTML(m.userId) + '" data-next-role="' + nextRole + '">' + toggleLabel + '</button>' +
-              '<button type="button" class="icon-btn is-danger" data-remove-member="' + escapeHTML(m.userId) + '" title="Remover membro">' +
+              '<button type="button" class="btn btn-outline btn-sm" data-toggle-member-role="' + escapeHTML(m.userId) + '" data-next-role="' + nextRole + '">' + escapeHTML(toggleLabel) + '</button>' +
+              '<button type="button" class="icon-btn is-danger" data-remove-member="' + escapeHTML(m.userId) + '" title="' + th("admin.remove_member") + '">' +
                 REMOVE_ICON +
               '</button>' +
             '</div>' +
@@ -476,12 +476,12 @@
 
   function openSongModal(song) {
     const isEdit = Boolean(song);
-    document.getElementById("modal-song-title").textContent = isEdit ? "Editar música" : "Nova música";
+    document.getElementById("modal-song-title").textContent = t(isEdit ? "admin.edit_song" : "admin.new_song");
     document.getElementById("song-id").value = isEdit ? song.id : "";
     document.getElementById("song-name").value = isEdit ? song.name : "";
     const bandSel = document.getElementById("song-band");
     if (state.bands.length === 0) {
-      bandSel.innerHTML = '<option value="">Crie uma banda antes de adicionar músicas</option>';
+      bandSel.innerHTML = '<option value="">' + th("admin.song_needs_band") + '</option>';
     } else {
       bandSel.innerHTML = state.bands.map(function (b) {
         return '<option value="' + escapeHTML(b.id) + '">' + escapeHTML(b.name) + '</option>';
@@ -519,7 +519,7 @@
 
     // Refresh & Logout
     document.getElementById("refresh-all-btn").addEventListener("click", function () {
-      loadAll().then(function () { showToast("Dados atualizados."); });
+      loadAll().then(function () { showToast(t("admin.refreshed")); });
     });
 
     document.getElementById("admin-logout-btn").addEventListener("click", async function () {
@@ -581,10 +581,10 @@
       if (delBtn && !delBtn.disabled) {
         const u = state.users.find(function (x) { return x.id === delBtn.dataset.deleteUser; });
         if (!u) return;
-        openConfirm('Excluir o usuário "' + u.name + '" (' + u.email + ')? As sessões e vínculos com bandas também serão removidos.', async function () {
+        openConfirm(t("admin.confirm_delete_user", { name: u.name, email: u.email }), async function () {
           try {
             await api("DELETE", "/api/admin/users/" + encodeURIComponent(u.id));
-            showToast("Usuário excluído.");
+            showToast(t("admin.user_deleted"));
             await loadAll();
           } catch (err) {
             showToast(err.message, true);
@@ -610,10 +610,10 @@
       if (delBtn) {
         const b = state.bands.find(function (x) { return x.id === delBtn.dataset.deleteBand; });
         if (!b) return;
-        openConfirm('Excluir a banda "' + b.name + '"? Todas as músicas vinculadas a esta banda também serão excluídas.', async function () {
+        openConfirm(t("admin.confirm_delete_band", { name: b.name }), async function () {
           try {
             await api("DELETE", "/api/admin/bands/" + encodeURIComponent(b.id));
-            showToast("Banda excluída.");
+            showToast(t("admin.band_deleted"));
             await loadAll();
           } catch (err) {
             showToast(err.message, true);
@@ -633,10 +633,10 @@
       if (delBtn) {
         const s = state.songs.find(function (x) { return x.id === delBtn.dataset.deleteSong; });
         if (!s) return;
-        openConfirm('Excluir a música "' + s.name + '" permanentemente?', async function () {
+        openConfirm(t("admin.confirm_delete_song", { name: s.name }), async function () {
           try {
             await api("DELETE", "/api/admin/songs/" + encodeURIComponent(s.id));
-            showToast("Música excluída.");
+            showToast(t("admin.song_deleted"));
             await loadAll();
           } catch (err) {
             showToast(err.message, true);
@@ -661,10 +661,10 @@
       try {
         if (id) {
           await api("PUT", "/api/admin/users/" + encodeURIComponent(id), payload);
-          showToast("Usuário atualizado.");
+          showToast(t("admin.user_updated"));
         } else {
           await api("POST", "/api/admin/users", payload);
-          showToast("Usuário criado.");
+          showToast(t("admin.user_created"));
         }
         closeAllModals();
         await loadAll();
@@ -683,11 +683,11 @@
       try {
         if (id) {
           await api("PUT", "/api/admin/bands/" + encodeURIComponent(id), { name: name });
-          showToast("Banda atualizada.");
+          showToast(t("admin.band_updated"));
         } else {
           const ownerUserId = document.getElementById("band-owner").value;
           await api("POST", "/api/admin/bands", { name: name, ownerUserId: ownerUserId });
-          showToast("Banda criada.");
+          showToast(t("admin.band_created"));
         }
         closeAllModals();
         await loadAll();
@@ -706,7 +706,7 @@
       document.getElementById("form-members-error").textContent = "";
       try {
         await api("PUT", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members/" + encodeURIComponent(userId), { role: role });
-        showToast("Membro adicionado.");
+        showToast(t("admin.member_added"));
         await loadAll();
         await refreshBandMembersList();
       } catch (err) {
@@ -723,7 +723,7 @@
         const role = toggleBtn.dataset.nextRole;
         try {
           await api("PUT", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members/" + encodeURIComponent(userId), { role: role });
-          showToast("Papel atualizado.");
+          showToast(t("admin.role_updated"));
           await refreshBandMembersList();
         } catch (err) {
           document.getElementById("form-members-error").textContent = err.message;
@@ -735,7 +735,7 @@
         const userId = removeBtn.dataset.removeMember;
         try {
           await api("DELETE", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members/" + encodeURIComponent(userId));
-          showToast("Membro removido.");
+          showToast(t("admin.member_removed"));
           await loadAll();
           await refreshBandMembersList();
         } catch (err) {
@@ -763,10 +763,10 @@
       try {
         if (id) {
           await api("PUT", "/api/admin/songs/" + encodeURIComponent(id), payload);
-          showToast("Música atualizada.");
+          showToast(t("admin.song_updated"));
         } else {
           await api("POST", "/api/admin/songs", payload);
-          showToast("Música criada.");
+          showToast(t("admin.song_created"));
         }
         closeAllModals();
         await loadAll();
@@ -781,6 +781,8 @@
   global.addEventListener("repertorio:lang", function () {
     const titleEl = document.getElementById("topbar-section-title");
     if (titleEl) titleEl.textContent = sectionLabel(state.section);
+    // Until the first load finishes, rendering would show "no results" rows.
+    if (state.me) renderAll();
   });
 
   document.addEventListener("DOMContentLoaded", function () {

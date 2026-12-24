@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"software.drimotta.dev/repertorio/internal/auth"
+	"software.drimotta.dev/repertorio/internal/song"
 )
 
 // ErrUnauthorized is returned when credentials or a session token are invalid.
@@ -204,7 +205,7 @@ func (s *SQLiteStore) SetSessionBand(ctx context.Context, token, bandID string) 
 func (s *SQLiteStore) CreateBand(ctx context.Context, creatorUserID, name string) (auth.Band, error) {
 	normName := strings.TrimSpace(name)
 	if normName == "" {
-		return auth.Band{}, errors.New("band name cannot be empty")
+		return auth.Band{}, &song.ValidationError{Field: "name", Key: "band.name_required", Message: "O nome da banda não pode ficar vazio."}
 	}
 
 	id, err := newID()

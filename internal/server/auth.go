@@ -10,6 +10,7 @@ import (
 
 	"software.drimotta.dev/repertorio/internal/auth"
 	"software.drimotta.dev/repertorio/internal/i18n"
+	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
@@ -17,8 +18,18 @@ const (
 	sessionCookieName = "repertorio_session"
 )
 
+// reqMsg translates key into the language of the page that sent the request.
 func reqMsg(r *http.Request, key string) string {
-	return i18n.T(i18n.ResolveLocale(r.Header.Get("Accept-Language")), key)
+	return i18n.T(localeFromRequest(r), key)
+}
+
+// validationMsg translates a validation error, falling back to its built-in
+// text when it carries no catalog key.
+func validationMsg(r *http.Request, err *song.ValidationError) string {
+	if err.Key == "" {
+		return err.Message
+	}
+	return reqMsg(r, err.Key)
 }
 
 type userContextKey struct{}
@@ -125,7 +136,7 @@ func (s *Server) activeBandID(r *http.Request, user auth.User) (string, []auth.B
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.currentUser(r)
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "", "Não autenticado.")
+		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.unauthorized"))
 		return
 	}
 	currentBandID, bands, _ := s.activeBandID(r, user)
@@ -146,13 +157,13 @@ func (s *Server) handleSwitchBand(w http.ResponseWriter, r *http.Request) {
 		BandID string `json:"bandId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Invalid request body.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	targetID := strings.TrimSpace(payload.BandID)
 	bands, err := s.authRepo.ListBandsForUser(r.Context(), user.ID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Failed to load bands.")
+		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
 		return
 	}
 	found := false
@@ -163,13 +174,13 @@ func (s *Server) handleSwitchBand(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !found {
-		writeError(w, http.StatusForbidden, "", "You do not belong to that band.")
+		writeError(w, http.StatusForbidden, "", reqMsg(r, "band.not_member"))
 		return
 	}
 	if st, ok := s.authRepo.(*store.SQLiteStore); ok {
 		if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
 			if err := st.SetSessionBand(r.Context(), c.Value, targetID); err != nil {
-				writeError(w, http.StatusInternalServerError, "", "Failed to switch band.")
+				writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
 				return
 			}
 		}
@@ -195,12 +206,12 @@ func (s *Server) handleCreateBand(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Invalid request body.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	band, err := st.CreateBand(r.Context(), user.ID, payload.Name)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "name", err.Error())
+		s.writeBandError(w, r, err)
 		return
 	}
 	if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
@@ -238,7 +249,7 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		user, ok := s.currentUser(r)
 		if !ok {
-			writeError(w, http.StatusUnauthorized, "", "Não autenticado.")
+			writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.unauthorized"))
 			return
 		}
 		ctx := context.WithValue(r.Context(), userContextKey{}, user)

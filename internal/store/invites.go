@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"software.drimotta.dev/repertorio/internal/auth"
+	"software.drimotta.dev/repertorio/internal/song"
 )
 
 var (
@@ -210,10 +211,10 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	normBandName := strings.TrimSpace(in.BandName)
 
 	if normName == "" {
-		return auth.User{}, auth.Band{}, errors.New("name cannot be empty")
+		return auth.User{}, auth.Band{}, &song.ValidationError{Field: "name", Key: "signup.name_required", Message: "O nome não pode ficar vazio."}
 	}
 	if normEmail == "" || !strings.Contains(normEmail, "@") {
-		return auth.User{}, auth.Band{}, errors.New("invalid email")
+		return auth.User{}, auth.Band{}, &song.ValidationError{Field: "email", Key: "signup.email_invalid", Message: "E-mail inválido."}
 	}
 	if in.Password != in.PasswordConfirm {
 		return auth.User{}, auth.Band{}, ErrPasswordMismatch
@@ -251,6 +252,9 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 		INSERT INTO users (id, email, phone, name, password_hash, is_admin, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, 0, ?, ?)
 	`, userID, normEmail, normPhone, normName, hash, now, now); err != nil {
+		if isUniqueConstraintErr(err) {
+			return auth.User{}, auth.Band{}, ErrConflict
+		}
 		return auth.User{}, auth.Band{}, fmt.Errorf("create user from invite: %w", err)
 	}
 

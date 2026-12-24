@@ -70,10 +70,12 @@ type KeyEntry struct {
 	Group string `json:"group"`
 }
 
-// ValidationError reports a field-level validation failure suitable for direct
-// presentation in the UI.
+// ValidationError reports a field-level validation failure. Key names the
+// message in the i18n catalogs so the server can translate it; Message is the
+// Portuguese text for callers without a locale, such as the CLI and logs.
 type ValidationError struct {
 	Field   string `json:"field"`
+	Key     string `json:"-"`
 	Message string `json:"message"`
 }
 
@@ -205,6 +207,7 @@ func NormalizeDuration(raw string) (string, error) {
 	if !ok {
 		return "", &ValidationError{
 			Field:   "duration",
+			Key:     "song.invalid_duration",
 			Message: "Use o formato MM:SS para a duração (ex: 04:20).",
 		}
 	}
@@ -227,6 +230,7 @@ func NormalizeKey(raw string) (string, error) {
 	}
 	return "", &ValidationError{
 		Field:   "key",
+		Key:     "song.invalid_key",
 		Message: "Selecione um tom válido da lista (maiores e menores).",
 	}
 }
@@ -266,6 +270,7 @@ func ValidateCreateInput(in CreateInput) (CreateInput, error) {
 	if name == "" {
 		return CreateInput{}, &ValidationError{
 			Field:   "name",
+			Key:     "song.name_required",
 			Message: "Informe o nome da música.",
 		}
 	}

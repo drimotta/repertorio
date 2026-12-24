@@ -15,7 +15,7 @@ import (
 func (s *Server) requireSongAccess(next http.HandlerFunc) http.HandlerFunc {
 	return s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		if err := s.checkSongAccess(r, r.PathValue("id")); err != nil {
-			handleRepoError(w, err)
+			handleRepoError(w, r, err)
 			return
 		}
 		next(w, r)
