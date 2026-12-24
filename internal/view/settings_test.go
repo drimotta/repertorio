@@ -84,3 +84,16 @@ func TestConfirmedEmailFormIsHidden(t *testing.T) {
 		t.Error("styles.css does not hide .login-fields[hidden]")
 	}
 }
+
+// TestPhoneFieldShowsNationalNumber checks that the flag alone stands for the
+// country code on screen, while the number read from the field keeps the code.
+func TestPhoneFieldShowsNationalNumber(t *testing.T) {
+	t.Parallel()
+	script := readWebAsset(t, "phone-input.js")
+	if !strings.Contains(script, "nationalMode: true") {
+		t.Error("the phone field shows the country code")
+	}
+	if !strings.Contains(script, "getSelectedCountryData().dialCode") {
+		t.Error("the country code is lost when the formatting data has not loaded")
+	}
+}

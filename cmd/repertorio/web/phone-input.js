@@ -11,7 +11,7 @@
    *
    * @param {HTMLInputElement} input
    * @returns {{read: function(): (string|null), set: function(string): void}}
-   *   read() returns the number, "" when blank, or null when it is not valid;
+   *   read() returns the number with its country code, "" when blank, or null when it is not valid;
    *   set() replaces it.
    */
   function attach(input) {
@@ -21,7 +21,8 @@
       if (iti || typeof global.intlTelInput !== "function") return;
       iti = global.intlTelInput(input, {
         initialCountry: "br",
-        nationalMode: false,
+        // The flag stands for the country code, which read() puts back.
+        nationalMode: true,
         strictMode: true,
         formatOnDisplay: true,
         autoPlaceholder: "polite",
@@ -29,6 +30,16 @@
           return import("https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js");
         }
       });
+    }
+
+    /**
+     * Returns the typed number with its country code. The library adds the code
+     * only once its formatting data has loaded, so until then it is added here.
+     */
+    function fullNumber() {
+      const phone = (iti ? iti.getNumber() : input.value).trim();
+      if (!iti || phone.startsWith("+")) return phone;
+      return "+" + iti.getSelectedCountryData().dialCode + phone.replace(/\D/g, "");
     }
 
     enhance();
@@ -42,7 +53,7 @@
     return {
       read: function () {
         if (!input.value.trim()) return "";
-        const phone = iti ? iti.getNumber() : input.value.trim();
+        const phone = fullNumber();
         // isValidNumber() answers null while its validation data is loading.
         if (iti && iti.isValidNumber() === false) return null;
         return /^\+?[1-9]\d{6,14}$/.test(phone.replace(/[\s()-]/g, "")) ? phone : null;
