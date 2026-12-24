@@ -45,6 +45,7 @@ type Server struct {
 	adminRepo     AdminRepository
 	inviteRepo    InviteRepository
 	bandRepo      BandRepository
+	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
 	mailer        mailer.Sender
 	baseURL       string
@@ -77,6 +78,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if br, ok := repo.(BandRepository); ok {
 		s.bandRepo = br
+	}
+	if pr, ok := repo.(ProjectRepository); ok {
+		s.projectRepo = pr
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
@@ -145,6 +149,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
 	s.registerBandRoutes(mux)
+	s.registerProjectRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
