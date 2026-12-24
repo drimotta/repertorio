@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"software.drimotta.dev/repertorio/internal/auth"
+	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 	"software.drimotta.dev/repertorio/internal/view"
 )
@@ -93,7 +94,14 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 		Instrument:      payload.Instrument,
 	})
 	if err != nil {
+		var valErr *song.ValidationError
 		switch {
+		case errors.As(err, &valErr):
+			writeError(w, http.StatusBadRequest, valErr.Field, validationMsg(r, valErr))
+		case errors.Is(err, store.ErrInvalidPhone):
+			writeError(w, http.StatusBadRequest, "phone", reqMsg(r, "signup.phone_invalid"))
+		case errors.Is(err, store.ErrConflict):
+			writeError(w, http.StatusConflict, "email", reqMsg(r, "signup.email_taken"))
 		case errors.Is(err, store.ErrInviteNotFound):
 			writeError(w, http.StatusNotFound, "", reqMsg(r, "signup.invite_invalid"))
 		case errors.Is(err, store.ErrInviteExpired):
@@ -107,7 +115,7 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, store.ErrBandNameRequired):
 			writeError(w, http.StatusBadRequest, "bandName", reqMsg(r, "signup.band_required"))
 		default:
-			writeError(w, http.StatusBadRequest, "", err.Error())
+			writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
 		}
 		return
 	}

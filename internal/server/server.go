@@ -174,7 +174,7 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page templ.C
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	ctx := view.WithAssetResolver(r.Context(), s.assets.URL)
 	if err := page.Render(ctx, w); err != nil {
-		http.Error(w, "Erro ao renderizar página.", http.StatusInternalServerError)
+		http.Error(w, reqMsg(r, "http.render_error"), http.StatusInternalServerError)
 	}
 }
 
@@ -218,7 +218,7 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 		if user, ok := s.currentUser(r); ok {
 			bandID, _, berr := s.activeBandID(r, user)
 			if berr != nil {
-				writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
+				writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.load_error"))
 				return
 			}
 			if bandID == "" {
@@ -233,7 +233,7 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 		items, err = s.repo.List(r.Context())
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
+		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.load_error"))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -245,7 +245,7 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 	var in song.CreateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	// If the caller omitted bandId, default to the authenticated user's active band.
@@ -259,13 +259,13 @@ func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 	// Without any band, the store rejects the song with a validation error.
 	if strings.TrimSpace(in.BandID) != "" {
 		if err := s.checkBandAccess(r, strings.TrimSpace(in.BandID)); err != nil {
-			handleRepoError(w, err)
+			handleRepoError(w, r, err)
 			return
 		}
 	}
 	created, err := s.repo.Create(r.Context(), in)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, created)
@@ -275,7 +275,7 @@ func (s *Server) handleGetSongDetails(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	details, err := s.repo.GetDetails(r.Context(), id)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, details)
@@ -285,12 +285,12 @@ func (s *Server) handleUpdateSongDetails(w http.ResponseWriter, r *http.Request)
 	id := r.PathValue("id")
 	var payload song.Details
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	updated, err := s.repo.UpdateDetails(r.Context(), id, payload)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -303,12 +303,12 @@ func (s *Server) handleUpdateSongField(w http.ResponseWriter, r *http.Request) {
 		Value string `json:"value"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	updated, err := s.repo.UpdateField(r.Context(), id, payload.Field, payload.Value)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
@@ -319,16 +319,16 @@ func (s *Server) handleReorderSongs(w http.ResponseWriter, r *http.Request) {
 		OrderedIDs []string `json:"orderedIds"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	ids, err := s.accessibleSongs(r, payload.OrderedIDs)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	if err := s.repo.Reorder(r.Context(), ids); err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -338,7 +338,7 @@ func (s *Server) handleDeleteSong(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	removed, err := s.repo.Delete(r.Context(), id)
 	if err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, removed)
@@ -347,32 +347,34 @@ func (s *Server) handleDeleteSong(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRestoreSong(w http.ResponseWriter, r *http.Request) {
 	var item song.Song
 	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
-		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
+		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
 	// The store refuses IDs owned by a band other than item.BandID.
 	if err := s.checkBandAccess(r, strings.TrimSpace(item.BandID)); err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	if err := s.repo.Restore(r.Context(), item); err != nil {
-		handleRepoError(w, err)
+		handleRepoError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, item)
 }
 
-func handleRepoError(w http.ResponseWriter, err error) {
+// handleRepoError maps song store errors to HTTP responses in the caller's
+// language.
+func handleRepoError(w http.ResponseWriter, r *http.Request, err error) {
 	var valErr *song.ValidationError
 	if errors.As(err, &valErr) {
-		writeError(w, http.StatusBadRequest, valErr.Field, valErr.Message)
+		writeError(w, http.StatusBadRequest, valErr.Field, validationMsg(r, valErr))
 		return
 	}
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "", "Música não encontrada.")
+		writeError(w, http.StatusNotFound, "", reqMsg(r, "song.not_found"))
 		return
 	}
-	writeError(w, http.StatusInternalServerError, "", "Erro interno ao acessar o banco de dados.")
+	writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
