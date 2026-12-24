@@ -248,12 +248,14 @@ func (s *SQLiteStore) Create(ctx context.Context, raw song.CreateInput) (song.So
 	if clean.BandID == "" {
 		return song.Song{}, &song.ValidationError{
 			Field:   "bandId",
+			Key:     "song.band_required",
 			Message: "Selecione uma banda para a música.",
 		}
 	}
 	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
 		return song.Song{}, &song.ValidationError{
 			Field:   "bandId",
+			Key:     "song.band_not_found",
 			Message: "Banda não encontrada.",
 		}
 	}
@@ -306,6 +308,7 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 		if val == "" {
 			return song.Song{}, &song.ValidationError{
 				Field:   "name",
+				Key:     "song.name_empty",
 				Message: "O nome da música não pode ficar vazio.",
 			}
 		}
@@ -325,6 +328,7 @@ func (s *SQLiteStore) UpdateField(ctx context.Context, id, field, rawValue strin
 	default:
 		return song.Song{}, &song.ValidationError{
 			Field:   field,
+			Key:     "song.invalid_field",
 			Message: "Campo inválido.",
 		}
 	}
@@ -391,6 +395,7 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 	if name == "" {
 		return song.Details{}, &song.ValidationError{
 			Field:   "name",
+			Key:     "song.name_empty",
 			Message: "O nome da música não pode ficar vazio.",
 		}
 	}
@@ -520,12 +525,14 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 	if clean.BandID == "" {
 		return &song.ValidationError{
 			Field:   "bandId",
+			Key:     "song.band_required",
 			Message: "Selecione uma banda para a música.",
 		}
 	}
 	if err := s.requireActiveBand(ctx, clean.BandID); err != nil {
 		return &song.ValidationError{
 			Field:   "bandId",
+			Key:     "song.band_not_found",
 			Message: "Banda não encontrada.",
 		}
 	}

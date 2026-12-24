@@ -83,7 +83,7 @@ func (s *SQLiteStore) ListBandMemberships(ctx context.Context, bandID string) ([
 func (s *SQLiteStore) UpdateBandName(ctx context.Context, bandID, name string) (auth.Band, error) {
 	normName := strings.TrimSpace(name)
 	if normName == "" {
-		return auth.Band{}, &song.ValidationError{Field: "name", Message: "O nome da banda não pode ficar vazio."}
+		return auth.Band{}, &song.ValidationError{Field: "name", Key: "band.name_required", Message: "O nome da banda não pode ficar vazio."}
 	}
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE bands SET name = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
@@ -109,7 +109,7 @@ func (s *SQLiteStore) UpdateBandMember(ctx context.Context, bandID, userID strin
 	normInst := strings.TrimSpace(in.Instrument)
 	normRole := strings.TrimSpace(in.Role)
 	if normRole != "" && normRole != "owner" && normRole != "member" {
-		return auth.Membership{}, &song.ValidationError{Field: "role", Message: "Papel inválido."}
+		return auth.Membership{}, &song.ValidationError{Field: "role", Key: "band.invalid_role", Message: "Papel inválido."}
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
