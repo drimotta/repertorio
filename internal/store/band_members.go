@@ -34,7 +34,9 @@ func (s *SQLiteStore) GetBandMembership(ctx context.Context, bandID, userID stri
 		SELECT u.id, bm.band_id, u.name, u.email, u.phone, bm.role, bm.stage_name, bm.instrument
 		FROM band_members bm
 		JOIN users u ON u.id = bm.user_id
+		JOIN bands b ON b.id = bm.band_id
 		WHERE bm.band_id = ? AND bm.user_id = ?
+		  AND bm.deleted_at IS NULL AND u.deleted_at IS NULL AND b.deleted_at IS NULL
 	`, bandID, userID).Scan(
 		&m.UserID, &m.BandID, &m.Name, &m.Email, &m.Phone, &m.Role, &m.StageName, &m.Instrument,
 	)
@@ -54,7 +56,9 @@ func (s *SQLiteStore) ListBandMemberships(ctx context.Context, bandID string) ([
 		SELECT u.id, bm.band_id, u.name, u.email, u.phone, bm.role, bm.stage_name, bm.instrument
 		FROM band_members bm
 		JOIN users u ON u.id = bm.user_id
+		JOIN bands b ON b.id = bm.band_id
 		WHERE bm.band_id = ?
+		  AND bm.deleted_at IS NULL AND u.deleted_at IS NULL AND b.deleted_at IS NULL
 		ORDER BY CASE bm.role WHEN 'owner' THEN 0 ELSE 1 END, u.name ASC
 	`, bandID)
 	if err != nil {
@@ -81,7 +85,9 @@ func (s *SQLiteStore) UpdateBandName(ctx context.Context, bandID, name string) (
 	if normName == "" {
 		return auth.Band{}, &song.ValidationError{Field: "name", Message: "O nome da banda não pode ficar vazio."}
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE bands SET name = ? WHERE id = ?`, normName, bandID)
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE bands SET name = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+	`, normName, unixNow(), bandID)
 	if err != nil {
 		return auth.Band{}, fmt.Errorf("update band name: %w", err)
 	}
@@ -114,7 +120,7 @@ func (s *SQLiteStore) UpdateBandMember(ctx context.Context, bandID, userID strin
 
 	var currentRole string
 	err = tx.QueryRowContext(ctx, `
-		SELECT role FROM band_members WHERE band_id = ? AND user_id = ?
+		SELECT role FROM band_members WHERE band_id = ? AND user_id = ? AND deleted_at IS NULL
 	`, bandID, userID).Scan(&currentRole)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.Membership{}, ErrNotFound
@@ -132,7 +138,7 @@ func (s *SQLiteStore) UpdateBandMember(ctx context.Context, bandID, userID strin
 	if currentRole == "owner" && targetRole != "owner" {
 		var ownerCount int
 		if err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*) FROM band_members WHERE band_id = ? AND role = 'owner'
+			SELECT COUNT(*) FROM band_members WHERE band_id = ? AND role = 'owner' AND deleted_at IS NULL
 		`, bandID).Scan(&ownerCount); err != nil {
 			return auth.Membership{}, fmt.Errorf("count band owners: %w", err)
 		}
@@ -143,9 +149,9 @@ func (s *SQLiteStore) UpdateBandMember(ctx context.Context, bandID, userID strin
 
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE band_members
-		SET stage_name = ?, instrument = ?, role = ?
-		WHERE band_id = ? AND user_id = ?
-	`, normStage, normInst, targetRole, bandID, userID); err != nil {
+		SET stage_name = ?, instrument = ?, role = ?, updated_at = ?
+		WHERE band_id = ? AND user_id = ? AND deleted_at IS NULL
+	`, normStage, normInst, targetRole, unixNow(), bandID, userID); err != nil {
 		return auth.Membership{}, fmt.Errorf("update band member: %w", err)
 	}
 
@@ -155,7 +161,7 @@ func (s *SQLiteStore) UpdateBandMember(ctx context.Context, bandID, userID strin
 	return s.GetBandMembership(ctx, bandID, userID)
 }
 
-// RemoveBandMember deletes userID's membership in bandID inside a transaction,
+// RemoveBandMember soft-deletes userID's membership in bandID inside a transaction,
 // returning ErrLastOwner if userID is the band's only owner.
 func (s *SQLiteStore) RemoveBandMember(ctx context.Context, bandID, userID string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -166,7 +172,7 @@ func (s *SQLiteStore) RemoveBandMember(ctx context.Context, bandID, userID strin
 
 	var currentRole string
 	err = tx.QueryRowContext(ctx, `
-		SELECT role FROM band_members WHERE band_id = ? AND user_id = ?
+		SELECT role FROM band_members WHERE band_id = ? AND user_id = ? AND deleted_at IS NULL
 	`, bandID, userID).Scan(&currentRole)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
@@ -178,7 +184,7 @@ func (s *SQLiteStore) RemoveBandMember(ctx context.Context, bandID, userID strin
 	if currentRole == "owner" {
 		var ownerCount int
 		if err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*) FROM band_members WHERE band_id = ? AND role = 'owner'
+			SELECT COUNT(*) FROM band_members WHERE band_id = ? AND role = 'owner' AND deleted_at IS NULL
 		`, bandID).Scan(&ownerCount); err != nil {
 			return fmt.Errorf("count band owners: %w", err)
 		}
@@ -187,10 +193,12 @@ func (s *SQLiteStore) RemoveBandMember(ctx context.Context, bandID, userID strin
 		}
 	}
 
+	now := unixNow()
 	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM band_members WHERE band_id = ? AND user_id = ?
-	`, bandID, userID); err != nil {
-		return fmt.Errorf("delete band member: %w", err)
+		UPDATE band_members SET deleted_at = ?, updated_at = ?
+		WHERE band_id = ? AND user_id = ? AND deleted_at IS NULL
+	`, now, now, bandID, userID); err != nil {
+		return fmt.Errorf("soft-delete band member: %w", err)
 	}
 	return tx.Commit()
 }

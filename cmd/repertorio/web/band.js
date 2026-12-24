@@ -88,7 +88,7 @@
     info.append(
       el("div", "band-invite-link", Shell.inviteURL(inv.token)),
       el("div", "cell-muted", t("band.expires") + " " +
-        new Date(inv.expiresAt).toLocaleDateString(global.RepertorioI18n.getLocale()))
+        new Date(inv.expiresAt * 1000).toLocaleDateString(global.RepertorioI18n.getLocale()))
     );
     const group = el("div", "row-actions");
     group.append(

@@ -211,3 +211,53 @@ func TestSQLiteStore_BandMembershipsAndLastOwnerProtection(t *testing.T) {
 		t.Fatalf("expected 0 pending invites after expire, got %+v", bandInvites)
 	}
 }
+
+// TestSQLiteStore_RemovedOwnerRejoinsAsMember covers the soft-delete lifecycle:
+// removed members disappear from every membership query, do not count as
+// owners, and rejoin through a new invite without regaining their old role.
+func TestSQLiteStore_RemovedOwnerRejoinsAsMember(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := newTestStore(t)
+
+	rita, err := st.CreateUser(ctx, "rita@example.com", "", "Rita", "Str0ng!Pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loki, err := st.CreateUser(ctx, "loki@example.com", "", "Arnaldo", "Str0ng!Pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	band, err := st.CreateBand(ctx, rita.ID, "Os Mutantes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddBandMemberByEmail(ctx, band.ID, loki.Email, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveBandMember(ctx, band.ID, loki.ID); err != nil {
+		t.Fatalf("RemoveBandMember: %v", err)
+	}
+
+	if members, err := st.ListBandMemberships(ctx, band.ID); err != nil || len(members) != 1 {
+		t.Fatalf("members after removal = %+v, %v", members, err)
+	}
+	if err := st.RemoveBandMember(ctx, band.ID, loki.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second removal = %v, want ErrNotFound", err)
+	}
+	if err := st.RemoveBandMember(ctx, band.ID, rita.ID); !errors.Is(err, store.ErrLastOwner) {
+		t.Fatalf("removed owners must not count: got %v, want ErrLastOwner", err)
+	}
+
+	inv, err := st.CreateInviteBy(ctx, band.ID, "", rita.ID, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AcceptBandInviteForUser(ctx, inv.Token, loki.ID, "Loki", "Baixo"); err != nil {
+		t.Fatalf("rejoin: %v", err)
+	}
+	m, err := st.GetBandMembership(ctx, band.ID, loki.ID)
+	if err != nil || m.Role != "member" || m.StageName != "Loki" {
+		t.Fatalf("membership after rejoin = %+v, %v", m, err)
+	}
+}
