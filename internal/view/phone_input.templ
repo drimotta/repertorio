@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+// phoneInputAssets loads the country selector that phone-input.js adds to phone
+// fields. It is optional: when the CDN is out of reach, the field stays a plain
+// text input, and loading it asynchronously keeps it from delaying the page.
+templ phoneInputAssets() {
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/css/intlTelInput.css"/>
+	<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/intlTelInput.min.js" async></script>
+}

@@ -85,7 +85,6 @@ func TestServer_MemberErrorsAreLocalized(t *testing.T) {
 		{"malformed song", member, "POST", "/api/songs", `{`, 400, "http.bad_request"},
 		{"malformed field", member, "PATCH", song, `{`, 400, "http.bad_request"},
 		{"malformed details", member, "PUT", song + "/details", `{`, 400, "http.bad_request"},
-		{"malformed order", member, "PUT", "/api/songs/reorder", `{`, 400, "http.bad_request"},
 		{"malformed restore", member, "POST", "/api/songs/restore", `{`, 400, "http.bad_request"},
 		{"song without name", member, "POST", "/api/songs", `{}`, 400, "song.name_required"},
 		{"song without band", bandless, "POST", "/api/songs", `{"name":"S"}`, 400, "song.band_required"},

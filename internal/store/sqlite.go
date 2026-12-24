@@ -435,32 +435,6 @@ func (s *SQLiteStore) UpdateDetails(ctx context.Context, id string, in song.Deta
 	return s.GetDetails(ctx, id)
 }
 
-// Reorder updates the stored position column and updated_at timestamp for every
-// active song ID listed in orderedIDs inside a single transaction.
-func (s *SQLiteStore) Reorder(ctx context.Context, orderedIDs []string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin reorder tx: %w", err)
-	}
-	defer tx.Rollback()
-
-	stmt, err := tx.PrepareContext(ctx, `
-		UPDATE songs SET position = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
-	`)
-	if err != nil {
-		return fmt.Errorf("prepare reorder update: %w", err)
-	}
-	defer stmt.Close()
-
-	now := unixNow()
-	for i, id := range orderedIDs {
-		if _, err := stmt.ExecContext(ctx, i, now, id); err != nil {
-			return fmt.Errorf("reorder song %s: %w", id, err)
-		}
-	}
-	return tx.Commit()
-}
-
 // Delete soft-deletes an active song by setting deleted_at and updated_at,
 // returning the soft-deleted record so the client can offer single-click undo
 // via Restore without losing extended metadata.

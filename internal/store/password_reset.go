@@ -126,8 +126,8 @@ func (s *SQLiteStore) ValidatePasswordResetToken(ctx context.Context, token stri
 }
 
 // CompletePasswordReset atomically validates token, updates the active user's
-// password hash and updated_at timestamp, marks the token as used, and revokes
-// all active sessions for that user.
+// password hash and updated_at timestamp, marks the token as used, revokes
+// all active sessions for that user, and cancels a pending email change.
 func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassword string) error {
 	if strings.TrimSpace(token) == "" {
 		return ErrInvalidResetToken
@@ -186,6 +186,10 @@ func (s *SQLiteStore) CompletePasswordReset(ctx context.Context, token, newPassw
 		DELETE FROM sessions WHERE user_id = ?
 	`, userID); err != nil {
 		return fmt.Errorf("revoke user sessions: %w", err)
+	}
+
+	if err := cancelEmailChanges(ctx, tx, userID); err != nil {
+		return err
 	}
 
 	if err := tx.Commit(); err != nil {

@@ -54,13 +54,15 @@ const (
 )
 
 // User represents a registered account in Repertório along with lifecycle
-// timestamps in unix seconds (DeletedAt is 0 while active).
+// timestamps in unix seconds (DeletedAt is 0 while active). Locale is the default
+// language the user chose, or empty when they never chose one.
 type User struct {
 	ID        string `json:"id"`
 	Email     string `json:"email"`
 	Phone     string `json:"phone,omitempty"`
 	Name      string `json:"name"`
 	IsAdmin   bool   `json:"isAdmin"`
+	Locale    string `json:"locale,omitempty"`
 	CreatedAt int64  `json:"createdAt,omitempty"`
 	UpdatedAt int64  `json:"updatedAt,omitempty"`
 	DeletedAt int64  `json:"deletedAt,omitempty"`

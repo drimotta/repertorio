@@ -293,3 +293,83 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Phones and touch screens
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  .kpi-grid {
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+  }
+
+  /* Only the icon is drawn; the text stays available to screen readers. */
+  .topbar-actions .btn {
+    position: relative;
+    width: 44px;
+    padding: 0;
+  }
+
+  .topbar-actions .btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .search-wrap,
+  .toolbar-select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .mini-row > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .add-member-row {
+    flex-wrap: wrap;
+  }
+
+  .add-member-row > :first-child {
+    flex: 1 1 100%;
+  }
+
+  .member-role-select {
+    flex: 1;
+  }
+
+  .members-list {
+    max-height: none;
+  }
+
+  .member-row {
+    flex-direction: column;
+    align-items: stretch;
+    overflow-wrap: anywhere;
+  }
+
+  .member-actions .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .toolbar-input,
+  .toolbar-select {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .filter-pill {
+    min-height: 40px;
+    padding: 4px 14px;
+  }
+}

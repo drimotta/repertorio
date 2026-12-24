@@ -115,3 +115,16 @@ func TestCatalogsShareKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestIsSupported checks exact codes only: ResolveLocale turns anything unknown
+// into Portuguese, which must not be saved as if the user had chosen it.
+func TestIsSupported(t *testing.T) {
+	t.Parallel()
+	for locale, want := range map[string]bool{
+		"pt-BR": true, "en": true, "es": true, "": false, "fr": false, "en-US": false,
+	} {
+		if got := i18n.IsSupported(locale); got != want {
+			t.Errorf("IsSupported(%q) = %v, want %v", locale, got, want)
+		}
+	}
+}

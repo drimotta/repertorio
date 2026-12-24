@@ -165,10 +165,15 @@ func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// buildResetLink constructs the absolute password reset URL using the
-// configured REPERTORIO_BASE_URL when available, falling back to the incoming
-// request's scheme and Host header for local development.
+// buildResetLink constructs the absolute password reset URL.
 func (s *Server) buildResetLink(r *http.Request, token string) string {
+	return s.absoluteURL(r, "/reset-password/"+url.PathEscape(token))
+}
+
+// absoluteURL turns a path of this site into a URL that can be emailed, using
+// the configured REPERTORIO_BASE_URL when available and falling back to the
+// incoming request's scheme and Host header for local development.
+func (s *Server) absoluteURL(r *http.Request, path string) string {
 	base := strings.TrimRight(strings.TrimSpace(s.baseURL), "/")
 	if base == "" {
 		scheme := "https"
@@ -183,7 +188,7 @@ func (s *Server) buildResetLink(r *http.Request, token string) string {
 		}
 		base = scheme + "://" + host
 	}
-	return base + "/reset-password/" + url.PathEscape(token)
+	return base + path
 }
 
 // clientIP extracts the caller IP for rate limiting, preferring the first

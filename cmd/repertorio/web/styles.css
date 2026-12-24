@@ -184,6 +184,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wide screens sort by the table header instead of the menu. */
+.listing-summary {
+  display: contents;
+}
+
+.sort-menu {
+  display: none;
+}
+
 /* ==========================================================================
    Two-State Pill Composer (docs/input-state.jpg)
    ========================================================================== */
@@ -532,11 +541,6 @@ body {
   padding-bottom: 12px;
 }
 
-/* Align header "Nome" cleanly with the row text next to the drag handle */
-.table-header .cell-name {
-  padding-left: 34px;
-}
-
 .cell-duration {
   justify-content: center;
 }
@@ -594,7 +598,7 @@ body {
   transform: rotate(180deg);
 }
 
-/* Zebra-striped, drag-reorderable data rows matching docs/input-with-listing.jpg */
+/* Zebra-striped data rows matching docs/input-with-listing.jpg */
 .table-row {
   position: relative;
   background: var(--surface-card);
@@ -614,62 +618,8 @@ body {
   opacity: 0;
 }
 
-.table-row.is-dragging {
-  opacity: 0.38;
-  background: var(--sky-pale);
-}
-
-/* Vivid sky-blue drop insertion guide above or below a hovered row */
-.table-row.drop-before::before,
-.table-row.drop-after::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--sky-vivid);
-  border-radius: 2px;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.table-row.drop-before::before {
-  top: -2px;
-}
-
-.table-row.drop-after::after {
-  bottom: -2px;
-}
-
 .table-row .cell-name {
-  padding-left: 8px;
-  gap: 6px;
   font-weight: 400;
-}
-
-/* Subtle 6-dot drag handle on the far left of each row */
-.drag-handle {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 28px;
-  color: var(--ink-muted);
-  opacity: 0.34;
-  cursor: grab;
-  border-radius: 4px;
-  transition: opacity var(--transition-fast), color var(--transition-fast);
-}
-
-.table-row:hover .drag-handle {
-  opacity: 0.85;
-  color: var(--sky-vivid);
-}
-
-.drag-handle:active,
-.table-row.is-dragging .drag-handle {
-  cursor: grabbing;
 }
 
 .table-row .cell-duration {
@@ -739,6 +689,12 @@ body {
 }
 
 /* Delete button (trash can icon) */
+.row-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .delete-button {
   flex: 0 0 auto;
   display: inline-flex;
@@ -856,61 +812,6 @@ body {
   background: var(--sky-bright);
   color: var(--ink-primary);
   outline: none;
-}
-
-/* ==========================================================================
-   Responsive Adjustments
-   ========================================================================== */
-
-@media (max-width: 600px) {
-  :root {
-    --grid-columns: minmax(0, 1fr) 88px 108px;
-  }
-
-  .page {
-    padding: 32px 14px 72px;
-  }
-
-  .page-header {
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .composer-active {
-    padding: 6px 8px 6px 16px;
-    gap: 4px;
-  }
-
-  .composer-segment--duration {
-    flex: 0 0 66px;
-  }
-
-  .composer-segment--key {
-    flex: 0 0 68px;
-  }
-
-  .composer-input {
-    font-size: 0.95rem;
-  }
-
-  .table-cell {
-    padding: 11px 10px;
-  }
-
-  .table-header .cell-name {
-    padding-left: 28px;
-  }
-
-  .table-header .cell-key,
-  .table-row .cell-key {
-    padding-left: 12px;
-    padding-right: 4px;
-  }
-
-  .listing-footer {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 /* ==========================================================================
@@ -1360,27 +1261,6 @@ a.link-name:hover {
   color: var(--sky-vivid);
 }
 
-@media (max-width: 640px) {
-  .details-row--top,
-  .details-row--meta,
-  .details-row--links,
-  .details-body {
-    grid-template-columns: 1fr;
-  }
-
-  /* The button sits at the left edge here, so the menu opens to the right. */
-  .gdrive-dropdown {
-    left: 0;
-    right: auto;
-  }
-
-  .details-cell + .details-cell,
-  .details-pane--side {
-    border-left: 0;
-    border-top: 1.5px solid var(--line-grid);
-  }
-}
-
 /* ==========================================================================
    Login Page
    ========================================================================== */
@@ -1403,6 +1283,10 @@ a.link-name:hover {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.login-fields[hidden] {
+  display: none;
 }
 
 .login-input {
@@ -1490,10 +1374,6 @@ a.link-name:hover {
 
 .delete-button .icon {
   font-size: 0.95rem;
-}
-
-.drag-handle .icon {
-  font-size: 0.9rem;
 }
 
 .gdrive-button .icon {
@@ -1612,4 +1492,333 @@ a.link-name:hover {
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+
+/* ==========================================================================
+   Phones and touch screens
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  .page {
+    padding: 24px 14px 72px;
+  }
+
+  .page-header {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .listing-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .listing-summary .page-meta {
+    flex: 0 0 auto;
+  }
+
+  .sort-menu {
+    display: block;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    /* Safari zooms into any focused field whose text is under 16px. */
+    font: 700 16px var(--font-body);
+    color: var(--ink-secondary);
+    text-align-last: right;
+    text-overflow: ellipsis;
+  }
+
+  .login-page {
+    padding-top: 48px;
+  }
+
+  .login-header {
+    align-items: center;
+  }
+
+  .login-card {
+    padding: 22px 18px;
+  }
+
+  /* The feedback line below the pill already keeps the list apart. */
+  .composer-section {
+    margin-bottom: 8px;
+  }
+
+  /* The name of a new song gets a line of its own. */
+  .composer-pill[data-state="active"] {
+    border-radius: 22px;
+  }
+
+  .composer-active {
+    flex-wrap: wrap;
+    padding: 6px 10px 10px 16px;
+    gap: 4px 8px;
+  }
+
+  .composer-segment--name {
+    flex: 1 1 100%;
+    border-bottom: 1.5px solid var(--line-grid);
+  }
+
+  .composer-segment--name + .composer-divider {
+    display: none;
+  }
+
+  .composer-segment--duration,
+  .composer-segment--key {
+    flex: 1 1 0;
+  }
+
+  /* Songs take two lines: the name across the whole row, then duration, key and
+     actions. Nothing lines up in columns, so there is no header to name them. */
+  .table-header {
+    display: none;
+  }
+
+  .table-cell + .table-cell {
+    border-left: 0;
+  }
+
+  .table-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 6px 4px 6px 0;
+  }
+
+  .table-row .table-cell {
+    padding: 0;
+  }
+
+  .table-row .cell-name {
+    grid-area: 1 / 1 / 2 / 4;
+    padding-left: 18px;
+  }
+
+  .table-row .cell-name .cell-value {
+    flex: 1;
+    margin-right: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-row .cell-duration {
+    grid-area: 2 / 1 / 3 / 2;
+    justify-content: flex-start;
+    min-width: 84px;
+    padding-left: 18px;
+  }
+
+  /* Lets the key and the actions be placed on the row's own grid. */
+  .table-row .cell-key {
+    display: contents;
+  }
+
+  .table-row .cell-key > :first-child {
+    grid-area: 2 / 2 / 3 / 3;
+    align-self: center;
+    justify-self: start;
+    margin: 0;
+  }
+
+  .row-tools {
+    grid-area: 2 / 3 / 3 / 4;
+    align-self: center;
+  }
+
+  .table-row .inline-editor {
+    margin: 0;
+  }
+
+  .listing-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .toast {
+    width: max-content;
+    max-width: calc(100vw - 28px);
+    border-radius: 22px;
+  }
+
+  .toast-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Song page */
+  .details-header {
+    align-items: flex-start;
+  }
+
+  .details-page {
+    padding-bottom: 110px;
+  }
+
+  /* Always in reach, since the lyrics can make the page very long. */
+  .details-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    justify-content: flex-end;
+    padding: 10px 14px;
+    background: var(--surface-card);
+    border-top: 1px solid var(--line-grid);
+  }
+
+  .details-actions .save-button {
+    min-width: 50%;
+  }
+
+  body:has(.details-page) .app-toast {
+    bottom: 80px;
+  }
+
+  .details-row--top,
+  .details-row--links,
+  .details-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .details-cell + .details-cell,
+  .details-pane--side {
+    border-left: 0;
+    border-top: 1.5px solid var(--line-grid);
+  }
+
+  .details-row--meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .details-row--meta .details-cell:nth-child(even) {
+    border-left: 1.5px solid var(--line-grid);
+  }
+
+  .details-row--meta .details-cell:nth-child(2) {
+    border-top: 0;
+  }
+
+  /* The fields fill their cells, so a tap anywhere in one reaches it. */
+  .details-row .details-cell:where(:has(> .details-input, > .iti)) {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  .details-row .details-input {
+    min-height: 44px;
+  }
+
+  /* Side by side no longer tells these four fields apart, so name them. */
+  .details-row--meta .details-cell {
+    flex-wrap: wrap;
+    padding-top: 8px;
+  }
+
+  .details-row--meta .sr-only {
+    position: static;
+    flex: 1 0 100%;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    font-size: 0.75rem;
+    color: var(--ink-muted);
+  }
+
+  .details-row--meta .details-input {
+    /* Wide enough to wrap below the label, yet leaves room for the bpm unit. */
+    flex: 1 1 60%;
+    min-width: 0;
+    padding: 4px 0;
+    text-align: left;
+  }
+
+  /* The button sits at the left edge here, so the menu opens to the right. */
+  .gdrive-dropdown {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  /* Safari zooms into any focused field whose text is under 16px. */
+  .composer-input,
+  .inline-editor,
+  .details-input,
+  .details-textarea {
+    font-size: 16px;
+  }
+
+  .table-row .cell-value {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .details-link,
+  .delete-button,
+  .key-caret,
+  .streaming-open {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .streaming-open:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: -10px -12px -10px 0;
+  }
+
+  .composer-input--key {
+    padding-right: 40px;
+  }
+
+  .composer-submit {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .sort-button,
+  .save-button,
+  .gdrive-button,
+  .gdrive-item:not([hidden]),
+  .key-dropdown-option,
+  .toast-undo,
+  .cover-toggle,
+  .back-link,
+  .text-button {
+    min-height: 44px;
+  }
+
+  .key-dropdown-option {
+    align-items: center;
+  }
+
+  .login-link {
+    display: inline-block;
+    padding: 10px;
+  }
+
+  .link-item {
+    padding: 0 0 0 10px;
+  }
+
+  .link-name {
+    padding: 11px 0;
+  }
+
+  [data-lang-btn] {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

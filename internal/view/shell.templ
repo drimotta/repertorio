@@ -10,6 +10,7 @@ const (
 	pageDetails  = "details"
 	pageBand     = "band"
 	pageProjects = "projects"
+	pageSettings = "settings"
 )
 
 // AppShell wraps a signed-in page in the collapsible sidebar and slim topbar
@@ -86,6 +87,19 @@ templ appSidebar(locale, current string) {
 			</a>
 			<div id="lang-switcher-slot" class="sidebar-lang-slot"></div>
 			<div class="sidebar-account">
+				<a
+					href="/settings"
+					id="shell-settings-link"
+					class={ "icon-btn", templ.KV("is-active", current == pageSettings) }
+					if current == pageSettings {
+						aria-current="page"
+					}
+					data-i18n-label="nav.settings"
+					title={ i18n.T(locale, "nav.settings") }
+					aria-label={ i18n.T(locale, "nav.settings") }
+				>
+					@IconSettings()
+				</a>
 				<div class="account-meta">
 					<span id="shell-user-name" class="account-name"></span>
 					<span id="shell-user-email" class="account-email"></span>
