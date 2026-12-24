@@ -47,6 +47,7 @@ type Server struct {
 	bandRepo      BandRepository
 	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
+	linkRepo      LinkRepository
 	mailer        mailer.Sender
 	baseURL       string
 	resetLimiter  *resetRateLimiter
@@ -84,6 +85,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
+	}
+	if lr, ok := repo.(LinkRepository); ok {
+		s.linkRepo = lr
 	}
 	return s
 }
@@ -151,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 
 	s.registerBandRoutes(mux)
 	s.registerProjectRoutes(mux)
+	s.registerLinkRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
