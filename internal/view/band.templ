@@ -7,7 +7,7 @@ import "software.drimotta.dev/repertorio/internal/i18n"
 // BandPage renders the band management page. Members and invites are filled in
 // by band.js; owner-only controls start hidden and the API enforces the role.
 templ BandPage(locale string) {
-	@AppShell(locale, i18n.T(locale, "band.page_title"), pageBand, "nav.band", "/band.js") {
+	@AppShell(locale, i18n.T(locale, "band.page_title"), pageBand, "nav.band", "/ui.js", "/band.js") {
 		<main class="app-content" id="band-content">
 			<div class="section-header">
 				<div>

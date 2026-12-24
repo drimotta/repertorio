@@ -45,6 +45,7 @@ type Server struct {
 	adminRepo     AdminRepository
 	inviteRepo    InviteRepository
 	bandRepo      BandRepository
+	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
 	mailer        mailer.Sender
 	baseURL       string
@@ -77,6 +78,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if br, ok := repo.(BandRepository); ok {
 		s.bandRepo = br
+	}
+	if pr, ok := repo.(ProjectRepository); ok {
+		s.projectRepo = pr
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
@@ -136,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
 	mux.HandleFunc("GET /band", s.handleBandPage)
+	mux.HandleFunc("GET /projects", s.handleProjectsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
@@ -145,6 +150,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
 	s.registerBandRoutes(mux)
+	s.registerProjectRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
@@ -183,6 +189,10 @@ func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleBandPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.BandPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleProjectsPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.ProjectsPage(s.requestLocale(r)))
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {

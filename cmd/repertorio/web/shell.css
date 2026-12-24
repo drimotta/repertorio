@@ -525,6 +525,11 @@
   color: var(--ink-primary);
 }
 
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .icon-btn.is-danger:hover {
   background: var(--danger-bg);
   color: var(--danger);
@@ -550,6 +555,7 @@
   justify-content: center;
   padding: 16px;
   z-index: 60;
+  overflow-y: auto;
 }
 
 .modal-overlay[hidden] {
@@ -557,6 +563,8 @@
 }
 
 .modal-dialog {
+  /* Auto margins center it, yet keep its top reachable when it must scroll. */
+  margin: auto;
   width: 100%;
   max-width: 460px;
   background: #FFFFFF;
@@ -779,6 +787,7 @@
 .sidebar-link[hidden],
 .sidebar-band-select[hidden],
 .app-shell .btn[hidden],
+.row-actions[hidden],
 .app-toast[hidden] {
   display: none;
 }
@@ -835,5 +844,58 @@
 }
 
 .band-invite-link {
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Projects page
+   ========================================================================== */
+
+summary.band-section-title {
+  cursor: pointer;
+}
+
+/* Venue inputs shown inside the project dialog, set apart as one group. */
+.field-group {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  background: rgba(205, 245, 253, 0.45);
+  border-radius: 9px;
+}
+
+.field-group[hidden] {
+  display: none;
+}
+
+.setlist-songs {
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  counter-reset: setlist;
+}
+
+.setlist-song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(137, 207, 243, 0.45);
+  counter-increment: setlist;
+}
+
+.setlist-song::before {
+  content: counter(setlist);
+  min-width: 1.6em;
+  color: var(--ink-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.setlist-song-name {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
