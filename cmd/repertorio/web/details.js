@@ -22,6 +22,7 @@
     form: document.getElementById("details-form"),
     name: document.getElementById("detail-name"),
     isCover: document.getElementById("detail-is-cover"),
+    coverToggle: document.getElementById("cover-toggle"),
     coverWrap: document.getElementById("cover-artist-wrap"),
     coverArtist: document.getElementById("detail-cover-artist"),
     clearCoverBtn: document.getElementById("clear-cover-btn"),
@@ -73,7 +74,14 @@
     els.saveStatus.style.color = isError ? "#D9414E" : "";
   }
 
+  /**
+   * Shows either the "Cover?" toggle or the original artist field, so both
+   * states share a single row of the details card.
+   */
   function syncCoverVisibility() {
+    // The checkbox stays the source of truth for isCover even while hidden, so
+    // a cover without a known artist can still be saved.
+    els.coverToggle.hidden = els.isCover.checked;
     els.coverWrap.hidden = !els.isCover.checked;
   }
 
@@ -116,7 +124,8 @@
       del.type = "button";
       del.className = "delete-button";
       del.title = t("details.remove_attachment");
-      del.textContent = "×";
+      del.setAttribute("aria-label", del.title + ": " + link.textContent);
+      del.appendChild(global.RepertorioShell.icon("fa-solid fa-xmark"));
       del.addEventListener("click", function () {
         attachments.splice(idx, 1);
         renderAttachments();
@@ -231,6 +240,8 @@
     els.coverArtist.value = "";
     els.isCover.checked = false;
     syncCoverVisibility();
+    // The clicked button is now hidden; keep keyboard focus in the same cell.
+    els.isCover.focus();
   });
 
   els.streaming.addEventListener("input", syncStreamingLink);

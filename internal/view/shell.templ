@@ -6,9 +6,10 @@ import "software.drimotta.dev/repertorio/internal/i18n"
 
 // Page identifiers accepted by AppShell to highlight the current nav item.
 const (
-	pageIndex   = "index"
-	pageDetails = "details"
-	pageBand    = "band"
+	pageIndex    = "index"
+	pageDetails  = "details"
+	pageBand     = "band"
+	pageProjects = "projects"
 )
 
 // AppShell wraps a signed-in page in the collapsible sidebar and slim topbar
@@ -65,6 +66,9 @@ templ appSidebar(locale, current string) {
 			<div class="sidebar-group-label" data-i18n="nav.menu">{ i18n.T(locale, "nav.menu") }</div>
 			@navLink(locale, "/", "app.title", current == pageIndex || current == pageDetails, current == pageIndex) {
 				@IconListMusic()
+			}
+			@navLink(locale, "/projects", "nav.projects", current == pageProjects, current == pageProjects) {
+				@IconCalendar()
 			}
 			@navLink(locale, "/band", "nav.band", current == pageBand, current == pageBand) {
 				@IconUsers()

@@ -8,12 +8,12 @@
   "use strict";
 
   const Shell = global.RepertorioShell;
+  const { el, button, openModal, bindForm } = global.RepertorioUI;
   const $ = function (id) { return document.getElementById(id); };
 
   let me = null;
   let data = null; // Last GET /api/bands/{id} response.
   let editing = null; // Member targeted by the open dialog.
-  let opener = null; // Element to refocus when the dialog closes.
 
   function t(key) {
     return global.RepertorioI18n.t(key);
@@ -25,24 +25,6 @@
 
   function isOwner() {
     return data.band.role === "owner";
-  }
-
-  /**
-   * Creates an element from text, never HTML: names and instruments are typed
-   * by other users and must not be able to inject markup.
-   */
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
-  function button(label, className, onClick) {
-    const btn = el("button", className, label);
-    btn.type = "button";
-    btn.addEventListener("click", onClick);
-    return btn;
   }
 
   // =========================================================================
@@ -132,19 +114,6 @@
   // Dialogs
   // =========================================================================
 
-  function openModal(id, focusTarget) {
-    opener = document.activeElement;
-    $(id).querySelector(".form-error").textContent = "";
-    $(id).hidden = false;
-    focusTarget.focus();
-  }
-
-  function closeModals() {
-    document.querySelectorAll(".modal-overlay").forEach(function (m) { m.hidden = true; });
-    if (opener && opener.isConnected) opener.focus();
-    opener = null;
-  }
-
   function openMember(m) {
     editing = m;
     $("member-stage-name").value = m.stageName;
@@ -160,31 +129,13 @@
     openModal("modal-remove", $("modal-remove").querySelector(".modal-footer [data-close-modal]"));
   }
 
-  /** Runs request() on submit, keeping the dialog open with the error on failure. */
-  function bindForm(modalId, successKey, request, after) {
-    const modal = $(modalId);
-    const submit = modal.querySelector("[type=submit]");
-    modal.querySelector("form").addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      submit.disabled = true;
-      request()
-        .then(function () {
-          closeModals();
-          Shell.showToast(t(successKey));
-          return (after || load)();
-        })
-        .catch(function (err) { modal.querySelector(".form-error").textContent = err.message; })
-        .finally(function () { submit.disabled = false; });
-    });
-  }
-
   function memberPath() {
     return bandPath("/members/" + encodeURIComponent(editing.userId));
   }
 
   bindForm("modal-rename", "band.saved", function () {
     return Shell.api("PUT", bandPath(), { name: $("rename-name").value.trim() });
-  });
+  }, load);
 
   bindForm("modal-member", "band.saved", function () {
     const body = {
@@ -194,7 +145,7 @@
     // The API rejects any role sent by a non-owner, even an unchanged one.
     if (isOwner()) body.role = $("member-role").value;
     return Shell.api("PUT", memberPath(), body);
-  });
+  }, load);
 
   bindForm("modal-remove", "band.removed", function () {
     return Shell.api("DELETE", memberPath());
@@ -202,13 +153,6 @@
     // Owners who remove themselves no longer have access to this band.
     if (editing.userId === me.user.id) global.location.href = "/";
     else return load();
-  });
-
-  document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
-    btn.addEventListener("click", closeModals);
-  });
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && document.querySelector(".modal-overlay:not([hidden])")) closeModals();
   });
 
   $("band-rename-btn").addEventListener("click", function () {

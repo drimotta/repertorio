@@ -155,7 +155,12 @@ func TestServerSourceSendsNoFixedText(t *testing.T) {
 			}
 		}
 	}
+	// project.go translates these by field, through projectFieldMessages.
+	byField := map[string]bool{"../store/projects.go": true, "../store/setlists.go": true}
 	for file, code := range source("../store/*.go", "../song/*.go") {
+		if byField[file] {
+			continue
+		}
 		raised := len(regexp.MustCompile(`&(?:song\.)?ValidationError\{`).FindAllString(code, -1))
 		keyed := len(regexp.MustCompile(`\bKey:\s+"[a-z]+\.`).FindAllString(code, -1))
 		if raised != keyed {

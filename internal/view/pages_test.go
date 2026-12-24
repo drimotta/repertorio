@@ -17,8 +17,8 @@ func TestIndexPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Repertório</title>`,
 		`<link rel="stylesheet" href="/styles.css">`,
-		`icon-plus`,
-		`icon-chevron-down`,
+		`fa-plus`,
+		`fa-chevron-down`,
 		`id="repertoire-meta"`,
 		`id="song-composer"`,
 		`id="composer-trigger"`,
@@ -46,8 +46,8 @@ func TestIndexPage(t *testing.T) {
 			t.Errorf("IndexPage(pt-BR) missing %q", want)
 		}
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("IndexPage should use inline SVG icons instead of Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("IndexPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.IndexPage("en"))
@@ -66,8 +66,8 @@ func TestDetailsPage(t *testing.T) {
 		`<html lang="pt-BR">`,
 		`<title>Detalhes — Repertório</title>`,
 		`<a href="/" class="back-link"`,
-		`icon-trash`,
-		`icon-gdrive`,
+		`fa-trash-can`,
+		`fa-google-drive`,
 		`id="save-status"`,
 		`id="save-details-btn"`,
 		`id="details-form"`,
@@ -104,14 +104,37 @@ func TestDetailsPage(t *testing.T) {
 	if strings.Contains(ptHTML, "index.html") {
 		t.Errorf("DetailsPage should link to clean route '/', not index.html")
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("DetailsPage should use inline SVG icons instead of Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("DetailsPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.DetailsPage("en"))
 	for _, want := range []string{`<html lang="en">`, `<title>Details — Repertoire</title>`, `Lyrics`, `Save`} {
 		if !strings.Contains(enHTML, want) {
 			t.Errorf("DetailsPage(en) missing localized text %q", want)
+		}
+	}
+}
+
+// TestDetailsPageInlineCoverField verifies that the cover toggle and the
+// original artist field are interchangeable states of a single row: the field
+// takes over the toggle's "Cover?" text as its placeholder.
+func TestDetailsPageInlineCoverField(t *testing.T) {
+	t.Parallel()
+
+	for locale, placeholder := range map[string]string{
+		"pt-BR": "Cover?",
+		"en":    "Cover?",
+		"es":    "¿Cover?",
+	} {
+		html := renderComponent(t, view.DetailsPage(locale))
+		for _, want := range []string{
+			`<label class="cover-toggle" id="cover-toggle">`,
+			`placeholder="` + placeholder + `" data-i18n-placeholder="details.cover"`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("DetailsPage(%s) missing %q", locale, want)
+			}
 		}
 	}
 }
@@ -240,8 +263,8 @@ func TestAdminPage(t *testing.T) {
 			t.Errorf("AdminPage(pt-BR) missing %q", want)
 		}
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("AdminPage should not reference Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("AdminPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.AdminPage("en"))

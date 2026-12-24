@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package view provides type-safe templ HTML layouts, inline Lucide-style SVG
-// icon helpers, and localized page components for the Repertório web application.
+// Package view provides type-safe templ HTML layouts, Font Awesome icon
+// helpers, and localized page components for the Repertório web application.
 package view
 
 // Layout renders the shared HTML5 document shell for standard Repertório pages,
@@ -26,6 +26,9 @@ templ DocumentShell(locale, title, bodyClass string, extraStyles []string, scrip
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<title>{ title }</title>
+			// Font Awesome Free, unmodified and self-hosted. It loads first so that
+			// styles.css can override icon sizes.
+			<link rel="stylesheet" href={ assetURL(ctx, "/fontawesome.css") }/>
 			<link rel="stylesheet" href={ assetURL(ctx, "/styles.css") }/>
 			for _, href := range extraStyles {
 				<link rel="stylesheet" href={ assetURL(ctx, href) }/>

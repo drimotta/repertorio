@@ -219,11 +219,27 @@
     ready.catch(function (err) { showToast(err.message, true); });
   }
 
+  /**
+   * Builds a decorative Font Awesome icon, the script counterpart of the icon
+   * helpers in internal/view/icons.templ.
+   *
+   * @param {string} classes Style and name, such as "fa-solid fa-plus".
+   * @returns {HTMLElement}
+   */
+  function icon(classes) {
+    const node = document.createElement("i");
+    node.className = "icon " + classes;
+    // Screen readers skip it: the control around it carries the label.
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  }
+
   global.RepertorioShell = {
     ready: ready,
     api: api,
     closeDrawer: closeDrawer,
     copyInvite: copyInvite,
+    icon: icon,
     createInvite: createInvite,
     inviteURL: inviteURL,
     renderSession: renderSession,

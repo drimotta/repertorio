@@ -463,60 +463,8 @@
   }
 
   /* ========================================================================
-     Lucide-style Inline SVG Icons & Row Construction
+     Row Construction
      ======================================================================== */
-
-  /**
-   * Builds a crisp Lucide-style grip icon for drag-reordering song rows.
-   *
-   * @returns {SVGSVGElement}
-   */
-  function createDragHandleIcon() {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "icon icon-grip");
-    svg.setAttribute("width", "14");
-    svg.setAttribute("height", "14");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "2");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML =
-      '<circle cx="9" cy="12" r="1"></circle>' +
-      '<circle cx="9" cy="5" r="1"></circle>' +
-      '<circle cx="9" cy="19" r="1"></circle>' +
-      '<circle cx="15" cy="12" r="1"></circle>' +
-      '<circle cx="15" cy="5" r="1"></circle>' +
-      '<circle cx="15" cy="19" r="1"></circle>';
-    return svg;
-  }
-
-  /**
-   * Builds an outline trash can icon matching the row action in
-   * docs/input-with-listing.jpg and the admin tables.
-   *
-   * @returns {SVGSVGElement}
-   */
-  function createTrashIcon() {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("class", "icon icon-trash");
-    svg.setAttribute("width", "15");
-    svg.setAttribute("height", "15");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "currentColor");
-    svg.setAttribute("stroke-width", "2");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML =
-      '<path d="M3 6h18"></path>' +
-      '<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>' +
-      '<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>';
-    return svg;
-  }
 
   /**
    * Renders an editable value span inside a table cell.
@@ -912,7 +860,7 @@
       handle.className = "drag-handle";
       handle.title = t("list.drag");
       handle.setAttribute("aria-hidden", "true");
-      handle.appendChild(createDragHandleIcon());
+      handle.appendChild(global.RepertorioShell.icon("fa-solid fa-grip-vertical"));
 
       nameCell.appendChild(handle);
       nameCell.appendChild(createEditableValue(song, "name"));
@@ -937,7 +885,7 @@
       detailsLink.href = "/details?id=" + encodeURIComponent(song.id);
       detailsLink.title = t("list.open_details");
       detailsLink.setAttribute("aria-label", t("list.details_of", { name: song.name }));
-      detailsLink.textContent = "↗";
+      detailsLink.appendChild(global.RepertorioShell.icon("fa-solid fa-arrow-up-right-from-square"));
       actionsWrap.appendChild(detailsLink);
 
       const deleteBtn = document.createElement("button");
@@ -946,7 +894,7 @@
       deleteBtn.dataset.deleteId = song.id;
       deleteBtn.title = t("list.remove_song");
       deleteBtn.setAttribute("aria-label", t("list.remove_named", { name: song.name }));
-      deleteBtn.appendChild(createTrashIcon());
+      deleteBtn.appendChild(global.RepertorioShell.icon("fa-regular fa-trash-can"));
       actionsWrap.appendChild(deleteBtn);
 
       keyCell.appendChild(actionsWrap);

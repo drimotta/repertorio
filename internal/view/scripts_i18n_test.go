@@ -72,7 +72,7 @@ func TestPageScriptKeysAreInBothCatalogs(t *testing.T) {
 	for _, note := range []string{"C", "D", "E", "F", "G", "A", "B"} {
 		keys["note."+note] = "store.js" // Built from the key's first letter.
 	}
-	used := regexp.MustCompile(`"((?:admin|app|auth|band|composer|details|key|list|login|nav|recovery|signup|song)\.[a-z_]+)"`)
+	used := regexp.MustCompile(`"((?:admin|app|auth|band|composer|details|key|list|login|nav|project|recovery|signup|song)\.[a-z_]*[a-z])"`)
 	for name, script := range pageScripts(t) {
 		for _, match := range used.FindAllStringSubmatch(script, -1) {
 			keys[match[1]] = name
