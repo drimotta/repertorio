@@ -63,6 +63,12 @@ func ResolveLocale(acceptLanguage string) string {
 	return DefaultLocale
 }
 
+// IsSupported reports whether locale is exactly one of the supported codes. Use
+// it before saving a choice; ResolveLocale never refuses a value.
+func IsSupported(locale string) bool {
+	return locale == DefaultLocale || locale == LocaleEN || locale == LocaleES
+}
+
 // Localizer returns a go-i18n Localizer configured for the resolved locale
 // with Brazilian Portuguese as the fallback language.
 func Localizer(locale string) *goi18n.Localizer {
