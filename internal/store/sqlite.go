@@ -503,6 +503,10 @@ func (s *SQLiteStore) Delete(ctx context.Context, id string) (song.Song, error) 
 // Restore clears deleted_at on a soft-deleted song (preserving its original
 // created_at and extended metadata such as lyrics and attachments), or inserts
 // a new row if no persisted record exists yet for item.ID.
+//
+// A song never changes bands here: if item.ID belongs to another band than
+// item.BandID, Restore returns ErrNotFound. Otherwise a member of one band
+// could take over another band's song by restoring its ID.
 func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 	clean, err := song.ValidateCreateInput(song.CreateInput{
 		BandID:   item.BandID,
@@ -529,14 +533,23 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 	now := unixNow()
 	id := strings.TrimSpace(item.ID)
 	if id != "" {
+		var ownerBandID string
+		err := s.db.QueryRowContext(ctx, `SELECT band_id FROM songs WHERE id = ?`, id).Scan(&ownerBandID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("check restored song band: %w", err)
+		}
+		if err == nil && ownerBandID != clean.BandID {
+			return ErrNotFound
+		}
+
 		// Clearing deleted_at in place keeps extended song details (lyrics, BPM,
 		// notes, attachments) intact across public delete + undo.
 		res, err := s.db.ExecContext(ctx, `
 			UPDATE songs
-			SET band_id = ?, name = ?, duration = ?, key_sig = ?, position = ?,
+			SET name = ?, duration = ?, key_sig = ?, position = ?,
 			    deleted_at = NULL, updated_at = ?
-			WHERE id = ?
-		`, clean.BandID, clean.Name, clean.Duration, clean.Key, item.Position, now, id)
+			WHERE id = ? AND band_id = ?
+		`, clean.Name, clean.Duration, clean.Key, item.Position, now, id, clean.BandID)
 		if err != nil {
 			return fmt.Errorf("restore soft-deleted song: %w", err)
 		}
@@ -557,6 +570,12 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 		return fmt.Errorf("restore song insert: %w", err)
 	}
 	return nil
+}
+
+// SongBandID returns the ID of the active band owning an active song.
+func (s *SQLiteStore) SongBandID(ctx context.Context, id string) (string, error) {
+	item, err := s.getByID(ctx, id)
+	return item.BandID, err
 }
 
 // getByID fetches a single non-deleted song record belonging to an active band.
