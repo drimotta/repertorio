@@ -343,7 +343,7 @@
       sec.classList.toggle("is-visible", sec.id === "section-" + section);
     });
     document.getElementById("topbar-section-title").textContent = sectionLabel(section);
-    closeMobileSidebar();
+    global.RepertorioShell.closeDrawer();
   }
 
   function openModal(id) {
@@ -362,11 +362,6 @@
     document.getElementById("confirm-message").textContent = message;
     state.pendingConfirm = onConfirm;
     openModal("modal-confirm");
-  }
-
-  function closeMobileSidebar() {
-    document.getElementById("admin-shell").classList.remove("is-mobile-open");
-    document.getElementById("sidebar-backdrop").hidden = true;
   }
 
   // =========================================================================
@@ -510,20 +505,6 @@
         switchSection(btn.dataset.jump);
       });
     });
-
-    // Sidebar collapse / mobile drawer
-    document.getElementById("sidebar-toggle-btn").addEventListener("click", function () {
-      const shell = document.getElementById("admin-shell");
-      if (global.innerWidth <= 760) {
-        const opening = !shell.classList.contains("is-mobile-open");
-        shell.classList.toggle("is-mobile-open", opening);
-        document.getElementById("sidebar-backdrop").hidden = !opening;
-      } else {
-        shell.classList.toggle("is-collapsed");
-      }
-    });
-    document.getElementById("sidebar-close-btn").addEventListener("click", closeMobileSidebar);
-    document.getElementById("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
 
     // Refresh & Logout
     document.getElementById("refresh-all-btn").addEventListener("click", function () {

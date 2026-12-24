@@ -483,6 +483,14 @@
       const val = lookup(el.dataset.i18nPlaceholder);
       if (val !== null) el.placeholder = val;
     });
+    // Icon-only controls (such as the collapsed sidebar) carry their name in
+    // attributes rather than in visible text.
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) {
+      const val = lookup(el.dataset.i18nLabel);
+      if (val === null) return;
+      el.setAttribute("aria-label", val);
+      if (el.title) el.title = val;
+    });
     document.querySelectorAll("[data-lang-btn]").forEach(function (btn) {
       const active = btn.dataset.langBtn === currentLocale;
       btn.setAttribute("aria-pressed", String(active));
@@ -539,144 +547,6 @@
     if (slot) {
       slot.replaceChildren(bar);
     } else {
-      const path = global.location && global.location.pathname ? global.location.pathname : "";
-      if (path !== "/login" && !path.startsWith("/signup/")) {
-        const inviteBtn = document.createElement("button");
-        inviteBtn.type = "button";
-        inviteBtn.dataset.i18n = "invite.band_mate";
-        inviteBtn.textContent = t("invite.band_mate");
-        inviteBtn.style.cssText =
-          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--sky-vivid);font-weight:600;";
-        inviteBtn.addEventListener("click", function () {
-          inviteBtn.disabled = true;
-          fetch("/api/invites", { method: "POST" })
-            .then(function (res) {
-              return res.json().then(function (body) {
-                if (!res.ok) throw new Error(body.error || "Unable to create invite.");
-                return body;
-              });
-            })
-            .then(function (body) {
-              const url = global.location.origin + body.url;
-              if (global.navigator && global.navigator.clipboard) {
-                global.navigator.clipboard.writeText(url).catch(function () {});
-              }
-              inviteBtn.textContent = t("invite.copied");
-              setTimeout(function () {
-                inviteBtn.textContent = t("invite.band_mate");
-              }, 2000);
-            })
-            .catch(function () {
-              inviteBtn.textContent = t("invite.error");
-              setTimeout(function () {
-                inviteBtn.textContent = t("invite.band_mate");
-              }, 1500);
-            })
-            .finally(function () {
-              inviteBtn.disabled = false;
-            });
-        });
-        bar.prepend(inviteBtn);
-
-        const inviteSep = document.createElement("span");
-        inviteSep.textContent = "·";
-        inviteSep.setAttribute("aria-hidden", "true");
-        inviteSep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-        bar.insertBefore(inviteSep, inviteBtn.nextSibling);
-
-        const sep = document.createElement("span");
-        sep.textContent = "·";
-        sep.setAttribute("aria-hidden", "true");
-        sep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-        bar.appendChild(sep);
-
-        const logoutBtn = document.createElement("button");
-        logoutBtn.type = "button";
-        logoutBtn.dataset.i18n = "admin.logout";
-        logoutBtn.textContent = t("admin.logout");
-        logoutBtn.style.cssText =
-          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--ink-muted);";
-        logoutBtn.addEventListener("click", function () {
-          fetch("/api/auth/logout", { method: "POST" }).finally(function () {
-            global.location.href = "/login";
-          });
-        });
-        bar.appendChild(logoutBtn);
-
-        fetch("/api/auth/me")
-          .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (me) {
-            if (!me || !Array.isArray(me.bands)) return;
-            if (me.bands.length > 1) {
-              const select = document.createElement("select");
-              select.id = "band-switcher";
-              select.setAttribute("aria-label", "Current band");
-              select.style.cssText =
-                "border:1px solid var(--sky-mid, #bae6fd);background:#fff;border-radius:6px;padding:2px 6px;font-family:var(--font-body);font-size:0.78rem;color:var(--ink);cursor:pointer;";
-              me.bands.forEach(function (b) {
-                const opt = document.createElement("option");
-                opt.value = b.id;
-                opt.textContent = b.name;
-                if (b.id === me.currentBandId) opt.selected = true;
-                select.appendChild(opt);
-              });
-              select.addEventListener("change", function () {
-                fetch("/api/auth/band", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ bandId: select.value })
-                }).then(function (r) {
-                  if (r.ok) global.location.reload();
-                });
-              });
-              const bandSep = document.createElement("span");
-              bandSep.textContent = "·";
-              bandSep.setAttribute("aria-hidden", "true");
-              bandSep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-              bar.insertBefore(select, inviteSep.nextSibling);
-              bar.insertBefore(bandSep, select.nextSibling);
-            } else if (me.bands.length === 0 && (path === "/" || path === "")) {
-              const main = document.querySelector("main.page");
-              if (!main) return;
-              inviteBtn.style.display = "none";
-              inviteSep.style.display = "none";
-              main.innerHTML =
-                '<header class="page-header login-header"><h1 class="page-title">' + t("app.title") + '</h1></header>' +
-                '<form id="create-first-band-form" class="details-card signup-card" style="max-width:460px;margin:0 auto;">' +
-                  '<div class="details-row"><div class="details-cell"><h2 class="signup-heading">Create your band</h2></div></div>' +
-                  '<div class="details-row"><div class="details-cell"><input id="first-band-name" type="text" class="details-input" placeholder="Band or artist name" required/></div></div>' +
-                  '<div class="details-row signup-row--footer"><div class="details-cell signup-cell--footer">' +
-                    '<p id="first-band-error" class="composer-feedback login-error" role="alert" style="display:none;"></p>' +
-                    '<button type="submit" class="save-button login-submit">Create band</button>' +
-                  '</div></div>' +
-                '</form>';
-              const bForm = document.getElementById("create-first-band-form");
-              const bInput = document.getElementById("first-band-name");
-              const bErr = document.getElementById("first-band-error");
-              bForm.addEventListener("submit", function (e) {
-                e.preventDefault();
-                bErr.style.display = "none";
-                fetch("/api/bands", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ name: bInput.value.trim() })
-                })
-                  .then(function (r) {
-                    return r.json().then(function (body) {
-                      if (!r.ok) throw new Error(body.error || "Unable to create band.");
-                      return body;
-                    });
-                  })
-                  .then(function () { global.location.reload(); })
-                  .catch(function (err) {
-                    bErr.textContent = err.message;
-                    bErr.style.display = "";
-                  });
-              });
-            }
-          })
-          .catch(function () {});
-      }
       document.body.prepend(bar);
     }
     applyDOM();
