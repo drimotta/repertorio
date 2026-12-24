@@ -178,7 +178,7 @@ templ adminUsersSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="users-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_users") } data-i18n-placeholder="admin.search_users"/>
+				<input id="users-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_users") } data-i18n-placeholder="admin.search_users"/>
 			</div>
 			<div class="filter-pills" role="group" aria-label={ i18n.T(locale, "admin.filter_role_aria") }>
 				<button type="button" class="filter-pill is-active" data-user-filter="all" data-i18n="admin.all">{ i18n.T(locale, "admin.all") }</button>
@@ -223,7 +223,7 @@ templ adminBandsSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="bands-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_bands") } data-i18n-placeholder="admin.search_bands"/>
+				<input id="bands-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_bands") } data-i18n-placeholder="admin.search_bands"/>
 			</div>
 		</div>
 		<div class="card table-card">
@@ -261,9 +261,9 @@ templ adminSongsSection(locale string) {
 		<div class="table-toolbar">
 			<div class="search-wrap">
 				@IconSearch()
-				<input id="songs-search" type="search" class="toolbar-input" placeholder={ i18n.T(locale, "admin.search_songs") } data-i18n-placeholder="admin.search_songs"/>
+				<input id="songs-search" type="search" class="field-input toolbar-input" placeholder={ i18n.T(locale, "admin.search_songs") } data-i18n-placeholder="admin.search_songs"/>
 			</div>
-			<select id="songs-band-filter" class="toolbar-select" aria-label={ i18n.T(locale, "admin.filter_band_aria") }>
+			<select id="songs-band-filter" class="field-input toolbar-select" aria-label={ i18n.T(locale, "admin.filter_band_aria") }>
 				<option value="all" data-i18n="admin.all_bands">{ i18n.T(locale, "admin.all_bands") }</option>
 			</select>
 		</div>
