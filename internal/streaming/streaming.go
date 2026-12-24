@@ -179,7 +179,9 @@ func applePlayer(u *url.URL, segments []string) (string, int, bool) {
 func soundcloudPlayer(_ *url.URL, segments []string) (string, int, bool) {
 	// Tracks are /artist/track and playlists /artist/sets/playlist.
 	isSet := len(segments) == 3 && segments[1] == "sets"
-	if (len(segments) != 2 && !isSet) || segments[0] == "discover" {
+	isProfileTab := len(segments) == 2 &&
+		slices.Contains([]string{"tracks", "albums", "sets", "reposts", "likes", "popular-tracks"}, segments[1])
+	if (len(segments) != 2 && !isSet) || isProfileTab || segments[0] == "discover" {
 		return "", 0, false
 	}
 	for _, segment := range segments {

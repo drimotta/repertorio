@@ -87,6 +87,7 @@ func TestPlayerFor_OtherLinks(t *testing.T) {
 		"https://music.apple.com/us/album/x/abc",
 		"https://music.apple.com/us/album/../1559523357",
 		"https://soundcloud.com/forss",
+		"https://soundcloud.com/forss/tracks",
 		"https://soundcloud.com/discover/sets/weekly",
 	} {
 		if player := streaming.PlayerFor(raw); player != nil {
