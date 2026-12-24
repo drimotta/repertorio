@@ -1,7 +1,8 @@
 /**
  * RepertorioDrive — the GDRIVE menu of the song details page. Connects and
- * disconnects the user's Google Drive and uploads files to it; each upload
- * becomes a link of the song.
+ * disconnects the user's Google Drive and uploads files to it. Files go from the
+ * browser straight to Google; the server only opens the upload and, once Google
+ * has the file, turns it into a link of the song.
  */
 (function (global, document) {
   "use strict";
@@ -11,6 +12,10 @@
 
   const params = new URLSearchParams(global.location.search);
   const songId = params.get("id") || "";
+  const uploadsURL = "/api/songs/" + encodeURIComponent(songId) + "/links/uploads";
+
+  // Pause before asking the server again after the connection dropped.
+  const RETRY_DELAY_MS = 2000;
 
   const wrap = document.querySelector(".gdrive-menu-wrap");
   const menuBtn = document.getElementById("gdrive-btn");
@@ -80,37 +85,46 @@
   }
 
   /**
-   * Posts the file, reporting progress. Uses XMLHttpRequest because fetch
-   * cannot tell how much of a request was sent. Rejects with an Error that has
-   * the server's code, or without a message when the connection broke.
+   * Sends the content to Google, reporting progress. Uses XMLHttpRequest because
+   * fetch cannot tell how much of a request was sent. Always resolves: the file
+   * may have arrived even when the browser reports an error, for example if it
+   * was not allowed to read Google's reply, so finish() has the last word.
    */
-  function send(file) {
-    // The server streams the file to Google as it arrives, so the fields it
-    // needs beforehand must come first.
-    const form = new FormData();
-    form.append("category", category);
-    form.append("size", String(file.size));
-    form.append("file", file);
-
-    return new Promise(function (resolve, reject) {
+  function sendContent(session, file) {
+    return new Promise(function (resolve) {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/songs/" + encodeURIComponent(songId) + "/links/upload");
-      xhr.responseType = "json";
+      xhr.open("PUT", session.uploadUrl);
       xhr.upload.addEventListener("progress", function (ev) {
         if (!ev.lengthComputable) return;
-        // 100% is only true once Google confirms, which is when this resolves.
+        // 100% is only true once the server has confirmed the file.
         const percent = Math.min(99, Math.floor((ev.loaded / ev.total) * 100));
         setUploadStatus(t("drive.uploading", { name: file.name, percent: percent }));
       });
-      xhr.addEventListener("load", function () {
-        if (xhr.status === 201 && xhr.response) return resolve(xhr.response);
-        const err = new Error((xhr.response && xhr.response.error) || "");
-        err.code = xhr.response && xhr.response.code;
-        reject(err);
-      });
-      xhr.addEventListener("error", function () { reject(new Error("")); });
-      xhr.send(form);
+      xhr.addEventListener("loadend", resolve);
+      xhr.send(file);
     });
+  }
+
+  /**
+   * Has the server confirm the file and link it to the song. Losing the
+   * connection here would leave a file without a link, so it tries again;
+   * repeating the request never creates a second link.
+   */
+  function finish(ticket, attempts) {
+    return Shell.api("POST", uploadsURL + "/finish", { ticket: ticket }).catch(function (err) {
+      // fetch reports a broken connection as a TypeError; other errors are answers.
+      if (!(err instanceof TypeError) || attempts <= 1) throw err;
+      return new Promise(function (resolve) { setTimeout(resolve, RETRY_DELAY_MS); })
+        .then(function () { return finish(ticket, attempts - 1); });
+    });
+  }
+
+  /** Uploads the file and resolves to the server's reply with the new link. */
+  function send(file) {
+    return Shell.api("POST", uploadsURL, { category: category, name: file.name, type: file.type, size: file.size })
+      .then(function (session) {
+        return sendContent(session, file).then(function () { return finish(session.ticket, 3); });
+      });
   }
 
   function setUploading(on) {
@@ -132,12 +146,13 @@
         Shell.showToast(t("drive.uploaded", { name: file.name }));
       })
       .catch(function (err) {
-        // The server may refuse before reading a large file, which browsers
-        // report as a broken connection. The status then has the real reason.
+        // Losing access to Drive needs more than a message: reload the menu so
+        // it offers to reconnect.
         return loadStatus().then(function () {
           const lostAccess = Boolean(status && status.configured && (!status.connected || status.needsReconnect));
-          const reason = lostAccess ? t(messageKey()) : err.message;
-          setUploadStatus(reason || t("drive.upload_failed"), true);
+          // A TypeError carries the browser's own untranslated text.
+          const reason = err instanceof TypeError ? t("drive.upload_failed") : err.message;
+          setUploadStatus(lostAccess ? t(messageKey()) : reason, true);
           if (lostAccess) setMenu(true);
         });
       })
