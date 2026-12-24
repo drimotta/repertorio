@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package gdrive_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"errors"
+	"net/url"
+	"strings"
+	"testing"
+
+	"software.drimotta.dev/repertorio/internal/gdrive"
+	"software.drimotta.dev/repertorio/internal/gdrive/gdrivetest"
+)
+
+// testKey is a valid base64 token key.
+var testKey = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
+
+// newClient returns a client wired to a fresh fake Google.
+func newClient(t *testing.T) (*gdrive.Client, *gdrivetest.Google) {
+	t.Helper()
+	google := gdrivetest.New()
+	t.Cleanup(google.Close)
+	return gdrive.New(gdrive.Config{
+		ClientID:     gdrivetest.ClientID,
+		ClientSecret: gdrivetest.ClientSecret,
+		RedirectURL:  "https://app.example/callback",
+		Endpoints:    google.Endpoints(),
+	}), google
+}
+
+// connect exchanges a fresh code for a refresh token.
+func connect(t *testing.T, c *gdrive.Client, g *gdrivetest.Google) string {
+	t.Helper()
+	grant, err := c.Exchange(context.Background(), g.Code())
+	if err != nil {
+		t.Fatalf("Exchange: %v", err)
+	}
+	return grant.RefreshToken
+}
+
+func upload(c *gdrive.Client, token, name string) (gdrive.Uploaded, error) {
+	return c.Upload(context.Background(), token, gdrive.Upload{
+		Name: name, ContentType: "audio/mpeg", Size: 5, Body: strings.NewReader("notes"),
+	})
+}
+
+func TestLoadConfig(t *testing.T) {
+	t.Parallel()
+
+	full := map[string]string{
+		"REPERTORIO_GOOGLE_CLIENT_ID":     " id ",
+		"REPERTORIO_GOOGLE_CLIENT_SECRET": "secret",
+		"REPERTORIO_GOOGLE_TOKEN_KEY":     testKey,
+		"REPERTORIO_BASE_URL":             "https://app.example/",
+	}
+	load := func(changes map[string]string) (*gdrive.Config, error) {
+		return gdrive.LoadConfig(func(name string) string {
+			if v, ok := changes[name]; ok {
+				return v
+			}
+			return full[name]
+		})
+	}
+
+	cfg, err := load(nil)
+	if err != nil || cfg == nil {
+		t.Fatalf("LoadConfig = %v, %v", cfg, err)
+	}
+	if cfg.ClientID != "id" || cfg.RedirectURL != "https://app.example/api/google-drive/callback" ||
+		len(cfg.TokenKey) != 32 || cfg.MaxUploadBytes != 200<<20 {
+		t.Errorf("config = %+v", cfg)
+	}
+	if cfg, err := load(map[string]string{"REPERTORIO_GOOGLE_MAX_UPLOAD_MB": "50"}); err != nil || cfg.MaxUploadBytes != 50<<20 {
+		t.Errorf("custom limit = %+v (%v)", cfg, err)
+	}
+	// The app must run without the integration.
+	if cfg, err := gdrive.LoadConfig(func(string) string { return "" }); cfg != nil || err != nil {
+		t.Errorf("empty environment = %v, %v, want nil, nil", cfg, err)
+	}
+	for name, value := range map[string]string{
+		"REPERTORIO_GOOGLE_CLIENT_ID":     "",
+		"REPERTORIO_GOOGLE_CLIENT_SECRET": "",
+		"REPERTORIO_GOOGLE_TOKEN_KEY":     "dG9vIHNob3J0",
+		"REPERTORIO_BASE_URL":             "",
+		"REPERTORIO_GOOGLE_MAX_UPLOAD_MB": "-1",
+	} {
+		if _, err := load(map[string]string{name: value}); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s=%q: err = %v, want one naming the variable", name, value, err)
+		} else if strings.Contains(err.Error(), "secret ") {
+			t.Errorf("%s: error leaks a value: %v", name, err)
+		}
+	}
+}
+
+func TestClient_AuthURL(t *testing.T) {
+	t.Parallel()
+	c, _ := newClient(t)
+
+	u, err := url.Parse(c.AuthURL("the state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"client_id":     gdrivetest.ClientID,
+		"redirect_uri":  "https://app.example/callback",
+		"response_type": "code",
+		"scope":         "https://www.googleapis.com/auth/drive.file",
+		"access_type":   "offline",
+		"prompt":        "consent",
+		"state":         "the state",
+	} {
+		if got := u.Query().Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestClient_Exchange(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	ctx := context.Background()
+
+	grant, err := c.Exchange(ctx, google.Code())
+	if err != nil || grant.RefreshToken == "" || grant.Email != gdrivetest.Email {
+		t.Fatalf("Exchange = %+v, %v", grant, err)
+	}
+	if _, err := c.Exchange(ctx, "bogus"); err == nil {
+		t.Error("Exchange accepted an unknown code")
+	}
+	google.WithholdScope(true)
+	if _, err := c.Exchange(ctx, google.Code()); !errors.Is(err, gdrive.ErrScopeDenied) {
+		t.Errorf("without the Drive scope: %v, want ErrScopeDenied", err)
+	}
+}
+
+// TestClient_Upload checks the stored file, its folder, and its sharing, and
+// that later uploads reuse the folder.
+func TestClient_Upload(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+
+	got, err := upload(c, token, "Ensaio.mp3")
+	if err != nil {
+		t.Fatalf("Upload: %v", err)
+	}
+	if got.FileID == "" || !strings.Contains(got.URL, got.FileID) || !got.Shared {
+		t.Errorf("uploaded = %+v", got)
+	}
+	if _, err := upload(c, token, "Outro.mp3"); err != nil {
+		t.Fatalf("second Upload: %v", err)
+	}
+	files := google.Files()
+	if len(files) != 3 {
+		t.Fatalf("files = %+v, want one folder and two files", files)
+	}
+	folder, file := files[0], files[1]
+	if folder.Name != gdrive.FolderName || folder.Shared {
+		t.Errorf("folder = %+v, want it private", folder)
+	}
+	if file.Name != "Ensaio.mp3" || file.MIMEType != "audio/mpeg" || string(file.Content) != "notes" || !file.Shared {
+		t.Errorf("file = %+v", file)
+	}
+	if file.Parent != folder.ID || files[2].Parent != folder.ID {
+		t.Error("files are not in the shared app folder")
+	}
+}
+
+func TestClient_UploadFailures(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+
+	// The file exists by then, so a refused share must not look like a failure.
+	google.RefuseSharing(true)
+	if got, err := upload(c, token, "a.mp3"); err != nil || got.Shared || got.URL == "" {
+		t.Errorf("sharing refused: %+v, %v, want an unshared upload", got, err)
+	}
+	google.FillStorage(true)
+	if _, err := upload(c, token, "b.mp3"); !errors.Is(err, gdrive.ErrStorageFull) {
+		t.Errorf("full account: %v, want ErrStorageFull", err)
+	}
+	google.RevokeAll()
+	if _, err := upload(c, token, "c.mp3"); !errors.Is(err, gdrive.ErrAccessRevoked) {
+		t.Errorf("revoked access: %v, want ErrAccessRevoked", err)
+	}
+}
+
+func TestClient_Revoke(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+
+	if err := c.Revoke(context.Background(), token); err != nil || google.LiveTokens() != 0 {
+		t.Errorf("Revoke: %v, live tokens = %d", err, google.LiveTokens())
+	}
+	// Already revoked from the Google Account page: the goal is met.
+	if err := c.Revoke(context.Background(), token); err != nil {
+		t.Errorf("second Revoke: %v", err)
+	}
+}
