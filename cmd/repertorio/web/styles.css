@@ -1051,10 +1051,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The cover toggle and the artist field swap places within one row; the
+   min-height matches .delete-button so the card does not jump on swap. */
 .details-cell--cover {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  min-height: 56px;
 }
 
 .cover-toggle {
@@ -1069,12 +1069,13 @@ body {
 
 .cover-artist-wrap {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
-  border-top: 1px solid rgba(137, 207, 243, 0.45);
-  padding-top: 6px;
+  min-width: 0;
 }
 
+.cover-toggle[hidden],
 .cover-artist-wrap[hidden] {
   display: none;
 }

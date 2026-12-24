@@ -116,6 +116,29 @@ func TestDetailsPage(t *testing.T) {
 	}
 }
 
+// TestDetailsPageInlineCoverField verifies that the cover toggle and the
+// original artist field are interchangeable states of a single row: the field
+// takes over the toggle's "Cover?" text as its placeholder.
+func TestDetailsPageInlineCoverField(t *testing.T) {
+	t.Parallel()
+
+	for locale, placeholder := range map[string]string{
+		"pt-BR": "Cover?",
+		"en":    "Cover?",
+		"es":    "¿Cover?",
+	} {
+		html := renderComponent(t, view.DetailsPage(locale))
+		for _, want := range []string{
+			`<label class="cover-toggle" id="cover-toggle">`,
+			`placeholder="` + placeholder + `" data-i18n-placeholder="details.cover"`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("DetailsPage(%s) missing %q", locale, want)
+			}
+		}
+	}
+}
+
 func TestLoginPage(t *testing.T) {
 	t.Parallel()
 

@@ -52,7 +52,7 @@ templ detailsTopRow(locale string) {
 			/>
 		</div>
 		<div class="details-cell details-cell--cover" id="cover-cell">
-			<label class="cover-toggle">
+			<label class="cover-toggle" id="cover-toggle">
 				<input type="checkbox" id="detail-is-cover"/>
 				<span data-i18n="details.cover">{ i18n.T(locale, "details.cover") }</span>
 			</label>
@@ -61,7 +61,9 @@ templ detailsTopRow(locale string) {
 					id="detail-cover-artist"
 					type="text"
 					class="details-input"
-					placeholder={ i18n.T(locale, "details.cover_artist_placeholder") }
+					placeholder={ i18n.T(locale, "details.cover") }
+					data-i18n-placeholder="details.cover"
+					aria-label={ i18n.T(locale, "details.cover_artist_placeholder") }
 					autocomplete="off"
 				/>
 				<button
