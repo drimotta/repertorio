@@ -136,7 +136,8 @@ templ detailsMetaRow(locale string) {
 				id="detail-tuning"
 				type="text"
 				class="details-input details-input--center"
-				placeholder="Drop F#"
+				placeholder={ i18n.T(locale, "details.tuning_label") }
+				data-i18n-placeholder="details.tuning_label"
 				autocomplete="off"
 			/>
 		</div>

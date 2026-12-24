@@ -302,3 +302,24 @@ func TestAdminPage(t *testing.T) {
 		}
 	}
 }
+
+// TestDetailsTuningPlaceholder verifies that the empty tuning field names
+// itself in the reader's language, both when rendered and when the client
+// switches language.
+func TestDetailsTuningPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	for locale, want := range map[string]string{"en": "Tuning", "pt-BR": "Afinação", "es": "Afinación"} {
+		html := renderComponent(t, view.DetailsPage(locale, "abc-1"))
+		_, rest, found := strings.Cut(html, `id="detail-tuning"`)
+		if !found {
+			t.Fatalf("DetailsPage(%s) has no tuning field", locale)
+		}
+		input, _, _ := strings.Cut(rest, ">")
+		for _, attr := range []string{`placeholder="` + want + `"`, `data-i18n-placeholder="details.tuning_label"`} {
+			if !strings.Contains(input, attr) {
+				t.Errorf("DetailsPage(%s) tuning field missing %q in %q", locale, attr, input)
+			}
+		}
+	}
+}
