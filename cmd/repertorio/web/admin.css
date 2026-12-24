@@ -249,6 +249,42 @@
   gap: 6px;
 }
 
+/* Invitation Modal (rows reuse .band-invite-row from shell.css) */
+.invite-link-row {
+  display: flex;
+  gap: 8px;
+}
+
+.invite-link-row .btn {
+  flex-shrink: 0;
+}
+
+.invite-pending {
+  /* Offsets the line .form-error reserves above, so no gap shows without one. */
+  margin-top: -14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(137, 207, 243, 0.45);
+}
+
+.invite-pending .field-label {
+  margin: 0 0 8px;
+}
+
+.invite-list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+/* Long details wrap in place; the buttons drop below only on narrow screens. */
+.invite-list .band-invite-link {
+  flex: 1 1 200px;
+}
+
+.invite-list .cell-muted {
+  margin: 0;
+  font-size: 12.5px;
+}
+
 @media (max-width: 960px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
