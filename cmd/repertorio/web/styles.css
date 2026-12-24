@@ -950,6 +950,9 @@ body {
 }
 
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 0.85rem;
   color: var(--ink-muted);
   text-decoration: none;
