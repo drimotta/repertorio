@@ -68,6 +68,7 @@ func (s *Server) registerDriveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/google-drive/connect", s.handleDriveConnect)
 	mux.HandleFunc("GET "+gdrive.CallbackPath, s.handleDriveCallback)
 	mux.HandleFunc("POST /api/songs/{id}/links/upload", s.requireSongAccess(s.handleDriveUpload))
+	s.registerDirectUploadRoutes(mux)
 }
 
 // tokenOwner and stateOwner name what a sealed value belongs to, so neither can

@@ -18,10 +18,12 @@ import (
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
-// Error codes telling details.js to offer a connect button with the message.
+// Error codes drive.js acts on, sent along with the message.
 const (
 	codeNotConnected = "not_connected"
 	codeReconnect    = "reconnect"
+	// codeIncomplete means Google never received the whole file.
+	codeIncomplete = "incomplete"
 )
 
 const (
@@ -73,9 +75,10 @@ func readUploadForm(r *http.Request) (uploadForm, error) {
 	}
 }
 
-// fileName returns the name to give the file, shortened to what a link allows.
-func (f uploadForm) fileName() string {
-	name := []rune(strings.TrimSpace(strings.ToValidUTF8(f.file.FileName(), "")))
+// normalizeFileName cleans a name given by the browser and shortens it to what
+// a link allows.
+func normalizeFileName(raw string) string {
+	name := []rune(strings.TrimSpace(strings.ToValidUTF8(raw, "")))
 	if len(name) > link.MaxNameLength {
 		name = name[:link.MaxNameLength]
 	}
@@ -85,38 +88,72 @@ func (f uploadForm) fileName() string {
 	return string(name)
 }
 
-// contentType returns the type declared by the browser, or a neutral one when
-// it is missing or malformed. It is only passed on to Google: this server never
-// serves the file.
-func (f uploadForm) contentType() string {
-	mediaType, _, err := mime.ParseMediaType(f.file.Header.Get("Content-Type"))
+// normalizeContentType returns the type declared by the browser, or a neutral
+// one when it is missing or malformed. It is only passed on to Google: this
+// server never serves the file.
+func normalizeContentType(raw string) string {
+	mediaType, _, err := mime.ParseMediaType(raw)
 	if err != nil {
 		return "application/octet-stream"
 	}
 	return mediaType
 }
 
-// handleDriveUpload sends a file to the caller's Google Drive and links it to
-// the song.
-func (s *Server) handleDriveUpload(w http.ResponseWriter, r *http.Request) {
+// checkUploadSize refuses empty and oversized files, reporting whether the
+// upload may go on.
+func (s *Server) checkUploadSize(w http.ResponseWriter, r *http.Request, size int64) bool {
+	if size <= 0 {
+		writeError(w, http.StatusBadRequest, "file", reqMsg(r, "drive.empty_file"))
+		return false
+	}
+	if size > s.drive.maxUpload {
+		limit := strconv.FormatInt(s.drive.maxUpload>>20, 10)
+		writeError(w, http.StatusRequestEntityTooLarge, "file", strings.ReplaceAll(reqMsg(r, "drive.too_large"), "{max}", limit))
+		return false
+	}
+	return true
+}
+
+// driveAccount is the caller's usable Google Drive connection.
+type driveAccount struct {
+	userID string
+	// token is the refresh token; sealedToken is the same as stored.
+	token, sealedToken string
+}
+
+// requireDrive returns the caller's connection, or answers with what they have
+// to do to get one.
+func (s *Server) requireDrive(w http.ResponseWriter, r *http.Request) (driveAccount, bool) {
 	user, ok := s.currentUser(r)
 	if !ok || !s.driveEnabled() {
 		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "drive.unavailable"))
-		return
+		return driveAccount{}, false
 	}
 	conn, err := s.connRepo.GetGoogleConnection(r.Context(), user.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeDriveError(w, r, http.StatusConflict, codeNotConnected, "drive.not_connected")
-		return
+		return driveAccount{}, false
 	}
 	if err != nil {
 		handleRepoError(w, r, err)
-		return
+		return driveAccount{}, false
 	}
-	token, err := s.drive.box.Open(conn.SealedToken, tokenOwner(user.ID))
+	account := driveAccount{userID: user.ID, sealedToken: conn.SealedToken}
+	account.token, err = s.drive.box.Open(conn.SealedToken, tokenOwner(user.ID))
 	if err != nil || conn.NeedsReconnect {
 		// An unreadable token means the server's key changed: same remedy.
-		s.askToReconnect(w, r, user.ID, conn.SealedToken)
+		s.askToReconnect(w, r, account)
+		return driveAccount{}, false
+	}
+	return account, true
+}
+
+// handleDriveUpload relays a file to the caller's Google Drive and links it to
+// the song. The pages upload directly instead (google_drive_direct.go); this
+// stays as a fallback until that is proven against the real Google.
+func (s *Server) handleDriveUpload(w http.ResponseWriter, r *http.Request) {
+	account, ok := s.requireDrive(w, r)
+	if !ok {
 		return
 	}
 
@@ -131,26 +168,21 @@ func (s *Server) handleDriveUpload(w http.ResponseWriter, r *http.Request) {
 		handleRepoError(w, r, err)
 		return
 	}
-	if form.size <= 0 {
-		writeError(w, http.StatusBadRequest, "file", reqMsg(r, "drive.empty_file"))
-		return
-	}
-	if form.size > s.drive.maxUpload {
-		limit := strconv.FormatInt(s.drive.maxUpload>>20, 10)
-		writeError(w, http.StatusRequestEntityTooLarge, "file", strings.ReplaceAll(reqMsg(r, "drive.too_large"), "{max}", limit))
+	if !s.checkUploadSize(w, r, form.size) {
 		return
 	}
 
-	uploaded, err := s.drive.client.Upload(r.Context(), token, gdrive.File{
-		Name: form.fileName(), ContentType: form.contentType(), Size: form.size,
+	name := normalizeFileName(form.file.FileName())
+	uploaded, err := s.drive.client.Upload(r.Context(), account.token, gdrive.File{
+		Name: name, ContentType: normalizeContentType(form.file.Header.Get("Content-Type")), Size: form.size,
 	}, form.file)
 	if err != nil {
-		s.writeUploadError(w, r, user.ID, conn.SealedToken, err)
+		s.writeUploadError(w, r, account, err)
 		return
 	}
 	// The file is already in Drive, so record it even if the browser left.
 	created, err := s.linkRepo.CreateLink(context.WithoutCancel(r.Context()), r.PathValue("id"), link.Input{
-		Category: string(category), Name: form.fileName(), URL: uploaded.URL, DriveFileID: uploaded.FileID, CreatedBy: user.ID,
+		Category: string(category), Name: name, URL: uploaded.URL, DriveFileID: uploaded.FileID, CreatedBy: account.userID,
 	})
 	if err != nil {
 		handleRepoError(w, r, err)
@@ -160,10 +192,10 @@ func (s *Server) handleDriveUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeUploadError explains a failed upload in terms the user can act on.
-func (s *Server) writeUploadError(w http.ResponseWriter, r *http.Request, userID, sealedToken string, err error) {
+func (s *Server) writeUploadError(w http.ResponseWriter, r *http.Request, account driveAccount, err error) {
 	switch {
 	case errors.Is(err, gdrive.ErrAccessRevoked):
-		s.askToReconnect(w, r, userID, sealedToken)
+		s.askToReconnect(w, r, account)
 	case errors.Is(err, gdrive.ErrStorageFull):
 		writeError(w, http.StatusInsufficientStorage, "", reqMsg(r, "drive.full"))
 	default:
@@ -175,8 +207,8 @@ func (s *Server) writeUploadError(w http.ResponseWriter, r *http.Request, userID
 // askToReconnect remembers that the stored access is useless, so the page keeps
 // offering to reconnect, and tells the caller. The flag is written even if the
 // browser gave up: it learns the reason from the status endpoint.
-func (s *Server) askToReconnect(w http.ResponseWriter, r *http.Request, userID, sealedToken string) {
-	if err := s.connRepo.FlagGoogleReconnect(context.WithoutCancel(r.Context()), userID, sealedToken); err != nil {
+func (s *Server) askToReconnect(w http.ResponseWriter, r *http.Request, account driveAccount) {
+	if err := s.connRepo.FlagGoogleReconnect(context.WithoutCancel(r.Context()), account.userID, account.sealedToken); err != nil {
 		log.Printf("flag Google Drive connection: %v", err)
 	}
 	writeDriveError(w, r, http.StatusConflict, codeReconnect, "drive.needs_reconnect")
