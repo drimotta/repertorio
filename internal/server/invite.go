@@ -120,21 +120,9 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionToken, err := s.authRepo.CreateSession(r.Context(), user.ID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "auth.session_error"))
+	if !s.startSession(w, r, user.ID) {
 		return
 	}
-
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    sessionToken,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   s.secureCookies,
-		SameSite: http.SameSiteLaxMode,
-	})
-
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"user":  user,
 		"bands": []auth.Band{band},

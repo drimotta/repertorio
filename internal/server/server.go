@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/a-h/templ"
 
@@ -53,10 +54,14 @@ type Server struct {
 	drive         *driveIntegration
 	mailer        mailer.Sender
 	baseURL       string
-	resetLimiter  *resetRateLimiter
-	accountLimit  *resetRateLimiter
+	resetLimiter  *rateLimiter
+	accountLimit  *rateLimiter
+	loginIPs      *rateLimiter
+	loginAccounts *rateLimiter
 	authRequired  bool
 	secureCookies bool
+	bodyTimeout   time.Duration
+	background    *backgroundJobs
 	staticFS      fs.FS
 	assets        *AssetManifest
 }
@@ -67,9 +72,13 @@ type Server struct {
 func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
-		resetLimiter:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
-		accountLimit:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
+		resetLimiter:  newRateLimiter(resetRateMaxReqs, rateWindow),
+		accountLimit:  newRateLimiter(resetRateMaxReqs, rateWindow),
+		loginIPs:      newRateLimiter(loginMaxPerIP, rateWindow),
+		loginAccounts: newRateLimiter(loginMaxPerAccount, rateWindow),
 		secureCookies: true,
+		bodyTimeout:   defaultBodyTimeout,
+		background:    newBackgroundJobs(backgroundMaxJobs, backgroundTimeout),
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),
 	}
@@ -176,7 +185,7 @@ func (s *Server) Handler() http.Handler {
 	if s.staticFS != nil {
 		mux.Handle("/", s.assets.Middleware(http.FileServer(http.FS(s.staticFS))))
 	}
-	return mux
+	return s.securityHeaders(s.limitBodies(mux))
 }
 
 // requestLocale resolves the preferred UI language for a request.

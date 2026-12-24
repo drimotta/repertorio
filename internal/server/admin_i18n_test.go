@@ -59,7 +59,7 @@ func TestServer_AdminErrorsAreLocalized(t *testing.T) {
 		{"create user without email", "POST", users, `{"name":"Bia","password":"pass"}`, 400, "admin.err_email_invalid"},
 		{"create user without name", "POST", users, `{"email":"bia@example.com","password":"pass"}`, 400, "admin.err_name_required"},
 		{"create user without password", "POST", users, `{"name":"Bia","email":"bia@example.com"}`, 400, "admin.err_password_invalid"},
-		{"create duplicate user", "POST", users, `{"name":"Ana","email":"ana@example.com","password":"pass"}`, 409, "admin.err_conflict"},
+		{"create duplicate user", "POST", users, `{"name":"Ana","email":"ana@example.com","password":"S3cret!Pass"}`, 409, "admin.err_conflict"},
 		{"update user without email", "PUT", users + "/" + other.ID, `{"name":"Ana"}`, 400, "admin.err_email_invalid"},
 		{"update user without name", "PUT", users + "/" + other.ID, `{"email":"ana@example.com"}`, 400, "admin.err_name_required"},
 		{"update unknown user", "PUT", users + "/nope", `{"name":"X","email":"x@example.com"}`, 404, "admin.err_not_found"},

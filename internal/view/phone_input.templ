@@ -3,9 +3,13 @@
 package view
 
 // phoneInputAssets loads the country selector that phone-input.js adds to phone
-// fields. It is optional: when the CDN is out of reach, the field stays a plain
-// text input, and loading it asynchronously keeps it from delaying the page.
+// fields. It is optional: until it loads the field is a plain text input, and
+// loading it asynchronously keeps it from delaying the page.
+//
+// The library is served from here rather than a CDN because these pages also ask
+// for passwords, which code from another site could read. data-utils tells
+// phone-input.js where the number formatting is, loaded only when needed.
 templ phoneInputAssets() {
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/css/intlTelInput.css"/>
-	<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/intlTelInput.min.js" async></script>
+	<link rel="stylesheet" href={ assetURL(ctx, "/intl-tel-input.css") }/>
+	<script id="phone-input-lib" src={ assetURL(ctx, "/intl-tel-input.js") } data-utils={ assetURL(ctx, "/intl-tel-input-utils.js") } async></script>
 }

@@ -83,7 +83,7 @@ func (s *SQLiteStore) CreateEmailChange(ctx context.Context, userID, newEmail, p
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO email_changes (token_hash, user_id, new_email, created_at, expires_at)
 		VALUES (?, ?, ?, ?, ?)
-	`, hashResetToken(token), userID, address, createdAt.Unix(), createdAt.Add(emailChangeTTL).Unix()); err != nil {
+	`, hashToken(token), userID, address, createdAt.Unix(), createdAt.Add(emailChangeTTL).Unix()); err != nil {
 		return "", "", fmt.Errorf("insert email change: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -144,7 +144,7 @@ func findEmailChange(ctx context.Context, q querier, token string) (userID, addr
 		FROM email_changes c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.token_hash = ? AND u.deleted_at IS NULL
-	`, hashResetToken(token)).Scan(&userID, &address, &expiresAt)
+	`, hashToken(token)).Scan(&userID, &address, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", ErrInvalidEmailToken
 	}

@@ -10,6 +10,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -43,6 +44,9 @@ const (
 // OpenSQLite opens (or creates) a SQLite database at path, applies embedded
 // golang-migrate schema migrations, and enables SQLite foreign key enforcement.
 func OpenSQLite(path string) (*SQLiteStore, error) {
+	if err := createPrivateFile(path); err != nil {
+		return nil, fmt.Errorf("create database file: %w", err)
+	}
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -61,6 +65,20 @@ func OpenSQLite(path string) (*SQLiteStore, error) {
 		return nil, fmt.Errorf("enable foreign keys: %w", err)
 	}
 	return &SQLiteStore{db: db}, nil
+}
+
+// createPrivateFile creates a missing database file readable by its owner only.
+// SQLite would let every account on the machine read it, and it gives its
+// temporary files the same permissions. Existing files are left as they are.
+func createPrivateFile(path string) error {
+	if path == "" || path == ":memory:" || strings.HasPrefix(path, "file:") {
+		return nil // Not a plain path to a file.
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // runMigrations executes all pending embedded SQL migrations via golang-migrate.

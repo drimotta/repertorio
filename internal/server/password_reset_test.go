@@ -52,11 +52,11 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	}
 
 	spy := &spyMailer{}
-	h := server.New(st, fstest.MapFS{}).
+	srv := server.New(st, fstest.MapFS{}).
 		WithAuthRequired(true).
 		WithMailer(spy).
-		WithBaseURL("https://repertorio.drimotta.dev").
-		Handler()
+		WithBaseURL("https://repertorio.drimotta.dev")
+	h := srv.Handler()
 
 	// 1. Existing and non-existent emails both return HTTP 200 OK with the
 	// exact same response body to prevent account enumeration.
@@ -81,6 +81,9 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	}
 
 	// Only the existing user should actually receive an email.
+	if err := srv.WaitForBackground(ctx); err != nil {
+		t.Fatalf("WaitForBackground: %v", err)
+	}
 	msgs := spy.messages()
 	if len(msgs) != 1 {
 		t.Fatalf("sent emails = %d, want 1", len(msgs))
@@ -125,7 +128,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 3. Valid reset completes with 200 OK.
 	resetRec := httptest.NewRecorder()
 	h.ServeHTTP(resetRec, httptest.NewRequest(http.MethodPost, "/api/auth/reset-password",
-		bytes.NewBufferString(`{"token":"`+token+`","password":"new-password-456"}`)))
+		bytes.NewBufferString(`{"token":"`+token+`","password":"N3w!Password"}`)))
 	if resetRec.Code != http.StatusOK {
 		t.Fatalf("valid password reset = %d, want 200 (%s)", resetRec.Code, resetRec.Body.String())
 	}
@@ -133,7 +136,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 4. Reusing the token fails with 400.
 	reuseRec := httptest.NewRecorder()
 	h.ServeHTTP(reuseRec, httptest.NewRequest(http.MethodPost, "/api/auth/reset-password",
-		bytes.NewBufferString(`{"token":"`+token+`","password":"another-password-789"}`)))
+		bytes.NewBufferString(`{"token":"`+token+`","password":"An0ther!Pass"}`)))
 	if reuseRec.Code != http.StatusBadRequest {
 		t.Fatalf("reused token reset = %d, want 400", reuseRec.Code)
 	}
@@ -141,7 +144,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	// 5. User can log in with the new password.
 	loginRec := httptest.NewRecorder()
 	h.ServeHTTP(loginRec, httptest.NewRequest(http.MethodPost, "/api/auth/login",
-		bytes.NewBufferString(`{"email":"alice@example.com","password":"new-password-456"}`)))
+		bytes.NewBufferString(`{"email":"alice@example.com","password":"N3w!Password"}`)))
 	if loginRec.Code != http.StatusOK {
 		t.Fatalf("login with new password = %d, want 200 (%s)", loginRec.Code, loginRec.Body.String())
 	}

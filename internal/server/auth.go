@@ -59,6 +59,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	refund, ok := s.allowLogin(r, payload.Email)
+	if !ok {
+		writeError(w, http.StatusTooManyRequests, "", reqMsg(r, "recovery.rate_limited"))
+		return
+	}
 	user, err := s.authRepo.AuthenticateUser(r.Context(), payload.Email, payload.Password)
 	if err != nil {
 		// Return the exact same status code and message whether the email does
@@ -66,13 +71,27 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.invalid_credentials"))
 		return
 	}
+	refund()
 
-	token, err := s.authRepo.CreateSession(r.Context(), user.ID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "auth.session_error"))
+	if !s.startSession(w, r, user.ID) {
 		return
 	}
 
+	bands, _ := s.authRepo.ListBandsForUser(r.Context(), user.ID)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user":  user,
+		"bands": bands,
+	})
+}
+
+// startSession signs userID in on this browser. When it cannot, it answers with
+// an error and returns false.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID string) bool {
+	token, err := s.authRepo.CreateSession(r.Context(), userID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "", reqMsg(r, "auth.session_error"))
+		return false
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
@@ -81,12 +100,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Secure:   s.secureCookies,
 		SameSite: http.SameSiteLaxMode,
 	})
-
-	bands, _ := s.authRepo.ListBandsForUser(r.Context(), user.ID)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"user":  user,
-		"bands": bands,
-	})
+	return true
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

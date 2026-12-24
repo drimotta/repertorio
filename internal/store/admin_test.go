@@ -20,7 +20,7 @@ func TestSQLiteStore_AdminUsersCRUD(t *testing.T) {
 		Name:     "Alice",
 		Email:    "Alice@Example.com",
 		Phone:    "+55 11 91111-1111",
-		Password: "alice-password",
+		Password: "Al1ce!Password",
 		IsAdmin:  false,
 	})
 	if err != nil {
@@ -33,7 +33,7 @@ func TestSQLiteStore_AdminUsersCRUD(t *testing.T) {
 	u2, err := s.AdminCreateUser(ctx, store.AdminUserCreateInput{
 		Name:     "Bob Admin",
 		Email:    "bob@example.com",
-		Password: "bob-password",
+		Password: "B0b!Password",
 		IsAdmin:  true,
 	})
 	if err != nil {
@@ -47,7 +47,7 @@ func TestSQLiteStore_AdminUsersCRUD(t *testing.T) {
 	if _, err := s.AdminCreateUser(ctx, store.AdminUserCreateInput{
 		Name:     "Dup",
 		Email:    "alice@example.com",
-		Password: "secret",
+		Password: "S3cret!Pass",
 	}); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("expected ErrConflict on duplicate email, got %v", err)
 	}
@@ -75,7 +75,7 @@ func TestSQLiteStore_AdminUsersCRUD(t *testing.T) {
 		t.Fatalf("unexpected updated user: %+v", updated)
 	}
 	// Original password should still authenticate.
-	if _, err := s.AuthenticateUser(ctx, "alice.new@example.com", "alice-password"); err != nil {
+	if _, err := s.AuthenticateUser(ctx, "alice.new@example.com", "Al1ce!Password"); err != nil {
 		t.Fatalf("expected old password to keep working, got %v", err)
 	}
 
@@ -85,11 +85,11 @@ func TestSQLiteStore_AdminUsersCRUD(t *testing.T) {
 		Email:    "alice.new@example.com",
 		Phone:    "+55 11 92222-2222",
 		IsAdmin:  false,
-		Password: "new-password",
+		Password: "N3w!Password",
 	}); err != nil {
 		t.Fatalf("AdminUpdateUser password reset failed: %v", err)
 	}
-	if _, err := s.AuthenticateUser(ctx, "alice.new@example.com", "new-password"); err != nil {
+	if _, err := s.AuthenticateUser(ctx, "alice.new@example.com", "N3w!Password"); err != nil {
 		t.Fatalf("expected new password to authenticate, got %v", err)
 	}
 

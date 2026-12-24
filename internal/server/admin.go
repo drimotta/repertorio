@@ -234,13 +234,20 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
-	if actor, ok := r.Context().Value(userContextKey{}).(auth.User); ok && actor.ID == id && !in.IsAdmin {
+	actor, ok := r.Context().Value(userContextKey{}).(auth.User)
+	isSelf := ok && actor.ID == id
+	if isSelf && !in.IsAdmin {
 		writeError(w, http.StatusBadRequest, "isAdmin", reqMsg(r, "admin.err_self_demote"))
 		return
 	}
 	updated, err := s.adminRepo.AdminUpdateUser(r.Context(), id, in)
 	if err != nil {
 		handleAdminRepoError(w, r, err)
+		return
+	}
+	// A new password ended this session too, so admins changing their own get
+	// another one instead of being thrown out of the panel.
+	if isSelf && strings.TrimSpace(in.Password) != "" && !s.startSession(w, r, id) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)

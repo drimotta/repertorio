@@ -1,7 +1,7 @@
 /**
  * RepertorioPhone — phone field with a country selector, shared by the sign-up
- * and settings pages. The selector (intl-tel-input) comes from a CDN and may
- * load late or never; until then the field works as a plain text input.
+ * and settings pages. The selector (intl-tel-input) loads on its own and may
+ * arrive late or never; until then the field works as a plain text input.
  */
 (function (global) {
   "use strict";
@@ -27,7 +27,7 @@
         formatOnDisplay: true,
         autoPlaceholder: "polite",
         loadUtils: function () {
-          return import("https://cdn.jsdelivr.net/npm/intl-tel-input@25.3.1/build/js/utils.js");
+          return import(global.document.getElementById("phone-input-lib").dataset.utils);
         }
       });
     }
