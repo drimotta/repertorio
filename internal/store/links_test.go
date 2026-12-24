@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -194,5 +195,46 @@ func TestSQLiteStore_Links(t *testing.T) {
 	}
 	if got, err := st.ListLinks(ctx, first.ID); err != nil || !reflect.DeepEqual(got, []link.Link{b}) {
 		t.Errorf("after delete: ListLinks = %+v (%v)", got, err)
+	}
+}
+
+// TestSQLiteStore_CreateLinkRepeated creates the same link many times at once,
+// as retried requests do, and expects a single one.
+func TestSQLiteStore_CreateLinkRepeated(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := newTestStore(t)
+	bandID, _ := newBands(t, st)
+	first, second := mustSong(t, st, bandID, "Primeira").ID, mustSong(t, st, bandID, "Segunda").ID
+	in := link.Input{ID: "01a2a593-0ab9-7192-963d-4fbc202c4066", Category: "tabs", Name: "a", URL: "https://example.com/a"}
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if l, err := st.CreateLink(ctx, first, in); err != nil || l.ID != in.ID || l.Name != "a" {
+				t.Errorf("CreateLink = %+v, %v", l, err)
+			}
+		})
+	}
+	wg.Wait()
+	links := func() int {
+		got, err := st.ListLinks(ctx, first)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got)
+	}
+	if n := links(); n != 1 {
+		t.Errorf("%d links, want 1", n)
+	}
+
+	if _, err := st.CreateLink(ctx, second, in); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("same ID on another song = %v, want ErrNotFound", err)
+	}
+	if err := st.DeleteLink(ctx, first, in.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateLink(ctx, first, in); err != nil || links() != 1 {
+		t.Errorf("creating a deleted link again: %v, %d links, want it back", err, links())
 	}
 }

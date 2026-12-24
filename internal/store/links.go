@@ -4,6 +4,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"software.drimotta.dev/repertorio/internal/link"
@@ -34,7 +36,9 @@ func (s *SQLiteStore) ListLinks(ctx context.Context, songID string) ([]link.Link
 	return out, rows.Err()
 }
 
-// CreateLink validates raw and attaches it to an active song.
+// CreateLink validates raw and attaches it to an active song. Repeating a call
+// that sets raw.ID returns the same link, even when both run at once, and brings
+// it back if it was deleted in between.
 func (s *SQLiteStore) CreateLink(ctx context.Context, songID string, raw link.Input) (link.Link, error) {
 	in, err := link.Normalize(raw)
 	if err != nil {
@@ -43,27 +47,30 @@ func (s *SQLiteStore) CreateLink(ctx context.Context, songID string, raw link.In
 	if _, err := s.getByID(ctx, songID); err != nil {
 		return link.Link{}, err
 	}
-	id, err := newID()
-	if err != nil {
-		return link.Link{}, err
+	if in.ID == "" {
+		if in.ID, err = newID(); err != nil {
+			return link.Link{}, err
+		}
 	}
 	now := unixNow()
+	// The database settles simultaneous calls: checking first would let both in.
 	// An empty creator is stored as NULL to satisfy the users foreign key.
-	if _, err := s.db.ExecContext(ctx, `
+	var l link.Link
+	err = s.db.QueryRowContext(ctx, `
 		INSERT INTO song_links (id, song_id, category, name, url, drive_file_id, created_by, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)
-	`, id, songID, in.Category, in.Name, in.URL, in.DriveFileID, in.CreatedBy, now, now); err != nil {
+		ON CONFLICT (id) DO UPDATE SET deleted_at = NULL, updated_at = excluded.updated_at
+			WHERE song_links.song_id = excluded.song_id
+		RETURNING id, song_id, category, name, url, drive_file_id, created_at
+	`, in.ID, songID, in.Category, in.Name, in.URL, in.DriveFileID, in.CreatedBy, now, now).
+		Scan(&l.ID, &l.SongID, &l.Category, &l.Name, &l.URL, &l.DriveFileID, &l.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return link.Link{}, ErrNotFound // The ID belongs to another song.
+	}
+	if err != nil {
 		return link.Link{}, fmt.Errorf("insert link: %w", err)
 	}
-	return link.Link{
-		ID:          id,
-		SongID:      songID,
-		Category:    link.Category(in.Category),
-		Name:        in.Name,
-		URL:         in.URL,
-		DriveFileID: in.DriveFileID,
-		CreatedAt:   now,
-	}, nil
+	return l, nil
 }
 
 // DeleteLink soft-deletes a link of songID. A file it points to stays in its

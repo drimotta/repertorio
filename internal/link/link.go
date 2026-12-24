@@ -53,6 +53,9 @@ type Input struct {
 	Category string `json:"category"`
 	Name     string `json:"name"`
 	URL      string `json:"url"`
+	// ID, when set, makes creating the link repeatable. A new one is picked
+	// otherwise. Like the fields below, it never comes from a request.
+	ID string `json:"-"`
 	// DriveFileID and CreatedBy come from the server, never from a request.
 	DriveFileID string `json:"-"`
 	CreatedBy   string `json:"-"`
