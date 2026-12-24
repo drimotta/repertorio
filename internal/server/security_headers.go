@@ -5,15 +5,19 @@ package server
 import (
 	"net/http"
 	"strings"
+
+	"software.drimotta.dev/repertorio/internal/streaming"
 )
 
 // contentPolicy tells browsers what pages may load and do. Scripts and styles
 // only come from this site and never inline, so injected markup cannot run code.
-// Google is there because browsers upload files straight to Google Drive.
+// Google is there because browsers upload files straight to Google Drive, and
+// the frame sources are the players of the supported streaming services.
 var contentPolicy = strings.Join([]string{
 	"default-src 'self'",
 	"img-src 'self' data:",
 	"connect-src 'self' https://www.googleapis.com",
+	"frame-src " + strings.Join(streaming.Origins(), " "),
 	"object-src 'none'",
 	"base-uri 'none'",
 	"form-action 'self'",

@@ -39,6 +39,8 @@ func TestServer_SecurityHeaders(t *testing.T) {
 			"default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
 			// The browser sends files straight to Google Drive.
 			"connect-src 'self' https://www.googleapis.com",
+			// Only the players of the streaming services may be framed.
+			"frame-src https://open.spotify.com https://widget.deezer.com ",
 		} {
 			if !strings.Contains(policy, want) {
 				t.Errorf("%s: policy %q lacks %q", path, policy, want)
