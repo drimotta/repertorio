@@ -153,10 +153,15 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-// requestLocale resolves the preferred UI language for a request, prioritizing
-// the explicit repertorio_lang cookie set by the client switcher before falling
-// back to the HTTP Accept-Language header.
+// requestLocale resolves the preferred UI language for a request.
 func (s *Server) requestLocale(r *http.Request) string {
+	return localeFromRequest(r)
+}
+
+// localeFromRequest prioritizes the repertorio_lang cookie, which i18n.js keeps
+// equal to the language on screen, before falling back to the HTTP
+// Accept-Language header.
+func localeFromRequest(r *http.Request) string {
 	if c, err := r.Cookie(langCookieName); err == nil && c.Value != "" {
 		return i18n.ResolveLocale(c.Value)
 	}

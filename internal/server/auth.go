@@ -17,8 +17,9 @@ const (
 	sessionCookieName = "repertorio_session"
 )
 
+// reqMsg translates key into the language of the page that sent the request.
 func reqMsg(r *http.Request, key string) string {
-	return i18n.T(i18n.ResolveLocale(r.Header.Get("Accept-Language")), key)
+	return i18n.T(localeFromRequest(r), key)
 }
 
 type userContextKey struct{}
