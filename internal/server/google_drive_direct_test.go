@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"software.drimotta.dev/repertorio/internal/link"
@@ -136,5 +137,56 @@ func TestServer_DirectUploadRejections(t *testing.T) {
 	}
 	if links := f.linksOf(t, f.song.ID); len(links) != 0 {
 		t.Errorf("rejected uploads left links: %+v", links)
+	}
+}
+
+// TestServer_DirectUploadIsIdempotent retries every step of one upload, also
+// simultaneously, and expects one file and one link.
+func TestServer_DirectUploadIsIdempotent(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	f.connect(t, f.memberC)
+	restart := func(ticket string) uploadSession {
+		t.Helper()
+		body := fmt.Sprintf(`{"category":"recordings","name":"a.mp3","type":"audio/mpeg","size":5,"ticket":%q}`, ticket)
+		rec := f.do("POST", f.uploadsPath(), body, f.memberC)
+		var got uploadSession
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != 201 || got.Ticket == "" {
+			t.Fatalf("restart = %d %s", rec.Code, rec.Body.String())
+		}
+		return got
+	}
+
+	first := restart("")
+	second := restart(first.Ticket) // The first transfer failed.
+	send(t, second.UploadURL, "notes")
+	third := restart(second.Ticket) // Google had the file, but nobody knew.
+	if third.UploadURL != "" {
+		t.Errorf("asked to send a stored file again: %+v", third)
+	}
+
+	var wg sync.WaitGroup
+	for _, s := range []uploadSession{first, second, third, first, second, third} {
+		wg.Go(func() {
+			if rec := f.finish(f.uploadsPath(), s.Ticket, f.memberC); rec.Code != 201 {
+				t.Errorf("finish = %d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+	wg.Wait()
+	if links := f.linksOf(t, f.song.ID); len(links) != 1 {
+		t.Errorf("links = %+v, want one", links)
+	}
+	if files := f.google.Files(); len(files) != 2 { // The folder and the file.
+		t.Errorf("files = %+v, want one upload", files)
+	}
+
+	// A ticket that cannot be used starts over instead of blocking the upload.
+	if s := restart("forged"); s.UploadURL == "" {
+		t.Error("an unusable ticket left nothing to send to")
+	}
+	// Uploading the same file again on purpose, without a ticket, is a new upload.
+	if s := restart(""); s.UploadURL == "" {
+		t.Error("a new upload was mistaken for a retry")
 	}
 }

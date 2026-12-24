@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"software.drimotta.dev/repertorio/internal/gdrive"
 	"software.drimotta.dev/repertorio/internal/link"
 )
@@ -23,8 +25,12 @@ const maxUploadRequestBytes = 16 << 10
 // keeps it encrypted, so there is nothing to store or clean up for uploads that
 // are abandoned.
 type uploadTicket struct {
-	SongID   string `json:"songId"`
-	FileID   string `json:"fileId"`
+	SongID string `json:"songId"`
+	// Account is the Google account the file goes to.
+	Account string `json:"account"`
+	FileID  string `json:"fileId"`
+	// LinkID is chosen in advance too, so confirming twice adds one link.
+	LinkID   string `json:"linkId"`
 	Name     string `json:"name"`
 	Category string `json:"category"`
 	Expires  int64  `json:"expires"`
@@ -41,7 +47,9 @@ func (s *Server) registerDirectUploadRoutes(mux *http.ServeMux) {
 }
 
 // handleStartUpload checks the file's description and returns where the browser
-// must send its content.
+// must send its content. A browser retrying an upload sends the ticket of the
+// earlier attempt, so the file is not stored twice; the reply has no address if
+// the content had arrived after all.
 func (s *Server) handleStartUpload(w http.ResponseWriter, r *http.Request) {
 	account, ok := s.requireDrive(w, r)
 	if !ok {
@@ -52,6 +60,7 @@ func (s *Server) handleStartUpload(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		Type     string `json:"type"`
 		Size     int64  `json:"size"`
+		Ticket   string `json:"ticket"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxUploadRequestBytes)).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
@@ -66,16 +75,30 @@ func (s *Server) handleStartUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// An expired or foreign ticket is no error: the upload just starts over.
+	earlier, _ := s.openUploadTicket(in.Ticket, account.userID, r.PathValue("id"))
+	if earlier.Account != account.email {
+		earlier = uploadTicket{} // Its file belongs to another Google account.
+	}
 	name := normalizeFileName(in.Name)
 	session, err := s.drive.client.StartUpload(r.Context(), account.token, gdrive.File{
 		Name: name, ContentType: normalizeContentType(in.Type), Size: in.Size,
-	})
+	}, earlier.FileID)
 	if err != nil {
 		s.writeUploadError(w, r, account, err)
 		return
 	}
+	linkID := earlier.LinkID
+	if session.FileID != earlier.FileID {
+		id, err := uuid.NewV7()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "", reqMsg(r, "http.internal_error"))
+			return
+		}
+		linkID = id.String()
+	}
 	ticket, err := json.Marshal(uploadTicket{
-		SongID: r.PathValue("id"), FileID: session.FileID, Name: name, Category: string(category),
+		SongID: r.PathValue("id"), Account: account.email, FileID: session.FileID, LinkID: linkID, Name: name, Category: string(category),
 		Expires: time.Now().Add(uploadTicketTTL).Unix(),
 	})
 	if err != nil {
@@ -96,8 +119,12 @@ func (s *Server) handleFinishUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ticket, ok := s.readUploadTicket(w, r, account.userID)
-	if !ok {
+	var in struct {
+		Ticket string `json:"ticket"`
+	}
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxUploadRequestBytes)).Decode(&in)
+	ticket, valid := s.openUploadTicket(in.Ticket, account.userID, r.PathValue("id"))
+	if err != nil || !valid {
 		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
 		return
 	}
@@ -113,19 +140,8 @@ func (s *Server) handleFinishUpload(w http.ResponseWriter, r *http.Request) {
 
 	// The file is in Drive and shared, so record it even if the browser left.
 	ctx := context.WithoutCancel(r.Context())
-	existing, err := s.linkRepo.ListLinks(ctx, ticket.SongID)
-	if err != nil {
-		handleRepoError(w, r, err)
-		return
-	}
-	for _, l := range existing {
-		if l.DriveFileID == uploaded.FileID {
-			writeJSON(w, http.StatusCreated, map[string]any{"link": l, "shared": uploaded.Shared})
-			return
-		}
-	}
 	created, err := s.linkRepo.CreateLink(ctx, ticket.SongID, link.Input{
-		Category: ticket.Category, Name: ticket.Name, URL: uploaded.URL, DriveFileID: uploaded.FileID, CreatedBy: account.userID,
+		ID: ticket.LinkID, Category: ticket.Category, Name: ticket.Name, URL: uploaded.URL, DriveFileID: uploaded.FileID, CreatedBy: account.userID,
 	})
 	if err != nil {
 		handleRepoError(w, r, err)
@@ -134,22 +150,17 @@ func (s *Server) handleFinishUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"link": created, "shared": uploaded.Shared})
 }
 
-// readUploadTicket opens the ticket in the request body and checks that it was
-// issued to userID for the song in the path and is still valid.
-func (s *Server) readUploadTicket(w http.ResponseWriter, r *http.Request, userID string) (uploadTicket, bool) {
-	var in struct {
-		Ticket string `json:"ticket"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxUploadRequestBytes)).Decode(&in); err != nil {
-		return uploadTicket{}, false
-	}
-	raw, err := s.drive.box.Open(in.Ticket, ticketOwner(userID))
+// openUploadTicket reads a sealed ticket, reporting whether it was issued to
+// userID for songID and is still valid. Otherwise the ticket returned is empty.
+func (s *Server) openUploadTicket(sealed, userID, songID string) (uploadTicket, bool) {
+	raw, err := s.drive.box.Open(sealed, ticketOwner(userID))
 	if err != nil {
 		return uploadTicket{}, false
 	}
 	var ticket uploadTicket
-	if err := json.Unmarshal([]byte(raw), &ticket); err != nil {
+	if err := json.Unmarshal([]byte(raw), &ticket); err != nil ||
+		ticket.SongID != songID || time.Now().Unix() >= ticket.Expires {
 		return uploadTicket{}, false
 	}
-	return ticket, ticket.SongID == r.PathValue("id") && time.Now().Unix() < ticket.Expires
+	return ticket, true
 }

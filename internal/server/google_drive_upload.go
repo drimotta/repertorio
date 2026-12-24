@@ -116,7 +116,8 @@ func (s *Server) checkUploadSize(w http.ResponseWriter, r *http.Request, size in
 
 // driveAccount is the caller's usable Google Drive connection.
 type driveAccount struct {
-	userID string
+	// email is the Google account, not the one used to sign in here.
+	userID, email string
 	// token is the refresh token; sealedToken is the same as stored.
 	token, sealedToken string
 }
@@ -138,7 +139,7 @@ func (s *Server) requireDrive(w http.ResponseWriter, r *http.Request) (driveAcco
 		handleRepoError(w, r, err)
 		return driveAccount{}, false
 	}
-	account := driveAccount{userID: user.ID, sealedToken: conn.SealedToken}
+	account := driveAccount{userID: user.ID, email: conn.Email, sealedToken: conn.SealedToken}
 	account.token, err = s.drive.box.Open(conn.SealedToken, tokenOwner(user.ID))
 	if err != nil || conn.NeedsReconnect {
 		// An unreadable token means the server's key changed: same remedy.
