@@ -25,14 +25,14 @@ const selectProjects = `
 // ListProjects returns the active projects of bandID: tours by name, then
 // rehearsals and shows by date.
 func (s *SQLiteStore) ListProjects(ctx context.Context, bandID string) ([]project.Project, error) {
-	return s.queryProjects(ctx, selectProjects+`
+	return s.loadProjects(ctx, bandID, selectProjects+`
 		ORDER BY p.kind <> 'tour', p.starts_at, p.name COLLATE NOCASE, p.id
 	`, bandID)
 }
 
 // GetProject returns one active project of bandID, or ErrNotFound.
 func (s *SQLiteStore) GetProject(ctx context.Context, bandID, id string) (project.Project, error) {
-	found, err := s.queryProjects(ctx, selectProjects+` AND p.id = ?`, bandID, id)
+	found, err := s.loadProjects(ctx, bandID, selectProjects+` AND p.id = ?`, bandID, id)
 	if err != nil {
 		return project.Project{}, err
 	}
@@ -42,7 +42,19 @@ func (s *SQLiteStore) GetProject(ctx context.Context, bandID, id string) (projec
 	return found[0], nil
 }
 
-// queryProjects runs a selectProjects query and builds the resulting projects.
+// loadProjects runs a selectProjects query and adds the setlists.
+//
+// The two queries run one after the other because the pool has a single
+// connection: querying setlists while project rows are open would deadlock.
+func (s *SQLiteStore) loadProjects(ctx context.Context, bandID, query string, args ...any) ([]project.Project, error) {
+	out, err := s.queryProjects(ctx, query, args...)
+	if err != nil || len(out) == 0 {
+		return out, err
+	}
+	return out, s.attachSetlists(ctx, bandID, out)
+}
+
+// queryProjects runs a selectProjects query and builds projects without setlists.
 func (s *SQLiteStore) queryProjects(ctx context.Context, query string, args ...any) ([]project.Project, error) {
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -64,11 +76,12 @@ func (s *SQLiteStore) queryProjects(ctx context.Context, query string, args ...a
 			v.BandID = p.BandID
 			p.Venue = &v
 		}
-		p.Setlist = make([]song.Song, 0)
-		p.Summary = song.ComputeSummary(p.Setlist)
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate projects: %w", err)
+	}
+	return out, nil
 }
 
 // CreateProject validates and saves a rehearsal, show, or tour for bandID.
