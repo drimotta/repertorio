@@ -7,6 +7,8 @@
 (function (global) {
   "use strict";
 
+  const t = global.RepertorioI18n.t;
+
   const MUSICAL_KEYS = [
     { value: "C", label: "Dó maior", group: "Maiores" },
     { value: "C#", label: "Dó# maior", group: "Maiores" },
@@ -125,7 +127,7 @@
       return {
         ok: false,
         value: trimmed,
-        error: "Use o formato MM:SS para a duração (ex: 04:20)."
+        error: t("song.invalid_duration")
       };
     }
     return {
@@ -149,7 +151,7 @@
     return {
       ok: false,
       value: trimmed,
-      error: "Selecione um tom válido da lista (maiores e menores)."
+      error: t("song.invalid_key")
     };
   }
 
@@ -227,7 +229,7 @@
     function add(payload) {
       const name = String(payload.name || "").trim();
       if (!name) {
-        return { ok: false, field: "name", error: "Informe o nome da música." };
+        return { ok: false, field: "name", error: t("song.name_required") };
       }
       const durationResult = normalizeDuration(payload.duration);
       if (!durationResult.ok) {
@@ -275,13 +277,13 @@
 
     function updateField(id, field, rawValue) {
       const song = songs.find(function (item) { return item.id === id; });
-      if (!song) return { ok: false, error: "Música não encontrada." };
+      if (!song) return { ok: false, error: t("song.not_found") };
 
       let normalizedValue = rawValue;
       if (field === "name") {
         normalizedValue = String(rawValue || "").trim();
         if (!normalizedValue) {
-          return { ok: false, error: "O nome da música não pode ficar vazio." };
+          return { ok: false, error: t("song.name_empty") };
         }
       } else if (field === "duration") {
         const res = normalizeDuration(rawValue);
@@ -292,7 +294,7 @@
         if (!res.ok) return { ok: false, error: res.error };
         normalizedValue = res.value;
       } else {
-        return { ok: false, error: "Campo inválido." };
+        return { ok: false, error: t("song.invalid_field") };
       }
 
       song[field] = normalizedValue;
