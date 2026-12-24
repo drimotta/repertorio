@@ -59,7 +59,7 @@ func TestAppShellPages(t *testing.T) {
 // TestSignedOutPagesHaveNoShell keeps navigation off pages without a session.
 func TestSignedOutPagesHaveNoShell(t *testing.T) {
 	t.Parallel()
-	for _, page := range []templ.Component{view.LoginPage("en"), view.ForgotPasswordPage("en"), view.SignupPage("en", "t", "", "", "")} {
+	for _, page := range []templ.Component{view.LoginPage("en", "/"), view.ForgotPasswordPage("en"), view.SignupPage("en", "t", "", "", "")} {
 		if strings.Contains(renderComponent(t, page), "sidebar") {
 			t.Error("signed-out page should not render the sidebar")
 		}

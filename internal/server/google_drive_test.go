@@ -284,7 +284,7 @@ func TestServer_DriveCallbackRejections(t *testing.T) {
 			t.Error("a rejected callback connected an account")
 		}
 	}
-	if rec := f.get("/api/google-drive/connect/"+f.song.ID); rec.Header().Get("Location") != "/login" {
+	if rec := f.get("/api/google-drive/connect/" + f.song.ID); rec.Header().Get("Location") != "/login" {
 		t.Errorf("signed-out connect = %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

@@ -153,6 +153,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /band", s.handleBandPage)
 	mux.HandleFunc("GET /projects", s.handleProjectsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
+	mux.HandleFunc("GET /login/signup/{token}", s.handleInviteLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
 	mux.HandleFunc("GET /reset-password/{token}", s.handleResetPasswordPage)
@@ -226,7 +227,15 @@ func (s *Server) handleProjectsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
+	s.renderPage(w, r, view.LoginPage(s.requestLocale(r), "/"))
+}
+
+// handleInviteLoginPage signs in someone who came from an invite and sends them
+// back to it. Building the destination here means a crafted sign-in link can
+// only ever lead to a page of this site.
+func (s *Server) handleInviteLoginPage(w http.ResponseWriter, r *http.Request) {
+	next := "/signup/" + url.PathEscape(r.PathValue("token"))
+	s.renderPage(w, r, view.LoginPage(s.requestLocale(r), next))
 }
 
 func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request) {

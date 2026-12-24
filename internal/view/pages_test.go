@@ -170,7 +170,7 @@ func TestDetailsPageInlineCoverField(t *testing.T) {
 func TestLoginPage(t *testing.T) {
 	t.Parallel()
 
-	ptHTML := renderComponent(t, view.LoginPage("pt-BR"))
+	ptHTML := renderComponent(t, view.LoginPage("pt-BR", "/"))
 	required := []string{
 		`<html lang="pt-BR">`,
 		`<title>Entrar — Repertório</title>`,
@@ -194,7 +194,7 @@ func TestLoginPage(t *testing.T) {
 		t.Errorf("LoginPage should use CSS classes in styles.css instead of inline style attributes")
 	}
 
-	esHTML := renderComponent(t, view.LoginPage("es"))
+	esHTML := renderComponent(t, view.LoginPage("es", "/"))
 	for _, want := range []string{`<html lang="es">`, `<title>Iniciar sesión — Repertorio</title>`, `Correo`, `Contraseña`} {
 		if !strings.Contains(esHTML, want) {
 			t.Errorf("LoginPage(es) missing localized text %q", want)

@@ -136,7 +136,7 @@ templ SignupPage(locale, token, bandID, bandName, prefillEmail string) {
 			</form>
 			if bandID != "" {
 				<p class="login-footer">
-					<a href={ templ.URL("/login?next=/signup/" + token) } class="login-link" data-i18n="join.have_account">{ i18n.T(locale, "join.have_account") }</a>
+					<a href={ templ.URL("/login/signup/" + token) } class="login-link" data-i18n="join.have_account">{ i18n.T(locale, "join.have_account") }</a>
 				</p>
 			}
 		</main>
