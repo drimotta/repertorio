@@ -101,3 +101,28 @@ func TestBuild_MinifiesFingerprintsAndCopiesFonts(t *testing.T) {
 		t.Errorf("expected stale hashed file %q to be removed on rebuild", cssOut)
 	}
 }
+
+// TestBuild_KeysManifestRelativeToSymlinkedSource verifies that manifest keys
+// stay relative to srcDir when srcDir is reached through a symlink.
+func TestBuild_KeysManifestRelativeToSymlinkedSource(t *testing.T) {
+	t.Parallel()
+
+	realDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(realDir, "styles.css"), []byte("body { color: red; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// An explicit symlink reproduces the macOS /var -> /private/var layout on
+	// every platform, so the regression is not limited to Macs.
+	linkDir := filepath.Join(t.TempDir(), "web")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest, err := assetbuild.Build(linkDir, filepath.Join(t.TempDir(), "dist"))
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	if _, ok := manifest["/styles.css"]; !ok || len(manifest) != 1 {
+		t.Fatalf("expected only a /styles.css key, got %v", manifest)
+	}
+}

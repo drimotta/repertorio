@@ -37,6 +37,13 @@ func Build(srcDir, outDir string) (map[string]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve srcDir: %w", err)
 	}
+	// esbuild reports entry points by their real path, so resolve symlinks
+	// (e.g. macOS /var -> /private/var) to keep manifest keys relative to
+	// srcDir. WalkDir also does not descend into a root that is a symlink.
+	absSrc, err = filepath.EvalSymlinks(absSrc)
+	if err != nil {
+		return nil, fmt.Errorf("resolve srcDir symlinks: %w", err)
+	}
 	absOut, err := filepath.Abs(outDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve outDir: %w", err)
