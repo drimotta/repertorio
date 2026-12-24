@@ -90,3 +90,58 @@ func TestSQLiteStore_SetUserLocale(t *testing.T) {
 		t.Errorf("unknown user err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestSQLiteStore_ChangePassword(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st, user := newAccountStore(t)
+	other, err := st.CreateUser(ctx, "bia@example.com", "", "Bia", accountPassword)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	session := func(userID string) string {
+		token, err := st.CreateSession(ctx, userID)
+		if err != nil {
+			t.Fatalf("CreateSession: %v", err)
+		}
+		return token
+	}
+	here, elsewhere, stranger := session(user.ID), session(user.ID), session(other.ID)
+	resetToken, _, err := st.CreatePasswordReset(ctx, user.Email)
+	if err != nil {
+		t.Fatalf("CreatePasswordReset: %v", err)
+	}
+
+	const next = "N3w!Password"
+	if err := st.ChangePassword(ctx, user.ID, here, "wrong", next); !errors.Is(err, store.ErrWrongPassword) {
+		t.Fatalf("wrong current password err = %v, want ErrWrongPassword", err)
+	}
+	if err := st.ChangePassword(ctx, user.ID, here, accountPassword, "weak"); !errors.Is(err, auth.ErrWeakPassword) {
+		t.Fatalf("weak password err = %v, want ErrWeakPassword", err)
+	}
+	if _, err := st.GetUserBySession(ctx, elsewhere); err != nil {
+		t.Fatalf("a refused change must not end sessions: %v", err)
+	}
+
+	if err := st.ChangePassword(ctx, user.ID, here, accountPassword, next); err != nil {
+		t.Fatalf("ChangePassword: %v", err)
+	}
+	if _, err := st.AuthenticateUser(ctx, user.Email, accountPassword); err == nil {
+		t.Error("the old password still works")
+	}
+	if _, err := st.AuthenticateUser(ctx, user.Email, next); err != nil {
+		t.Errorf("the new password does not work: %v", err)
+	}
+	if _, err := st.GetUserBySession(ctx, here); err != nil {
+		t.Errorf("the session that made the change ended: %v", err)
+	}
+	if _, err := st.GetUserBySession(ctx, elsewhere); !errors.Is(err, store.ErrUnauthorized) {
+		t.Errorf("other session err = %v, want ErrUnauthorized", err)
+	}
+	if _, err := st.GetUserBySession(ctx, stranger); err != nil {
+		t.Errorf("another user's session ended: %v", err)
+	}
+	if _, err := st.ValidatePasswordResetToken(ctx, resetToken); !errors.Is(err, store.ErrInvalidResetToken) {
+		t.Errorf("earlier reset link err = %v, want ErrInvalidResetToken", err)
+	}
+}
