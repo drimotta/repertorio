@@ -17,6 +17,8 @@ type rateLimiter struct {
 	maxReqs int
 	window  time.Duration
 	hits    map[string][]time.Time
+	// swept is when idle keys were last dropped.
+	swept time.Time
 }
 
 func newRateLimiter(maxReqs int, window time.Duration) *rateLimiter {
@@ -33,6 +35,7 @@ func (l *rateLimiter) allow(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	l.sweep(now)
 	kept := l.recent(key, now)
 	if len(kept) >= l.maxReqs {
 		l.hits[key] = kept
@@ -40,6 +43,33 @@ func (l *rateLimiter) allow(key string, now time.Time) bool {
 	}
 	l.hits[key] = append(kept, now)
 	return true
+}
+
+// refund gives back the latest attempt of key, for attempts that turn out not to
+// count. Recording first and refunding later keeps simultaneous attempts from
+// slipping past the limit while the first ones are still being checked.
+func (l *rateLimiter) refund(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := len(l.hits[key]); n > 0 {
+		l.hits[key] = l.hits[key][:n-1]
+	}
+}
+
+// sweep drops keys without recent attempts, once per window, so addresses seen
+// only once do not pile up in memory. Callers hold mu.
+func (l *rateLimiter) sweep(now time.Time) {
+	if now.Sub(l.swept) < l.window {
+		return
+	}
+	l.swept = now
+	for key := range l.hits {
+		if kept := l.recent(key, now); len(kept) > 0 {
+			l.hits[key] = kept
+		} else {
+			delete(l.hits, key)
+		}
+	}
 }
 
 // recent returns the attempts of key still inside the window. Callers hold mu.

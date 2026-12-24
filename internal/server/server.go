@@ -55,6 +55,8 @@ type Server struct {
 	baseURL       string
 	resetLimiter  *rateLimiter
 	accountLimit  *rateLimiter
+	loginIPs      *rateLimiter
+	loginAccounts *rateLimiter
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
@@ -69,6 +71,8 @@ func New(repo Repository, staticFS fs.FS) *Server {
 		repo:          repo,
 		resetLimiter:  newRateLimiter(resetRateMaxReqs, rateWindow),
 		accountLimit:  newRateLimiter(resetRateMaxReqs, rateWindow),
+		loginIPs:      newRateLimiter(loginMaxPerIP, rateWindow),
+		loginAccounts: newRateLimiter(loginMaxPerAccount, rateWindow),
 		secureCookies: true,
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),

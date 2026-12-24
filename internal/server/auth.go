@@ -59,6 +59,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	refund, ok := s.allowLogin(r, payload.Email)
+	if !ok {
+		writeError(w, http.StatusTooManyRequests, "", reqMsg(r, "recovery.rate_limited"))
+		return
+	}
 	user, err := s.authRepo.AuthenticateUser(r.Context(), payload.Email, payload.Password)
 	if err != nil {
 		// Return the exact same status code and message whether the email does
@@ -66,6 +71,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.invalid_credentials"))
 		return
 	}
+	refund()
 
 	token, err := s.authRepo.CreateSession(r.Context(), user.ID)
 	if err != nil {
