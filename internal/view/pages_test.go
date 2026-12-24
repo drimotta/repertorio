@@ -240,8 +240,8 @@ func TestAdminPage(t *testing.T) {
 			t.Errorf("AdminPage(pt-BR) missing %q", want)
 		}
 	}
-	if strings.Contains(ptHTML, "font-awesome") || strings.Contains(ptHTML, "fa-") {
-		t.Errorf("AdminPage should not reference Font Awesome")
+	if strings.Contains(ptHTML, "<svg") {
+		t.Errorf("AdminPage should use Font Awesome icons instead of inline SVG")
 	}
 
 	enHTML := renderComponent(t, view.AdminPage("en"))

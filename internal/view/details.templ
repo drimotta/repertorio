@@ -27,7 +27,10 @@ templ DetailsPage(locale string) {
 templ detailsHeader(locale string) {
 	<header class="page-header details-header">
 		<div class="details-title-group">
-			<a href="/" class="back-link" aria-label={ i18n.T(locale, "details.back_aria") } data-i18n="details.back">{ i18n.T(locale, "details.back") }</a>
+			<a href="/" class="back-link" aria-label={ i18n.T(locale, "details.back_aria") } >
+				@IconArrowLeft()
+				<span data-i18n="details.back">{ i18n.T(locale, "details.back") }</span>
+			</a>
 			<h1 class="page-title" data-i18n="details.title">{ i18n.T(locale, "details.title") }</h1>
 		</div>
 		<div class="details-actions">
@@ -145,7 +148,9 @@ templ detailsLinksRow(locale string) {
 				placeholder={ i18n.T(locale, "details.streaming_label") }
 				autocomplete="off"
 			/>
-			<a id="streaming-open-link" class="streaming-open" href="#" target="_blank" rel="noopener noreferrer" hidden title={ i18n.T(locale, "details.open_link") }>↗</a>
+			<a id="streaming-open-link" class="streaming-open" href="#" target="_blank" rel="noopener noreferrer" hidden title={ i18n.T(locale, "details.open_link") } aria-label={ i18n.T(locale, "details.open_link") }>
+				@IconExternalLink()
+			</a>
 		</div>
 		<div class="details-cell details-cell--gdrive">
 			<div class="gdrive-menu-wrap">

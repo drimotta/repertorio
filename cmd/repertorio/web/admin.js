@@ -6,6 +6,10 @@
 (function (global, document) {
   "use strict";
 
+  // Row icons as markup, because the admin tables are built from HTML strings.
+  const TRASH_ICON = global.RepertorioShell.icon("fa-regular fa-trash-can").outerHTML;
+  const REMOVE_ICON = global.RepertorioShell.icon("fa-solid fa-xmark").outerHTML;
+
   const state = {
     section: "overview",
     me: null,
@@ -229,7 +233,7 @@
             '<div class="row-actions">' +
               '<button type="button" class="btn btn-ghost btn-sm" data-edit-user="' + escapeHTML(u.id) + '">Editar</button>' +
               '<button type="button" class="icon-btn is-danger" data-delete-user="' + escapeHTML(u.id) + '"' + (isSelf ? ' disabled title="Não é possível excluir sua própria conta"' : ' title="Excluir usuário"') + '>' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
+                TRASH_ICON +
               '</button>' +
             '</div>' +
           '</td>' +
@@ -267,7 +271,7 @@
               '<button type="button" class="btn btn-ghost btn-sm" data-manage-members="' + escapeHTML(b.id) + '">Membros</button>' +
               '<button type="button" class="btn btn-ghost btn-sm" data-edit-band="' + escapeHTML(b.id) + '">Editar</button>' +
               '<button type="button" class="icon-btn is-danger" data-delete-band="' + escapeHTML(b.id) + '" title="Excluir banda">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
+                TRASH_ICON +
               '</button>' +
             '</div>' +
           '</td>' +
@@ -327,7 +331,7 @@
             '<div class="row-actions">' +
               '<button type="button" class="btn btn-ghost btn-sm" data-edit-song="' + escapeHTML(s.id) + '">Editar</button>' +
               '<button type="button" class="icon-btn is-danger" data-delete-song="' + escapeHTML(s.id) + '" title="Excluir música">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
+                TRASH_ICON +
               '</button>' +
             '</div>' +
           '</td>' +
@@ -459,7 +463,7 @@
             '<div class="member-actions">' +
               '<button type="button" class="btn btn-outline btn-sm" data-toggle-member-role="' + escapeHTML(m.userId) + '" data-next-role="' + nextRole + '">' + toggleLabel + '</button>' +
               '<button type="button" class="icon-btn is-danger" data-remove-member="' + escapeHTML(m.userId) + '" title="Remover membro">' +
-                '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>' +
+                REMOVE_ICON +
               '</button>' +
             '</div>' +
           '</div>'

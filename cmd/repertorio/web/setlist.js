@@ -57,17 +57,18 @@
     row.append(UI.el("span", "cell-muted", [song.key, song.duration].filter(Boolean).join(" · ")));
     if (!canEdit) return row;
 
-    const action = function (symbol, labelKey, onClick) {
-      const btn = UI.button(symbol, "icon-btn", onClick);
+    const action = function (iconName, labelKey, onClick) {
+      const btn = UI.button("", "icon-btn", onClick);
+      btn.append(Shell.icon("fa-solid " + iconName));
       btn.setAttribute("aria-label", t(labelKey) + ": " + song.name);
       btn.title = t(labelKey);
       return btn;
     };
-    const up = action("↑", "project.move_up", function () { move(index, -1); });
-    const down = action("↓", "project.move_down", function () { move(index, 1); });
+    const up = action("fa-arrow-up", "project.move_up", function () { move(index, -1); });
+    const down = action("fa-arrow-down", "project.move_down", function () { move(index, 1); });
     up.disabled = index === 0;
     down.disabled = index === songs.length - 1;
-    row.append(up, down, action("×", "band.remove", function () {
+    row.append(up, down, action("fa-xmark", "band.remove", function () {
       songs.splice(index, 1);
       render();
       $("setlist-add").focus();
