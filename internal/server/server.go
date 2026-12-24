@@ -183,7 +183,7 @@ func (s *Server) Handler() http.Handler {
 	if s.staticFS != nil {
 		mux.Handle("/", s.assets.Middleware(http.FileServer(http.FS(s.staticFS))))
 	}
-	return s.limitBodies(mux)
+	return s.securityHeaders(s.limitBodies(mux))
 }
 
 // requestLocale resolves the preferred UI language for a request.
