@@ -240,6 +240,10 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	if err != nil {
 		return auth.User{}, auth.Band{}, err
 	}
+	memberID, err := newID()
+	if err != nil {
+		return auth.User{}, auth.Band{}, err
+	}
 	now := unixNow()
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -263,9 +267,9 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	normInst := strings.TrimSpace(in.Instrument)
 	if inv.BandID != "" {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
-			VALUES (?, ?, 'member', ?, ?, ?, ?)
-		`, userID, inv.BandID, normStage, normInst, now, now); err != nil {
+			INSERT INTO band_members (id, user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+			VALUES (?, ?, ?, 'member', ?, ?, ?, ?)
+		`, memberID, userID, inv.BandID, normStage, normInst, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add invited user to band: %w", err)
 		}
 		band = auth.Band{ID: inv.BandID, Name: inv.BandName, Role: "member"}
@@ -285,9 +289,9 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 			return auth.User{}, auth.Band{}, fmt.Errorf("create band from invite: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
-			VALUES (?, ?, 'owner', ?, ?, ?, ?)
-		`, userID, bandID, normStage, normInst, now, now); err != nil {
+			INSERT INTO band_members (id, user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+			VALUES (?, ?, ?, 'owner', ?, ?, ?, ?)
+		`, memberID, userID, bandID, normStage, normInst, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add owner to new band: %w", err)
 		}
 		band = auth.Band{ID: bandID, Name: targetName, Role: "owner", CreatedAt: now, UpdatedAt: now}
@@ -397,6 +401,10 @@ func (s *SQLiteStore) AcceptBandInviteForUser(ctx context.Context, token, userID
 		return auth.Band{}, ErrAlreadyBandMember
 	}
 
+	memberID, err := newID()
+	if err != nil {
+		return auth.Band{}, err
+	}
 	now := unixNow()
 	normStage := strings.TrimSpace(stageName)
 	normInst := strings.TrimSpace(instrument)
@@ -408,9 +416,9 @@ func (s *SQLiteStore) AcceptBandInviteForUser(ctx context.Context, token, userID
 	defer tx.Rollback()
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
-		VALUES (?, ?, 'member', ?, ?, ?, ?)
-	`, userID, inv.BandID, normStage, normInst, now, now); err != nil {
+		INSERT INTO band_members (id, user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+		VALUES (?, ?, ?, 'member', ?, ?, ?, ?)
+	`, memberID, userID, inv.BandID, normStage, normInst, now, now); err != nil {
 		if isUniqueConstraintErr(err) {
 			return auth.Band{}, ErrAlreadyBandMember
 		}

@@ -70,27 +70,27 @@ func TestLinksMigration_KeepsAttachments(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v13.db")
 	migrateTo(t, path, 13)
 	execFile(t, path, `
-		INSERT INTO bands (id, name) VALUES ('b1', 'Banda');
+		INSERT INTO bands (id, name) VALUES ('01977a00-0000-7000-8000-0000000000b1', 'Banda');
 		INSERT INTO songs (id, band_id, name, position, attachments_json) VALUES
-			('s1', 'b1', 'Cheia', 0, '[
+			('01977a00-0000-7000-8000-0000000000c1', '01977a00-0000-7000-8000-0000000000b1', 'Cheia', 0, '[
 				{"id":"att-1","category":"tab/partitura","name":"Tab.pdf","url":"https://drive.google.com/1"},
 				{"id":"att-1","category":"gravação","name":"Ensaio.mp3","url":"https://drive.google.com/2"},
 				{"id":"att-3","category":"ideias","name":"Riff","url":""},
 				{"id":"att-4","category":"foto","name":"","url":"https://example.com/foto"},
 				{"name":"Sem categoria","url":"https://example.com/x"}
 			]'),
-			('s2', 'b1', 'Vazia', 1, '[]'),
-			('s3', 'b1', 'Quebrada', 2, 'not json'),
-			('s4', 'b1', 'Nula', 3, 'null');
+			('01977a00-0000-7000-8000-0000000000c2', '01977a00-0000-7000-8000-0000000000b1', 'Vazia', 1, '[]'),
+			('01977a00-0000-7000-8000-0000000000c3', '01977a00-0000-7000-8000-0000000000b1', 'Quebrada', 2, 'not json'),
+			('01977a00-0000-7000-8000-0000000000c4', '01977a00-0000-7000-8000-0000000000b1', 'Nula', 3, 'null');
 		INSERT INTO songs (id, band_id, name, position, deleted_at, attachments_json) VALUES
-			('s5', 'b1', 'Apagada', 4, 1700000000, '[{"id":"a","category":"ideias","name":"Guardada","url":"https://example.com/g"}]');
+			('01977a00-0000-7000-8000-0000000000c5', '01977a00-0000-7000-8000-0000000000b1', 'Apagada', 4, 1700000000, '[{"id":"a","category":"ideias","name":"Guardada","url":"https://example.com/g"}]');
 	`)
 
 	st, err := store.OpenSQLite(path)
 	if err != nil {
 		t.Fatalf("OpenSQLite on v13 database: %v", err)
 	}
-	got, err := st.ListLinks(ctx, "s1")
+	got, err := st.ListLinks(ctx, "01977a00-0000-7000-8000-0000000000c1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,13 +112,13 @@ func TestLinksMigration_KeepsAttachments(t *testing.T) {
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("migrated links = %+v\nwant %+v", rows, want)
 	}
-	for _, id := range []string{"s2", "s3", "s4"} {
+	for _, id := range []string{"01977a00-0000-7000-8000-0000000000c2", "01977a00-0000-7000-8000-0000000000c3", "01977a00-0000-7000-8000-0000000000c4"} {
 		if links, err := st.ListLinks(ctx, id); err != nil || len(links) != 0 {
 			t.Errorf("song %s: links = %+v (%v), want none", id, links, err)
 		}
 	}
 	// A deleted song can still be restored, so its links must survive too.
-	if links, err := st.ListLinks(ctx, "s5"); err != nil || len(links) != 1 {
+	if links, err := st.ListLinks(ctx, "01977a00-0000-7000-8000-0000000000c5"); err != nil || len(links) != 1 {
 		t.Errorf("deleted song: links = %+v (%v), want one", links, err)
 	}
 	if err := st.Close(); err != nil {
@@ -132,7 +132,7 @@ func TestLinksMigration_KeepsAttachments(t *testing.T) {
 	}
 	defer db.Close()
 	var raw string
-	if err := db.QueryRow(`SELECT attachments_json FROM songs WHERE id = 's1'`).Scan(&raw); err != nil {
+	if err := db.QueryRow(`SELECT attachments_json FROM songs WHERE id = '01977a00-0000-7000-8000-0000000000c1'`).Scan(&raw); err != nil {
 		t.Fatal(err)
 	}
 	var restored []struct{ Category, Name, URL string }

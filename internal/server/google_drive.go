@@ -65,7 +65,7 @@ func (s *Server) registerDriveRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/google-drive", s.requireAuth(s.handleDriveStatus))
 	mux.HandleFunc("DELETE /api/google-drive", s.requireAuth(s.handleDriveDisconnect))
 	// These two are opened as pages, so they redirect instead of answering JSON.
-	mux.HandleFunc("GET /api/google-drive/connect", s.handleDriveConnect)
+	mux.HandleFunc("GET /api/google-drive/connect/{songId}", s.handleDriveConnect)
 	mux.HandleFunc("GET "+gdrive.CallbackPath, s.handleDriveCallback)
 	mux.HandleFunc("POST /api/songs/{id}/links/upload", s.requireSongAccess(s.handleDriveUpload))
 }
@@ -113,10 +113,10 @@ func (s *Server) handleDriveStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // redirectToSong sends the browser back to the song it came from with the
-// outcome of connecting.
+// outcome of connecting. The outcome goes in the fragment because it is a
+// one-time message for drive.js, not part of the page's address.
 func redirectToSong(w http.ResponseWriter, r *http.Request, songID, outcome string) {
-	query := url.Values{"id": {songID}, "drive": {outcome}}
-	http.Redirect(w, r, "/details?"+query.Encode(), http.StatusFound)
+	http.Redirect(w, r, "/details/"+url.PathEscape(songID)+"#drive="+outcome, http.StatusFound)
 }
 
 // handleDriveConnect sends the user to Google's consent screen.
@@ -126,7 +126,7 @@ func (s *Server) handleDriveConnect(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	songID := r.URL.Query().Get("song")
+	songID := r.PathValue("songId")
 	if !s.driveEnabled() {
 		redirectToSong(w, r, songID, driveUnavailable)
 		return

@@ -107,3 +107,15 @@ func TestSongPagesRerenderOnLanguageChange(t *testing.T) {
 		}
 	}
 }
+
+// TestPageScriptsAddressPagesByPath guards against pages or API routes that take
+// their parameters from the query string instead of the path.
+func TestPageScriptsAddressPagesByPath(t *testing.T) {
+	t.Parallel()
+	query := regexp.MustCompile(`URLSearchParams|location\.search|["']/[^"'\s]*\?[a-zA-Z]+=`)
+	for name, script := range pageScripts(t) {
+		for _, match := range query.FindAllString(script, -1) {
+			t.Errorf("%s uses a query parameter: %s", name, match)
+		}
+	}
+}

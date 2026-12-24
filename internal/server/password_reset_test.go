@@ -7,7 +7,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -89,7 +88,7 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	if msgs[0].To != "alice@example.com" {
 		t.Fatalf("email To = %q, want alice@example.com", msgs[0].To)
 	}
-	if !strings.Contains(msgs[0].Body, "https://repertorio.drimotta.dev/reset-password?token=") {
+	if !strings.Contains(msgs[0].Body, "https://repertorio.drimotta.dev/reset-password/") {
 		t.Fatalf("email body missing reset link:\n%s", msgs[0].Body)
 	}
 
@@ -104,13 +103,13 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	}
 
 	resetPageRec := httptest.NewRecorder()
-	h.ServeHTTP(resetPageRec, httptest.NewRequest(http.MethodGet, "/reset-password?token="+token, nil))
+	h.ServeHTTP(resetPageRec, httptest.NewRequest(http.MethodGet, "/reset-password/"+token, nil))
 	if resetPageRec.Code != http.StatusOK || !strings.Contains(resetPageRec.Body.String(), `id="reset-form"`) {
 		t.Fatalf("GET /reset-password (valid) = %d, expected reset-form", resetPageRec.Code)
 	}
 
 	invalidPageRec := httptest.NewRecorder()
-	h.ServeHTTP(invalidPageRec, httptest.NewRequest(http.MethodGet, "/reset-password?token=bogus", nil))
+	h.ServeHTTP(invalidPageRec, httptest.NewRequest(http.MethodGet, "/reset-password/bogus", nil))
 	if invalidPageRec.Code != http.StatusOK || strings.Contains(invalidPageRec.Body.String(), `id="reset-form"`) {
 		t.Fatalf("GET /reset-password (invalid) = %d, should not render reset-form", invalidPageRec.Code)
 	}
@@ -179,12 +178,7 @@ func TestServer_ForgotPasswordRateLimiting(t *testing.T) {
 func extractTokenFromBody(t *testing.T, body string) string {
 	t.Helper()
 	for _, field := range strings.Fields(body) {
-		if strings.Contains(field, "/reset-password?token=") {
-			u, err := url.Parse(field)
-			if err != nil {
-				t.Fatalf("parse reset URL %q: %v", field, err)
-			}
-			tok := u.Query().Get("token")
+		if _, tok, found := strings.Cut(field, "/reset-password/"); found {
 			if tok == "" {
 				t.Fatalf("empty token in URL %q", field)
 			}

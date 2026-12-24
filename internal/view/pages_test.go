@@ -62,7 +62,7 @@ func TestIndexPage(t *testing.T) {
 func TestDetailsPage(t *testing.T) {
 	t.Parallel()
 
-	ptHTML := renderComponent(t, view.DetailsPage("pt-BR"))
+	ptHTML := renderComponent(t, view.DetailsPage("pt-BR", "abc-1"))
 	required := []string{
 		`<html lang="pt-BR">`,
 		`<title>Detalhes — Repertório</title>`,
@@ -120,7 +120,7 @@ func TestDetailsPage(t *testing.T) {
 		t.Errorf("DetailsPage should use Font Awesome icons instead of inline SVG")
 	}
 
-	enHTML := renderComponent(t, view.DetailsPage("en"))
+	enHTML := renderComponent(t, view.DetailsPage("en", "abc-1"))
 	for _, want := range []string{`<html lang="en">`, `<title>Details — Repertoire</title>`, `Lyrics`, `Save`} {
 		if !strings.Contains(enHTML, want) {
 			t.Errorf("DetailsPage(en) missing localized text %q", want)
@@ -133,7 +133,7 @@ func TestDetailsPage(t *testing.T) {
 func TestDetailsPageLinkForm(t *testing.T) {
 	t.Parallel()
 
-	html := renderComponent(t, view.DetailsPage("en"))
+	html := renderComponent(t, view.DetailsPage("en", "abc-1"))
 	for _, category := range link.Categories {
 		if !strings.Contains(html, `<option value="`+string(category)+`"`) {
 			t.Errorf("link dialog is missing the %s category", category)
@@ -155,7 +155,7 @@ func TestDetailsPageInlineCoverField(t *testing.T) {
 		"en":    "Original artist",
 		"es":    "Artista original",
 	} {
-		html := renderComponent(t, view.DetailsPage(locale))
+		html := renderComponent(t, view.DetailsPage(locale, "abc-1"))
 		for _, want := range []string{
 			`<label class="cover-toggle" id="cover-toggle">`,
 			`placeholder="` + placeholder + `" data-i18n-placeholder="details.cover_artist_placeholder"`,
@@ -170,7 +170,7 @@ func TestDetailsPageInlineCoverField(t *testing.T) {
 func TestLoginPage(t *testing.T) {
 	t.Parallel()
 
-	ptHTML := renderComponent(t, view.LoginPage("pt-BR"))
+	ptHTML := renderComponent(t, view.LoginPage("pt-BR", "/"))
 	required := []string{
 		`<html lang="pt-BR">`,
 		`<title>Entrar — Repertório</title>`,
@@ -194,7 +194,7 @@ func TestLoginPage(t *testing.T) {
 		t.Errorf("LoginPage should use CSS classes in styles.css instead of inline style attributes")
 	}
 
-	esHTML := renderComponent(t, view.LoginPage("es"))
+	esHTML := renderComponent(t, view.LoginPage("es", "/"))
 	for _, want := range []string{`<html lang="es">`, `<title>Iniciar sesión — Repertorio</title>`, `Correo`, `Contraseña`} {
 		if !strings.Contains(esHTML, want) {
 			t.Errorf("LoginPage(es) missing localized text %q", want)

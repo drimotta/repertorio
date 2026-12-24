@@ -161,7 +161,7 @@
       api("POST", "/api/auth/band", { bandId: ev.target.value })
         .then(function () {
           // A song belongs to one band, so its page makes no sense after switching.
-          if (global.location.pathname === "/details") global.location.href = "/";
+          if (global.location.pathname.startsWith("/details/")) global.location.href = "/";
           else global.location.reload();
         })
         .catch(function (err) {
@@ -200,7 +200,7 @@
       renderSession(me);
       bindSession(me);
       if (!me.bands || me.bands.length === 0) {
-        if (global.location.pathname !== "/details") renderOnboarding();
+        if (!global.location.pathname.startsWith("/details/")) renderOnboarding();
       }
       return me;
     });

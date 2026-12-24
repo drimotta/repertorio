@@ -7,8 +7,7 @@
 (function (global, document) {
   "use strict";
 
-  const params = new URLSearchParams(global.location.search);
-  const songId = params.get("id");
+  const songId = document.getElementById("details-form").dataset.songId;
   const StoreAPI = global.RepertorioStore;
   const t = global.RepertorioI18n.t;
 

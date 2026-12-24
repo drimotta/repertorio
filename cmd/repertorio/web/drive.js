@@ -9,8 +9,7 @@
   const Shell = global.RepertorioShell;
   const t = global.RepertorioI18n.t;
 
-  const params = new URLSearchParams(global.location.search);
-  const songId = params.get("id") || "";
+  const songId = document.getElementById("details-form").dataset.songId;
 
   const wrap = document.querySelector(".gdrive-menu-wrap");
   const menuBtn = document.getElementById("gdrive-btn");
@@ -25,7 +24,7 @@
   const fileInput = document.getElementById("drive-file");
   const uploadStatus = document.getElementById("upload-status");
 
-  // What /api/google-drive/callback reports in the page address.
+  // What /api/google-drive/callback reports in the address, as #drive=<outcome>.
   const OUTCOMES = {
     connected: "drive.connected",
     denied: "drive.denied",
@@ -58,7 +57,7 @@
     message.hidden = !key;
     message.textContent = key ? t(key) : "";
     connect.hidden = !configured || usable;
-    connect.href = "/api/google-drive/connect?song=" + encodeURIComponent(songId);
+    connect.href = "/api/google-drive/connect/" + encodeURIComponent(songId);
     connectLabel.textContent = configured && status.connected ? t("drive.reconnect") : t("drive.connect");
     uploadItems.hidden = !usable;
     uploadItems.querySelectorAll("button").forEach(function (btn) { btn.disabled = uploading; });
@@ -191,12 +190,11 @@
   });
   global.addEventListener("repertorio:lang", render);
 
-  const outcome = params.get("drive");
+  const outcome = global.location.hash.replace("#drive=", "");
   if (Object.prototype.hasOwnProperty.call(OUTCOMES, outcome)) {
     Shell.showToast(t(OUTCOMES[outcome]), outcome !== "connected");
     // Reloading or sharing the address must not repeat the message.
-    params.delete("drive");
-    global.history.replaceState(null, "", global.location.pathname + "?" + params);
+    global.history.replaceState(null, "", global.location.pathname);
   }
 
   render();
