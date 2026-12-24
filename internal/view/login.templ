@@ -16,7 +16,7 @@ templ LoginPage(locale, next string) {
 			<header class="page-header login-header">
 				<h1 class="page-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</h1>
 			</header>
-			<form id="login-form" class="details-card login-card" data-next={ next } novalidate>
+			<form id="login-form" class="sheet details-card login-card" data-next={ next } novalidate>
 				<div class="login-fields">
 					<div>
 						<label for="login-email" class="details-label" data-i18n="login.email">{ i18n.T(locale, "login.email") }</label>

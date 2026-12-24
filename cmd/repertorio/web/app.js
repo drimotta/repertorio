@@ -156,7 +156,7 @@
 
         const option = document.createElement("button");
         option.type = "button";
-        option.className = "key-dropdown-option";
+        option.className = "menu-item key-dropdown-option";
         option.setAttribute("role", "option");
         option.dataset.keyValue = entry.value;
         option.dataset.optionIndex = String(idx);

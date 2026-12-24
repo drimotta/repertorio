@@ -108,25 +108,21 @@
   padding: 4px 10px 8px;
 }
 
-.nav-item {
-  appearance: none;
-  text-decoration: none;
-  border: 1px solid transparent;
-  background: transparent;
+/* Both also carry .menu-item. */
+.nav-item,
+.sidebar-link {
   color: var(--ink-secondary);
-  font-size: 14px;
-  font-weight: 400;
-  padding: 8px 10px;
-  border-radius: var(--radius-control);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  text-align: left;
   transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.nav-item:hover {
+.nav-item {
+  border: 1px solid transparent;
+  font-size: 14px;
+}
+
+/* Before .is-active, so that the current page keeps its tint under the pointer. */
+.nav-item:hover,
+.sidebar-link:hover {
   background: var(--surface-hover);
   color: var(--ink-primary);
 }
@@ -175,25 +171,9 @@
 }
 
 .sidebar-link {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: var(--radius-control);
-  color: var(--ink-secondary);
-  text-decoration: none;
   font-size: 13px;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.sidebar-link:hover {
-  background: var(--surface-hover);
-  color: var(--ink-primary);
 }
 
 .sidebar-lang-slot {
@@ -1150,9 +1130,7 @@ summary.band-section-title {
   }
 
   .app-shell .btn,
-  .modal-overlay .btn,
-  .nav-item,
-  .sidebar-link {
+  .modal-overlay .btn {
     min-height: 44px;
   }
 

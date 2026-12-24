@@ -212,6 +212,50 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* The ruled white surface that holds the song list, a song, or a sign-in form. */
+.sheet {
+  background: var(--surface-card);
+  border: 1.5px solid var(--line-grid);
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-pill);
+}
+
+/* A bordered list floating next to its trigger. Position it with its own class. */
+.popover {
+  padding: 6px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--line-grid);
+  border-radius: var(--radius-float);
+  box-shadow: var(--shadow-dropdown);
+}
+
+/* One row to choose, in a popover or in the sidebar. */
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 0.92rem;
+  color: var(--ink-primary);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item.is-highlighted {
+  background: var(--sky-pale);
+}
+
+.menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Wide screens sort by the table header instead of the menu. */
 .listing-summary {
   display: contents;
@@ -451,11 +495,6 @@ textarea {
   min-width: 196px;
   max-height: 268px;
   overflow-y: auto;
-  padding: 6px;
-  background: var(--surface-card);
-  border: 1.5px solid var(--line-grid);
-  border-radius: var(--radius-float);
-  box-shadow: var(--shadow-dropdown);
   overscroll-behavior: contain;
 }
 
@@ -473,26 +512,12 @@ textarea {
 }
 
 .key-dropdown-option {
-  display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  width: 100%;
   padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  cursor: pointer;
   font-size: 0.94rem;
-  color: var(--ink-primary);
-  text-align: left;
-  transition: background-color 110ms ease, color 110ms ease;
-}
-
-.key-dropdown-option:hover,
-.key-dropdown-option.is-highlighted {
-  background: var(--sky-pale);
-  color: var(--ink-primary);
+  transition: background-color 110ms ease;
 }
 
 .key-dropdown-option[aria-selected="true"] {
@@ -523,10 +548,6 @@ textarea {
 
 .repertoire-table {
   width: 100%;
-  background: var(--surface-card);
-  border: 1.5px solid var(--line-grid);
-  border-radius: var(--radius-sheet);
-  box-shadow: var(--shadow-pill);
   overflow: hidden;
 }
 
@@ -915,14 +936,6 @@ textarea {
   transform: scale(0.96);
 }
 
-.details-card {
-  background: var(--surface-card);
-  border: 1.5px solid var(--line-grid);
-  border-radius: var(--radius-sheet);
-  box-shadow: var(--shadow-pill);
-  overflow: visible;
-}
-
 .details-row {
   display: grid;
   border-bottom: 1.5px solid var(--line-grid);
@@ -1068,41 +1081,7 @@ textarea {
   top: calc(100% + 6px);
   width: 270px;
   max-width: calc(100vw - 48px);
-  padding: 6px;
-  background: var(--surface-card);
-  border: 1.5px solid var(--line-grid);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-dropdown);
   z-index: 40;
-}
-
-.gdrive-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  font-size: 0.92rem;
-  color: var(--ink-primary);
-  text-align: left;
-  cursor: pointer;
-}
-
-.gdrive-item:hover {
-  background: var(--sky-pale);
-}
-
-.gdrive-item:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.gdrive-item,
-.gdrive-item:visited {
-  text-decoration: none;
 }
 
 .gdrive-note {
@@ -1390,7 +1369,7 @@ a.link-name:hover {
   font-size: 1.05rem;
 }
 
-.gdrive-item .icon {
+.gdrive-dropdown .icon {
   font-size: 0.85rem;
 }
 
@@ -1797,8 +1776,7 @@ a.link-name:hover {
   .sort-button,
   .save-button,
   .gdrive-button,
-  .gdrive-item,
-  .key-dropdown-option,
+  .menu-item,
   .toast-undo,
   .cover-toggle,
   .back-link,

@@ -42,28 +42,28 @@ templ adminSidebar(locale string) {
 		</div>
 		<nav class="sidebar-nav">
 			<div class="sidebar-group-label" data-i18n="admin.maintenance">{ i18n.T(locale, "admin.maintenance") }</div>
-			<button type="button" class="nav-item is-active" data-section="overview">
+			<button type="button" class="menu-item nav-item is-active" data-section="overview">
 				@IconDashboard()
 				<span class="nav-label" data-i18n="admin.overview">{ i18n.T(locale, "admin.overview") }</span>
 			</button>
-			<button type="button" class="nav-item" data-section="users">
+			<button type="button" class="menu-item nav-item" data-section="users">
 				@IconUsers()
 				<span class="nav-label" data-i18n="admin.users">{ i18n.T(locale, "admin.users") }</span>
 				<span class="nav-count" id="nav-count-users">0</span>
 			</button>
-			<button type="button" class="nav-item" data-section="bands">
+			<button type="button" class="menu-item nav-item" data-section="bands">
 				@IconMusic()
 				<span class="nav-label" data-i18n="admin.bands">{ i18n.T(locale, "admin.bands") }</span>
 				<span class="nav-count" id="nav-count-bands">0</span>
 			</button>
-			<button type="button" class="nav-item" data-section="songs">
+			<button type="button" class="menu-item nav-item" data-section="songs">
 				@IconListMusic()
 				<span class="nav-label" data-i18n="admin.songs">{ i18n.T(locale, "admin.songs") }</span>
 				<span class="nav-count" id="nav-count-songs">0</span>
 			</button>
 		</nav>
 		<div class="sidebar-footer">
-			<a href="/" class="sidebar-link">
+			<a href="/" class="menu-item sidebar-link">
 				@IconArrowLeft()
 				<span data-i18n="admin.back">{ i18n.T(locale, "admin.back") }</span>
 			</a>

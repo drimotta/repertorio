@@ -77,11 +77,11 @@ templ appSidebar(locale, current string) {
 		</nav>
 		<div class="sidebar-footer">
 			<select id="band-switcher" class="field-input sidebar-band-select" data-i18n-label="nav.current_band" aria-label={ i18n.T(locale, "nav.current_band") } hidden></select>
-			<button type="button" id="shell-invite-btn" class="sidebar-link" data-i18n-label="invite.band_mate" title={ i18n.T(locale, "invite.band_mate") } aria-label={ i18n.T(locale, "invite.band_mate") } hidden>
+			<button type="button" id="shell-invite-btn" class="menu-item sidebar-link" data-i18n-label="invite.band_mate" title={ i18n.T(locale, "invite.band_mate") } aria-label={ i18n.T(locale, "invite.band_mate") } hidden>
 				@IconUserPlus()
 				<span id="shell-invite-label" data-i18n="invite.band_mate">{ i18n.T(locale, "invite.band_mate") }</span>
 			</button>
-			<a href="/admin" id="shell-admin-link" class="sidebar-link" data-i18n-label="nav.admin" title={ i18n.T(locale, "nav.admin") } aria-label={ i18n.T(locale, "nav.admin") } hidden>
+			<a href="/admin" id="shell-admin-link" class="menu-item sidebar-link" data-i18n-label="nav.admin" title={ i18n.T(locale, "nav.admin") } aria-label={ i18n.T(locale, "nav.admin") } hidden>
 				@IconDashboard()
 				<span data-i18n="nav.admin">{ i18n.T(locale, "nav.admin") }</span>
 			</a>
@@ -117,7 +117,7 @@ templ appSidebar(locale, current string) {
 templ navLink(locale, href, labelKey string, active, exact bool) {
 	<a
 		href={ templ.URL(href) }
-		class={ "nav-item", templ.KV("is-active", active) }
+		class={ "menu-item nav-item", templ.KV("is-active", active) }
 		if exact {
 			aria-current="page"
 		}

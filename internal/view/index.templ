@@ -140,7 +140,7 @@ templ composerSection(locale string) {
 // listingSection renders the sortable repertoire table and its footer hint.
 templ listingSection(locale string) {
 	<section class="listing-section" aria-label={ i18n.T(locale, "table.section_aria") }>
-		<div class="repertoire-table" role="grid" aria-label={ i18n.T(locale, "table.grid_aria") }>
+		<div class="sheet repertoire-table" role="grid" aria-label={ i18n.T(locale, "table.grid_aria") }>
 			<div class="table-header" role="row">
 				@sortColumnHeader(locale, "cell-name", "name", "table.sort_name", "table.name", "ascending")
 				@sortColumnHeader(locale, "cell-duration", "duration", "table.sort_duration", "table.duration", "none")
@@ -172,7 +172,7 @@ templ sortColumnHeader(locale, cellClass, sortKey, ariaKey, i18nKey, initialSort
 templ floatingOverlays(locale string) {
 	<div
 		id="key-dropdown"
-		class="key-dropdown"
+		class="popover key-dropdown"
 		role="listbox"
 		aria-label={ i18n.T(locale, "key_dropdown.aria") }
 		hidden
