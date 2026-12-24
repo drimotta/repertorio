@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -189,17 +188,4 @@ func (s *Server) absoluteURL(r *http.Request, path string) string {
 		base = scheme + "://" + host
 	}
 	return base + path
-}
-
-// clientIP extracts the caller IP for rate limiting, preferring the first
-// address in X-Forwarded-For when running behind a reverse proxy.
-func clientIP(r *http.Request) string {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
-	}
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err == nil && host != "" {
-		return host
-	}
-	return strings.TrimSpace(r.RemoteAddr)
 }
