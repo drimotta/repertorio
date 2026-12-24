@@ -10,6 +10,7 @@ import (
 
 	"software.drimotta.dev/repertorio/internal/auth"
 	"software.drimotta.dev/repertorio/internal/i18n"
+	"software.drimotta.dev/repertorio/internal/song"
 	"software.drimotta.dev/repertorio/internal/store"
 )
 
@@ -20,6 +21,15 @@ const (
 // reqMsg translates key into the language of the page that sent the request.
 func reqMsg(r *http.Request, key string) string {
 	return i18n.T(localeFromRequest(r), key)
+}
+
+// validationMsg translates a validation error, falling back to its built-in
+// text when it carries no catalog key.
+func validationMsg(r *http.Request, err *song.ValidationError) string {
+	if err.Key == "" {
+		return err.Message
+	}
+	return reqMsg(r, err.Key)
 }
 
 type userContextKey struct{}
