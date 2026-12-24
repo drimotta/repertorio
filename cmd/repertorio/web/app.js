@@ -1046,6 +1046,12 @@
       return;
     }
 
+    // The details link sits inside the key cell: let the browser follow it
+    // without the whole-cell fallback below opening the key dropdown.
+    if (event.target.closest(".details-link")) {
+      return;
+    }
+
     const deleteBtn = event.target.closest(".delete-button");
     if (deleteBtn) {
       const row = deleteBtn.closest(".table-row");
