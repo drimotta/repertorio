@@ -46,6 +46,18 @@ func TestPhoneStyles(t *testing.T) {
 	}
 }
 
+// TestTouchReordering checks that songs can be dragged without a mouse, which
+// HTML drag and drop does not support reliably.
+func TestTouchReordering(t *testing.T) {
+	t.Parallel()
+	script := readWebAsset(t, "app.js")
+	for _, want := range []string{`"pointerdown"`, `"pointermove"`, `"pointerup"`, `"pointercancel"`} {
+		if !strings.Contains(script, want) {
+			t.Errorf("app.js does not handle %s", want)
+		}
+	}
+}
+
 // TestTableCellsCarryTheirColumnName checks that shell.js names the cells, which
 // phones show as a list without the header row.
 func TestTableCellsCarryTheirColumnName(t *testing.T) {

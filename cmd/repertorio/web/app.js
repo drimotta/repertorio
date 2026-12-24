@@ -89,12 +89,19 @@
       const rect = activeInput.getBoundingClientRect();
       const dropdownWidth = Math.max(204, rect.width + 24);
       const viewportHeight = global.innerHeight;
+      // The on-screen keyboard covers part of the page without resizing it.
+      const visible = global.visualViewport;
+      const visibleTop = visible ? visible.offsetTop : 0;
+      const visibleBottom = visible ? visibleTop + visible.height : viewportHeight;
       const viewportWidth = global.innerWidth;
       const estimatedHeight = 268;
 
       const openAbove =
-        rect.bottom + estimatedHeight + 10 > viewportHeight &&
-        rect.top > estimatedHeight;
+        rect.bottom + estimatedHeight + 10 > visibleBottom &&
+        rect.top - visibleTop > visibleBottom - rect.bottom;
+      const room = openAbove ? rect.top - visibleTop : visibleBottom - rect.bottom;
+      elements.keyDropdown.style.maxHeight =
+        Math.max(120, Math.min(estimatedHeight, room - 16)) + "px";
 
       const left = Math.max(
         10,
@@ -347,6 +354,7 @@
     });
 
     global.addEventListener("resize", position);
+    if (global.visualViewport) global.visualViewport.addEventListener("resize", position);
     global.addEventListener("scroll", position, true);
 
     return {
@@ -673,6 +681,91 @@
   }
 
   /**
+   * Marks the side of row where the dragged song would land.
+   *
+   * @param {HTMLElement} row - Row under the pointer.
+   * @param {number} clientY - Vertical position of the pointer.
+   */
+  function markDropTarget(row, clientY) {
+    const rect = row.getBoundingClientRect();
+    const position = clientY < rect.top + rect.height / 2 ? "before" : "after";
+    if (activeDropRow === row && activeDropPosition === position) return;
+    clearDropIndicators();
+    activeDropRow = row;
+    activeDropPosition = position;
+    row.classList.add(position === "before" ? "drop-before" : "drop-after");
+  }
+
+  /** Moves the dragged song to the marked place, if there is one. */
+  function dropDraggedSong() {
+    const targetId = activeDropRow && activeDropRow.dataset.songId;
+    const position = activeDropPosition;
+    clearDropIndicators();
+    if (draggedSongId && targetId && draggedSongId !== targetId &&
+        store.reorder(draggedSongId, targetId, position)) {
+      render();
+    }
+  }
+
+  /**
+   * Lets a finger or pen reorder songs by the handle. Touch screens do not
+   * support HTML5 drag and drop reliably, and there it would need a long press.
+   *
+   * @param {HTMLElement} row - Row to move.
+   * @param {HTMLElement} handle - Its drag handle.
+   */
+  function attachTouchDrag(row, handle) {
+    const EDGE = 90; // Distance from the top or bottom that scrolls the page.
+    const STEP = 9; // Pixels scrolled per frame.
+    let pointerY = 0;
+    let frame = 0;
+
+    // Runs every frame because the rows move under a finger that stays still
+    // while the page scrolls.
+    function track() {
+      if (!row.isConnected) {
+        // The list was rebuilt meanwhile, so this row can no longer be dropped.
+        finish(false);
+        return;
+      }
+      if (pointerY < EDGE) global.scrollBy(0, -STEP);
+      else if (pointerY > global.innerHeight - EDGE) global.scrollBy(0, STEP);
+
+      // The middle of the list, so that sliding sideways changes nothing.
+      const list = elements.songList.getBoundingClientRect();
+      const under = document.elementFromPoint(list.left + list.width / 2, pointerY);
+      const target = under && under.closest(".table-row");
+      if (target && target !== row) markDropTarget(target, pointerY);
+      else clearDropIndicators();
+      frame = global.requestAnimationFrame(track);
+    }
+
+    function finish(drop) {
+      if (!frame) return;
+      global.cancelAnimationFrame(frame);
+      frame = 0;
+      row.classList.remove("is-dragging");
+      if (drop) dropDraggedSong();
+      else clearDropIndicators();
+      draggedSongId = null;
+    }
+
+    handle.addEventListener("pointerdown", function (event) {
+      // The mouse keeps using HTML5 drag and drop, from anywhere in the row.
+      if (event.pointerType === "mouse" || draggedSongId) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      draggedSongId = row.dataset.songId;
+      row.classList.add("is-dragging");
+      pointerY = event.clientY;
+      frame = global.requestAnimationFrame(track);
+    });
+    handle.addEventListener("pointermove", function (event) { pointerY = event.clientY; });
+    handle.addEventListener("pointerup", function () { finish(true); });
+    handle.addEventListener("pointercancel", function () { finish(false); });
+  }
+
+  /**
    * Attaches HTML5 drag-and-drop handlers to a table row so repertoire items
    * can be freely reordered with a clear sky-blue drop line indicator.
    *
@@ -682,7 +775,8 @@
     row.draggable = true;
 
     row.addEventListener("dragstart", function (event) {
-      if (row.querySelector(".inline-editor")) {
+      // A long press can start this drag on top of one already led by a finger.
+      if (draggedSongId || row.querySelector(".inline-editor")) {
         event.preventDefault();
         return;
       }
@@ -703,30 +797,12 @@
         event.dataTransfer.dropEffect = "move";
       }
 
-      const rect = row.getBoundingClientRect();
-      const position =
-        event.clientY < rect.top + rect.height / 2 ? "before" : "after";
-
-      if (activeDropRow !== row || activeDropPosition !== position) {
-        clearDropIndicators();
-        activeDropRow = row;
-        activeDropPosition = position;
-        row.classList.add(position === "before" ? "drop-before" : "drop-after");
-      }
+      markDropTarget(row, event.clientY);
     });
 
     row.addEventListener("drop", function (event) {
       event.preventDefault();
-      const targetId = row.dataset.songId;
-      const position = activeDropPosition || "after";
-      const sourceId = draggedSongId;
-      clearDropIndicators();
-
-      if (sourceId && targetId && sourceId !== targetId) {
-        if (store.reorder(sourceId, targetId, position)) {
-          render();
-        }
-      }
+      dropDraggedSong();
     });
 
     row.addEventListener("dragend", function () {
@@ -861,6 +937,7 @@
       handle.title = t("list.drag");
       handle.setAttribute("aria-hidden", "true");
       handle.appendChild(global.RepertorioShell.icon("fa-solid fa-grip-vertical"));
+      attachTouchDrag(row, handle);
 
       nameCell.appendChild(handle);
       nameCell.appendChild(createEditableValue(song, "name"));
@@ -876,9 +953,7 @@
       keyCell.appendChild(createEditableValue(song, "key"));
 
       const actionsWrap = document.createElement("span");
-      actionsWrap.style.display = "inline-flex";
-      actionsWrap.style.alignItems = "center";
-      actionsWrap.style.gap = "2px";
+      actionsWrap.className = "row-tools";
 
       const detailsLink = document.createElement("a");
       detailsLink.className = "details-link";
