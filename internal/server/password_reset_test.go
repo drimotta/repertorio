@@ -52,11 +52,11 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	}
 
 	spy := &spyMailer{}
-	h := server.New(st, fstest.MapFS{}).
+	srv := server.New(st, fstest.MapFS{}).
 		WithAuthRequired(true).
 		WithMailer(spy).
-		WithBaseURL("https://repertorio.drimotta.dev").
-		Handler()
+		WithBaseURL("https://repertorio.drimotta.dev")
+	h := srv.Handler()
 
 	// 1. Existing and non-existent emails both return HTTP 200 OK with the
 	// exact same response body to prevent account enumeration.
@@ -81,6 +81,9 @@ func TestServer_PasswordRecoveryAntiEnumerationAndResetFlow(t *testing.T) {
 	}
 
 	// Only the existing user should actually receive an email.
+	if err := srv.WaitForBackground(ctx); err != nil {
+		t.Fatalf("WaitForBackground: %v", err)
+	}
 	msgs := spy.messages()
 	if len(msgs) != 1 {
 		t.Fatalf("sent emails = %d, want 1", len(msgs))

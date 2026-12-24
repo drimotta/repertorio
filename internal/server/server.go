@@ -61,6 +61,7 @@ type Server struct {
 	authRequired  bool
 	secureCookies bool
 	bodyTimeout   time.Duration
+	background    *backgroundJobs
 	staticFS      fs.FS
 	assets        *AssetManifest
 }
@@ -77,6 +78,7 @@ func New(repo Repository, staticFS fs.FS) *Server {
 		loginAccounts: newRateLimiter(loginMaxPerAccount, rateWindow),
 		secureCookies: true,
 		bodyTimeout:   defaultBodyTimeout,
+		background:    newBackgroundJobs(backgroundMaxJobs, backgroundTimeout),
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),
 	}

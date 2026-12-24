@@ -32,8 +32,8 @@ type PasswordResetRepository interface {
 }
 
 // handleForgotPassword initiates a password recovery email for the requested
-// address. It always returns HTTP 200 OK with an identical payload whether or
-// not an account matches the email so callers cannot enumerate registered users.
+// address. It always returns HTTP 200 OK with an identical payload, before looking
+// for the account, so callers cannot enumerate registered users.
 func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 	locale := s.requestLocale(r)
 
@@ -61,28 +61,34 @@ func (s *Server) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, user, err := s.resetRepo.CreatePasswordReset(r.Context(), email)
+	// The request must not be used after the reply, so read it now.
+	linkBase := s.absoluteURL(r, "/reset-password/")
+	// Only real accounts get a link and an email, which takes time. Doing that
+	// after the reply keeps the delay from revealing who has an account.
+	if !s.background.start(func(ctx context.Context) { s.sendPasswordReset(ctx, email, locale, linkBase) }) {
+		log.Printf("password recovery skipped: too many emails being sent")
+	}
+	writeJSON(w, http.StatusOK, sentPayload)
+}
+
+// sendPasswordReset emails a reset link, made by adding the token to linkBase, if
+// email belongs to an account. Failures are only logged, as the reply is gone.
+func (s *Server) sendPasswordReset(ctx context.Context, email, locale, linkBase string) {
+	token, user, err := s.resetRepo.CreatePasswordReset(ctx, email)
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
 			log.Printf("create password reset for %q: %v", email, err)
 		}
-		writeJSON(w, http.StatusOK, sentPayload)
 		return
 	}
-
-	resetLink := s.buildResetLink(r, token)
 	msg := mailer.Message{
 		To:      user.Email,
 		Subject: i18n.T(locale, "recovery.email_subject"),
-		Body:    fmt.Sprintf(i18n.T(locale, "recovery.email_body"), resetLink),
+		Body:    fmt.Sprintf(i18n.T(locale, "recovery.email_body"), linkBase+url.PathEscape(token)),
 	}
-	if err := s.mailer.Send(r.Context(), msg); err != nil {
-		// Log SMTP failures server-side while still returning the uniform 200 OK
-		// response so transient mail errors cannot be used as an oracle.
+	if err := s.mailer.Send(ctx, msg); err != nil {
 		log.Printf("send password recovery email to %q: %v", user.Email, err)
 	}
-
-	writeJSON(w, http.StatusOK, sentPayload)
 }
 
 // handleResetPassword validates a recovery token and updates the user's
@@ -120,11 +126,6 @@ func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 		"ok":      true,
 		"message": i18n.T(locale, "recovery.reset_success"),
 	})
-}
-
-// buildResetLink constructs the absolute password reset URL.
-func (s *Server) buildResetLink(r *http.Request, token string) string {
-	return s.absoluteURL(r, "/reset-password/"+url.PathEscape(token))
 }
 
 // absoluteURL turns a path of this site into a URL that can be emailed, using
