@@ -55,17 +55,17 @@ func LoadConfig(getenv func(string) string) (*Config, error) {
 	get := func(name string) string { return strings.TrimSpace(getenv(name)) }
 
 	cfg := &Config{
-		ClientID:     get("REPERTORIO_GOOGLE_CLIENT_ID"),
-		ClientSecret: get("REPERTORIO_GOOGLE_CLIENT_SECRET"),
+		ClientID:     get("GOOGLE_DRIVE_API_CLIENT_ID"),
+		ClientSecret: get("GOOGLE_DRIVE_API_CLIENT_SECRET"),
 	}
 	if cfg.ClientID == "" && cfg.ClientSecret == "" {
 		return nil, nil
 	}
 	if cfg.ClientID == "" {
-		return nil, fmt.Errorf("REPERTORIO_GOOGLE_CLIENT_ID is required for Google Drive")
+		return nil, fmt.Errorf("GOOGLE_DRIVE_API_CLIENT_ID is required for Google Drive")
 	}
 	if cfg.ClientSecret == "" {
-		return nil, fmt.Errorf("REPERTORIO_GOOGLE_CLIENT_SECRET is required for Google Drive")
+		return nil, fmt.Errorf("GOOGLE_DRIVE_API_CLIENT_SECRET is required for Google Drive")
 	}
 
 	base := strings.TrimRight(get("REPERTORIO_BASE_URL"), "/")
@@ -75,17 +75,17 @@ func LoadConfig(getenv func(string) string) (*Config, error) {
 	cfg.RedirectURL = base + CallbackPath
 
 	// The message leaves the value out: it is a secret and this ends up in logs.
-	key, err := base64.StdEncoding.DecodeString(get("REPERTORIO_GOOGLE_TOKEN_KEY"))
+	key, err := base64.StdEncoding.DecodeString(get("GOOGLE_DRIVE_API_TOKEN_KEY"))
 	if err != nil || len(key) != sealed.KeySize {
-		return nil, fmt.Errorf("REPERTORIO_GOOGLE_TOKEN_KEY must be %d random bytes in base64", sealed.KeySize)
+		return nil, fmt.Errorf("GOOGLE_DRIVE_API_TOKEN_KEY must be %d random bytes in base64", sealed.KeySize)
 	}
 	cfg.TokenKey = key
 
 	limit := defaultMaxUploadMB
-	if raw := get("REPERTORIO_GOOGLE_MAX_UPLOAD_MB"); raw != "" {
+	if raw := get("GOOGLE_DRIVE_API_MAX_UPLOAD_MB"); raw != "" {
 		limit, err = strconv.Atoi(raw)
 		if err != nil || limit <= 0 {
-			return nil, fmt.Errorf("REPERTORIO_GOOGLE_MAX_UPLOAD_MB must be a positive whole number")
+			return nil, fmt.Errorf("GOOGLE_DRIVE_API_MAX_UPLOAD_MB must be a positive whole number")
 		}
 	}
 	cfg.MaxUploadBytes = int64(limit) << 20

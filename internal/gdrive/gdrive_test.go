@@ -51,10 +51,10 @@ func TestLoadConfig(t *testing.T) {
 	t.Parallel()
 
 	full := map[string]string{
-		"REPERTORIO_GOOGLE_CLIENT_ID":     " id ",
-		"REPERTORIO_GOOGLE_CLIENT_SECRET": "secret",
-		"REPERTORIO_GOOGLE_TOKEN_KEY":     testKey,
-		"REPERTORIO_BASE_URL":             "https://app.example/",
+		"GOOGLE_DRIVE_API_CLIENT_ID":     " id ",
+		"GOOGLE_DRIVE_API_CLIENT_SECRET": "secret",
+		"GOOGLE_DRIVE_API_TOKEN_KEY":     testKey,
+		"REPERTORIO_BASE_URL":            "https://app.example/",
 	}
 	load := func(changes map[string]string) (*gdrive.Config, error) {
 		return gdrive.LoadConfig(func(name string) string {
@@ -73,7 +73,7 @@ func TestLoadConfig(t *testing.T) {
 		len(cfg.TokenKey) != 32 || cfg.MaxUploadBytes != 200<<20 {
 		t.Errorf("config = %+v", cfg)
 	}
-	if cfg, err := load(map[string]string{"REPERTORIO_GOOGLE_MAX_UPLOAD_MB": "50"}); err != nil || cfg.MaxUploadBytes != 50<<20 {
+	if cfg, err := load(map[string]string{"GOOGLE_DRIVE_API_MAX_UPLOAD_MB": "50"}); err != nil || cfg.MaxUploadBytes != 50<<20 {
 		t.Errorf("custom limit = %+v (%v)", cfg, err)
 	}
 	// The app must run without the integration.
@@ -81,11 +81,11 @@ func TestLoadConfig(t *testing.T) {
 		t.Errorf("empty environment = %v, %v, want nil, nil", cfg, err)
 	}
 	for name, value := range map[string]string{
-		"REPERTORIO_GOOGLE_CLIENT_ID":     "",
-		"REPERTORIO_GOOGLE_CLIENT_SECRET": "",
-		"REPERTORIO_GOOGLE_TOKEN_KEY":     "dG9vIHNob3J0",
-		"REPERTORIO_BASE_URL":             "",
-		"REPERTORIO_GOOGLE_MAX_UPLOAD_MB": "-1",
+		"GOOGLE_DRIVE_API_CLIENT_ID":     "",
+		"GOOGLE_DRIVE_API_CLIENT_SECRET": "",
+		"GOOGLE_DRIVE_API_TOKEN_KEY":     "dG9vIHNob3J0",
+		"REPERTORIO_BASE_URL":            "",
+		"GOOGLE_DRIVE_API_MAX_UPLOAD_MB": "-1",
 	} {
 		if _, err := load(map[string]string{name: value}); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s=%q: err = %v, want one naming the variable", name, value, err)

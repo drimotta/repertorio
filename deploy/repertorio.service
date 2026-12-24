@@ -16,10 +16,10 @@ RuntimeDirectoryMode=0755
 #   REPERTORIO_BASE_URL=https://repertorio.drimotta.dev
 # Google Drive uploads (also need REPERTORIO_BASE_URL). Keep the file readable
 # by root only, since it holds secrets:
-#   REPERTORIO_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
-#   REPERTORIO_GOOGLE_CLIENT_SECRET=...
-#   REPERTORIO_GOOGLE_TOKEN_KEY=(output of: openssl rand -base64 32)
-#   REPERTORIO_GOOGLE_MAX_UPLOAD_MB=200
+#   GOOGLE_DRIVE_API_CLIENT_ID=...apps.googleusercontent.com
+#   GOOGLE_DRIVE_API_CLIENT_SECRET=...
+#   GOOGLE_DRIVE_API_TOKEN_KEY=(output of: openssl rand -base64 32)
+#   GOOGLE_DRIVE_API_MAX_UPLOAD_MB=200
 EnvironmentFile=-/etc/repertorio/env
 ExecStart=/opt/repertorio/repertorio -socket /run/repertorio/repertorio.sock -db /var/lib/repertorio/repertorio.db
 Restart=on-failure
