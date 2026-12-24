@@ -155,7 +155,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
-	mux.HandleFunc("GET /reset-password", s.handleResetPasswordPage)
+	mux.HandleFunc("GET /reset-password/{token}", s.handleResetPasswordPage)
+	mux.HandleFunc("GET /reset-password", handleLegacyResetPassword)
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
@@ -233,7 +234,7 @@ func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request) {
-	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	token := strings.TrimSpace(r.PathValue("token"))
 	valid := false
 	if token != "" && s.resetRepo != nil {
 		if _, err := s.resetRepo.ValidatePasswordResetToken(r.Context(), token); err == nil {
@@ -241,6 +242,17 @@ func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	s.renderPage(w, r, view.ResetPasswordPage(s.requestLocale(r), token, valid))
+}
+
+// handleLegacyResetPassword keeps emails sent with /reset-password?token=...
+// working.
+func handleLegacyResetPassword(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		http.Redirect(w, r, "/forgot-password", http.StatusMovedPermanently)
+		return
+	}
+	http.Redirect(w, r, "/reset-password/"+url.PathEscape(token), http.StatusMovedPermanently)
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {

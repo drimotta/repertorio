@@ -86,7 +86,7 @@ func TestSMTPSender_Send(t *testing.T) {
 	err := sender.Send(ctx, mailer.Message{
 		To:      "alice@example.com",
 		Subject: "Recuperação de senha — Repertório",
-		Body:    "Clique no link: https://repertorio.drimotta.dev/reset-password?token=abc123",
+		Body:    "Clique no link: https://repertorio.drimotta.dev/reset-password/abc123",
 	})
 	if err != nil {
 		t.Fatalf("Send failed: %v", err)
@@ -111,7 +111,7 @@ func TestSMTPSender_Send(t *testing.T) {
 	if !strings.Contains(got.data, "Content-Type: text/plain; charset=UTF-8") {
 		t.Errorf("DATA missing UTF-8 Content-Type:\n%s", got.data)
 	}
-	if !strings.Contains(got.data, "https://repertorio.drimotta.dev/reset-password?token=abc123") {
+	if !strings.Contains(got.data, "https://repertorio.drimotta.dev/reset-password/abc123") {
 		t.Errorf("DATA missing reset link:\n%s", got.data)
 	}
 }
