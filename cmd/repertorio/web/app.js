@@ -748,6 +748,24 @@
   }
 
   /**
+   * Creates the play icon that opens a song on its streaming service.
+   *
+   * @param {object} song - Song whose streamingUrl is a web address.
+   * @returns {HTMLAnchorElement}
+   */
+  function createPlayLink(song) {
+    const link = document.createElement("a");
+    link.className = "play-link";
+    link.href = song.streamingUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = t("list.listen_to", { name: song.name });
+    link.setAttribute("aria-label", link.title);
+    link.appendChild(global.RepertorioShell.icon("fa-solid fa-circle-play"));
+    return link;
+  }
+
+  /**
    * Renders the full repertoire table body, summary metadata, and sort markers.
    */
   function render() {
@@ -778,6 +796,10 @@
       nameCell.setAttribute("role", "gridcell");
 
       nameCell.appendChild(createEditableValue(song, "name"));
+      // Links are stored as typed; anything but a web address could run code.
+      if (/^https?:\/\//i.test(song.streamingUrl || "")) {
+        nameCell.appendChild(createPlayLink(song));
+      }
 
       const durationCell = document.createElement("div");
       durationCell.className = "table-cell cell-duration";
@@ -964,6 +986,10 @@
     // The details link sits inside the key cell: let the browser follow it
     // without the whole-cell fallback below opening the key dropdown.
     if (event.target.closest(".details-link")) {
+      return;
+    }
+    // Likewise, the play icon must not start editing the song name.
+    if (event.target.closest(".play-link")) {
       return;
     }
 

@@ -25,3 +25,23 @@ func TestSongListDetailsLinkSkipsKeyEditor(t *testing.T) {
 		t.Error("clicking the details link also starts editing the key")
 	}
 }
+
+// TestSongListPlayLink checks the play icon next to song names: it must not
+// start editing the name, nor link to anything but a web address.
+func TestSongListPlayLink(t *testing.T) {
+	t.Parallel()
+
+	script := pageScripts(t)["app.js"]
+	_, handler, found := strings.Cut(script, `elements.songList.addEventListener("click"`)
+	if !found {
+		t.Fatal("app.js has no click handler on the song list")
+	}
+	beforeFallback, _, _ := strings.Cut(handler, `event.target.closest(".table-cell")`)
+	if !strings.Contains(beforeFallback, `event.target.closest(".play-link")`) {
+		t.Error("clicking the play icon also starts editing the name")
+	}
+	// Links are stored as typed, and "javascript:" would run in this session.
+	if !strings.Contains(script, `/^https?:\/\//i.test(song.streamingUrl`) {
+		t.Error("app.js links to streaming addresses without checking their scheme")
+	}
+}

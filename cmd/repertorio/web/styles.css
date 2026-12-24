@@ -818,6 +818,26 @@ body {
    Details Page (docs/details.jpg & docs/google-drive-dropdown.jpg)
    ========================================================================== */
 
+/* Play icon next to the name of songs with a streaming link */
+.play-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 -4px 10px;
+  border-radius: 6px;
+  color: var(--sky-vivid);
+  text-decoration: none;
+}
+
+.play-link:hover,
+.play-link:focus-visible {
+  background: rgba(160, 233, 255, 0.35);
+  outline: none;
+}
+
 .details-link {
   display: inline-flex;
   align-items: center;
@@ -1780,6 +1800,7 @@ a.link-name:hover {
   }
 
   .details-link,
+  .play-link,
   .delete-button,
   .key-caret,
   .streaming-open {
