@@ -178,7 +178,7 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 	}
 
 	// Verify token tables also populate created_at (and expires_at) via SQLite defaults.
-	if _, err := rawDB.Exec(`INSERT INTO sessions (token, user_id) VALUES ('tok-default', 'u-default')`); err != nil {
+	if _, err := rawDB.Exec(`INSERT INTO sessions (token_hash, user_id) VALUES ('tok-default', 'u-default')`); err != nil {
 		t.Fatalf("insert session relying on SQLite defaults: %v", err)
 	}
 	if _, err := rawDB.Exec(`INSERT INTO password_resets (token_hash, user_id) VALUES ('rst-default', 'u-default')`); err != nil {
@@ -193,7 +193,7 @@ func TestSQLiteStore_SchemaTimestampsAndSQLiteDefaults(t *testing.T) {
 		label   string
 		wantTTL int64
 	}{
-		{`SELECT created_at, expires_at FROM sessions WHERE token = 'tok-default'`, "sessions", 7 * 24 * 3600},
+		{`SELECT created_at, expires_at FROM sessions WHERE token_hash = 'tok-default'`, "sessions", 7 * 24 * 3600},
 		{`SELECT created_at, expires_at FROM password_resets WHERE token_hash = 'rst-default'`, "password_resets", 3600},
 		{`SELECT created_at, expires_at FROM invites WHERE token = 'inv123'`, "invites", 7 * 24 * 3600},
 	}
@@ -319,11 +319,8 @@ func TestSQLiteStore_Migration000008PreservesExistingDataAndBackfillsTimestamps(
 	}
 	_ = rawDB.Close()
 
-	st, err := store.OpenSQLite(dbPath)
-	if err != nil {
-		t.Fatalf("OpenSQLite on v7 db: %v", err)
-	}
-	t.Cleanup(func() { _ = st.Close() })
+	// 000019 ends every session, so stop before it to see them converted.
+	migrateTo(t, dbPath, 18)
 
 	verifyDB, err := sql.Open("sqlite", dbPath)
 	if err != nil {

@@ -111,13 +111,8 @@ func TestUUIDv7Migration_ConvertsLegacyIDs(t *testing.T) {
 		INSERT INTO setlist_songs (project_id, song_id, position) VALUES ('p1', 'seed-2', 0);
 	`)
 
-	st, err := store.OpenSQLite(path)
-	if err != nil {
-		t.Fatalf("OpenSQLite on v15 database: %v", err)
-	}
-	if err := st.Close(); err != nil {
-		t.Fatal(err)
-	}
+	// 000019 ends every session, so stop before it to see them converted.
+	migrateTo(t, path, 18)
 	db := openRaw(t, path)
 	assertUUIDv7IDs(t, db)
 

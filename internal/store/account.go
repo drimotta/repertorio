@@ -113,8 +113,8 @@ func (s *SQLiteStore) ChangePassword(ctx context.Context, userID, keepSession, c
 		return fmt.Errorf("change password: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM sessions WHERE user_id = ? AND token <> ?
-	`, userID, keepSession); err != nil {
+		DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?
+	`, userID, hashToken(keepSession)); err != nil {
 		return fmt.Errorf("end other sessions: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `

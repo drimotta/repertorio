@@ -104,8 +104,9 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 	return u, nil
 }
 
-// CreateSession creates a new persisted session token for userID, computing
-// expires_at directly from created_at + sessionTTL.
+// CreateSession creates a new session for userID, computing expires_at directly
+// from created_at + sessionTTL. The token is only returned here: the database
+// keeps its hash.
 func (s *SQLiteStore) CreateSession(ctx context.Context, userID string) (string, error) {
 	token, err := auth.NewSessionToken()
 	if err != nil {
@@ -114,9 +115,9 @@ func (s *SQLiteStore) CreateSession(ctx context.Context, userID string) (string,
 	createdAt := time.Now()
 	expiresAt := createdAt.Add(sessionTTL)
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO sessions (token, user_id, created_at, expires_at)
+		INSERT INTO sessions (token_hash, user_id, created_at, expires_at)
 		VALUES (?, ?, ?, ?)
-	`, token, userID, createdAt.Unix(), expiresAt.Unix()); err != nil {
+	`, hashToken(token), userID, createdAt.Unix(), expiresAt.Unix()); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
 	return token, nil
@@ -137,8 +138,8 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 		SELECT u.id, u.email, u.phone, u.name, u.is_admin, u.locale, u.created_at, u.updated_at, s.expires_at
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
-		WHERE s.token = ? AND u.deleted_at IS NULL
-	`, token).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.Locale, &u.CreatedAt, &u.UpdatedAt, &expiresAt)
+		WHERE s.token_hash = ? AND u.deleted_at IS NULL
+	`, hashToken(token)).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.Locale, &u.CreatedAt, &u.UpdatedAt, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return auth.User{}, ErrUnauthorized
 	}
@@ -155,7 +156,7 @@ func (s *SQLiteStore) GetUserBySession(ctx context.Context, token string) (auth.
 
 // DeleteSession invalidates a session token.
 func (s *SQLiteStore) DeleteSession(ctx context.Context, token string) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token = ?`, token); err != nil {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(token)); err != nil {
 		return fmt.Errorf("delete session: %w", err)
 	}
 	return nil
@@ -172,8 +173,8 @@ func (s *SQLiteStore) GetSessionBand(ctx context.Context, token string) (string,
 		SELECT CASE WHEN b.deleted_at IS NULL THEN s.current_band_id ELSE NULL END
 		FROM sessions s
 		LEFT JOIN bands b ON b.id = s.current_band_id
-		WHERE s.token = ?
-	`, token).Scan(&bandID)
+		WHERE s.token_hash = ?
+	`, hashToken(token)).Scan(&bandID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -195,7 +196,7 @@ func (s *SQLiteStore) SetSessionBand(ctx context.Context, token, bandID string) 
 	if strings.TrimSpace(bandID) != "" {
 		arg = strings.TrimSpace(bandID)
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET current_band_id = ? WHERE token = ?`, arg, token); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET current_band_id = ? WHERE token_hash = ?`, arg, hashToken(token)); err != nil {
 		return fmt.Errorf("set session band: %w", err)
 	}
 	return nil
