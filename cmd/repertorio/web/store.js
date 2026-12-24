@@ -9,43 +9,34 @@
 
   const t = global.RepertorioI18n.t;
 
-  const MUSICAL_KEYS = [
-    { value: "C", label: "Dó maior", group: "Maiores" },
-    { value: "C#", label: "Dó# maior", group: "Maiores" },
-    { value: "Db", label: "Ré♭ maior", group: "Maiores" },
-    { value: "D", label: "Ré maior", group: "Maiores" },
-    { value: "D#", label: "Ré# maior", group: "Maiores" },
-    { value: "Eb", label: "Mi♭ maior", group: "Maiores" },
-    { value: "E", label: "Mi maior", group: "Maiores" },
-    { value: "F", label: "Fá maior", group: "Maiores" },
-    { value: "F#", label: "Fá# maior", group: "Maiores" },
-    { value: "Gb", label: "Sol♭ maior", group: "Maiores" },
-    { value: "G", label: "Sol maior", group: "Maiores" },
-    { value: "G#", label: "Sol# maior", group: "Maiores" },
-    { value: "Ab", label: "Lá♭ maior", group: "Maiores" },
-    { value: "A", label: "Lá maior", group: "Maiores" },
-    { value: "A#", label: "Lá# maior", group: "Maiores" },
-    { value: "Bb", label: "Si♭ maior", group: "Maiores" },
-    { value: "B", label: "Si maior", group: "Maiores" },
-
-    { value: "Cm", label: "Dó menor", group: "Menores" },
-    { value: "C#m", label: "Dó# menor", group: "Menores" },
-    { value: "Dbm", label: "Ré♭ menor", group: "Menores" },
-    { value: "Dm", label: "Ré menor", group: "Menores" },
-    { value: "D#m", label: "Ré# menor", group: "Menores" },
-    { value: "Ebm", label: "Mi♭ menor", group: "Menores" },
-    { value: "Em", label: "Mi menor", group: "Menores" },
-    { value: "Fm", label: "Fá menor", group: "Menores" },
-    { value: "F#m", label: "Fá# menor", group: "Menores" },
-    { value: "Gbm", label: "Sol♭ menor", group: "Menores" },
-    { value: "Gm", label: "Sol menor", group: "Menores" },
-    { value: "G#m", label: "Sol# menor", group: "Menores" },
-    { value: "Abm", label: "Lá♭ menor", group: "Menores" },
-    { value: "Am", label: "Lá menor", group: "Menores" },
-    { value: "A#m", label: "Lá# menor", group: "Menores" },
-    { value: "Bbm", label: "Si♭ menor", group: "Menores" },
-    { value: "Bm", label: "Si menor", group: "Menores" }
+  const KEY_SYMBOLS = [
+    "C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#",
+    "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"
   ];
+
+  /**
+   * Builds a key picker entry such as { value: "Dbm", label: "Ré♭ menor" }.
+   * @param {string} symbol Root note, such as "Db".
+   * @param {boolean} isMinor Whether the key is minor.
+   * @returns {{value: string, label: string, group: string}}
+   */
+  function musicalKey(symbol, isMinor) {
+    return {
+      value: symbol + (isMinor ? "m" : ""),
+      // Getters, so the names follow the language switcher without a reload.
+      get label() {
+        const note = t("note." + symbol[0]) + symbol.slice(1).replace("b", "♭");
+        return t(isMinor ? "key.minor" : "key.major", { note: note });
+      },
+      get group() {
+        return t(isMinor ? "key.minors" : "key.majors");
+      }
+    };
+  }
+
+  const MUSICAL_KEYS = [false, true].flatMap(function (isMinor) {
+    return KEY_SYMBOLS.map(function (symbol) { return musicalKey(symbol, isMinor); });
+  });
 
   function foldText(text) {
     return String(text || "")
@@ -192,7 +183,7 @@
           }
         })
         .catch(function (err) {
-          console.error("Erro ao carregar músicas:", err);
+          console.error("Failed to load songs:", err);
         });
     }
 
