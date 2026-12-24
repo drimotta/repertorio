@@ -22,7 +22,8 @@ func pageScripts(t *testing.T) map[string]string {
 	comments := regexp.MustCompile(`(?s)/\*.*?\*/|(?m:^[ \t]*//[^\n]*$)`)
 	out := map[string]string{}
 	for _, file := range files {
-		if name := filepath.Base(file); name != "i18n.js" {
+		// Third-party code is not ours to translate.
+		if name := filepath.Base(file); name != "i18n.js" && !strings.HasPrefix(name, "intl-tel-input") {
 			out[name] = comments.ReplaceAllString(readWebAsset(t, name), "")
 		}
 	}
