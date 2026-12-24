@@ -1604,15 +1604,10 @@ a.link-name:hover {
     flex: 1 1 0;
   }
 
-  /* Songs take two lines, so long names and keys are not cut short: the name
-     above, duration and key below, and the actions beside both. */
+  /* Songs take two lines: the name across the whole row, then duration, key and
+     actions. Nothing lines up in columns, so there is no header to name them. */
   .table-header {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .table-header .table-cell {
-    padding: 4px 14px;
+    display: none;
   }
 
   .table-cell + .table-cell {
@@ -1629,10 +1624,12 @@ a.link-name:hover {
   }
 
   .table-row .cell-name {
-    grid-area: 1 / 1 / 2 / 3;
+    grid-area: 1 / 1 / 2 / 4;
   }
 
   .table-row .cell-name .cell-value {
+    flex: 1;
+    margin-right: 6px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -1657,7 +1654,7 @@ a.link-name:hover {
   }
 
   .row-tools {
-    grid-area: 1 / 3 / 3 / 4;
+    grid-area: 2 / 3 / 3 / 4;
     align-self: center;
   }
 

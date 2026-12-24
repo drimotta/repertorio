@@ -36,6 +36,10 @@ func TestPhoneStyles(t *testing.T) {
 			}
 		}
 	}
+	// Songs are not laid out in columns on phones, so column names would mislead.
+	if !strings.Contains(mobileRules(t, "styles.css"), ".table-header {\n    display: none;") {
+		t.Error("the song list header must be hidden on phones")
+	}
 	// A plain 1fr column grows with a long link name and widens the whole page.
 	if strings.Contains(mobileRules(t, "styles.css"), "columns: 1fr;") {
 		t.Error("one-column grids need minmax(0, 1fr) so that long names cannot widen the page")
