@@ -37,7 +37,7 @@
       .then(function (res) {
         return res.json().then(function (body) {
           if (!res.ok) {
-            throw new Error(body.error || "E-mail ou senha inválidos.");
+            throw new Error(body.error || global.RepertorioI18n.t("auth.invalid_credentials"));
           }
           return body;
         });

@@ -7,6 +7,7 @@
 (function (global, document) {
   "use strict";
 
+  const t = global.RepertorioI18n.t;
   const form = document.getElementById("signup-form");
   if (!form) {
     return;
@@ -74,7 +75,7 @@
     const password = passwordInput.value;
     const passwordConfirm = confirmInput.value;
     if (password !== passwordConfirm) {
-      errorEl.textContent = "Passwords do not match.";
+      errorEl.textContent = t("signup.password_mismatch");
       confirmInput.focus();
       return;
     }
@@ -82,7 +83,7 @@
     const soloArtist = soloToggle ? soloToggle.checked : false;
     const bandName = bandInput ? bandInput.value.trim() : "";
     if (!hasBand && !soloArtist && !bandName) {
-      errorEl.textContent = "Band or group name is required.";
+      errorEl.textContent = t("signup.band_required");
       if (bandInput) {
         bandInput.focus();
       }
@@ -97,7 +98,7 @@
     if (rawPhone) {
       const hasUtilsValid = iti && typeof iti.isValidNumber === "function" ? iti.isValidNumber() : null;
       if (hasUtilsValid === false || !/^\+?[1-9]\d{6,14}$/.test(phoneDigits)) {
-        errorEl.textContent = "Please enter a valid phone number.";
+        errorEl.textContent = t("signup.phone_invalid");
         if (phoneInput) {
           phoneInput.focus();
         }
@@ -124,7 +125,7 @@
       .then(function (res) {
         return res.json().then(function (body) {
           if (!res.ok) {
-            throw new Error(body.error || "Unable to complete sign-up.");
+            throw new Error(body.error || t("signup.failed"));
           }
           return body;
         });
