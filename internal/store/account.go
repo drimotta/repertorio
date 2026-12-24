@@ -87,7 +87,8 @@ func (s *SQLiteStore) checkPassword(ctx context.Context, userID, password string
 
 // ChangePassword replaces the password of a signed-in user after checking the
 // current one. It ends every session of that user except keepSession, the one
-// making the change, and cancels password reset links sent earlier.
+// making the change, and cancels password reset and email confirmation links
+// sent earlier.
 func (s *SQLiteStore) ChangePassword(ctx context.Context, userID, keepSession, current, next string) error {
 	if err := auth.ValidatePassword(next); err != nil {
 		return err
@@ -120,6 +121,9 @@ func (s *SQLiteStore) ChangePassword(ctx context.Context, userID, keepSession, c
 		DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL
 	`, userID); err != nil {
 		return fmt.Errorf("cancel password resets: %w", err)
+	}
+	if err := cancelEmailChanges(ctx, tx, userID); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit change password tx: %w", err)
