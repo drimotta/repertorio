@@ -132,7 +132,7 @@
   "details.bpm_label": "BPM",
   "details.clear_artist": "Limpiar artista",
   "details.cover": "¿Cover?",
-  "details.cover_artist_placeholder": "Artista original (ej: Leandro & Leonardo)",
+  "details.cover_artist_placeholder": "Artista original",
   "details.ideas": "ideas",
   "details.key_placeholder": "Tono (ej: F#m)",
   "details.lyrics": "Letra",
