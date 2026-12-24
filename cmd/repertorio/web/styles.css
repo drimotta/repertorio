@@ -541,11 +541,6 @@ body {
   padding-bottom: 12px;
 }
 
-/* Align header "Nome" cleanly with the row text next to the drag handle */
-.table-header .cell-name {
-  padding-left: 34px;
-}
-
 .cell-duration {
   justify-content: center;
 }
@@ -603,7 +598,7 @@ body {
   transform: rotate(180deg);
 }
 
-/* Zebra-striped, drag-reorderable data rows matching docs/input-with-listing.jpg */
+/* Zebra-striped data rows matching docs/input-with-listing.jpg */
 .table-row {
   position: relative;
   background: var(--surface-card);
@@ -623,62 +618,8 @@ body {
   opacity: 0;
 }
 
-.table-row.is-dragging {
-  opacity: 0.38;
-  background: var(--sky-pale);
-}
-
-/* Vivid sky-blue drop insertion guide above or below a hovered row */
-.table-row.drop-before::before,
-.table-row.drop-after::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--sky-vivid);
-  border-radius: 2px;
-  pointer-events: none;
-  z-index: 5;
-}
-
-.table-row.drop-before::before {
-  top: -2px;
-}
-
-.table-row.drop-after::after {
-  bottom: -2px;
-}
-
 .table-row .cell-name {
-  padding-left: 8px;
-  gap: 6px;
   font-weight: 400;
-}
-
-/* Subtle 6-dot drag handle on the far left of each row */
-.drag-handle {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 28px;
-  color: var(--ink-muted);
-  opacity: 0.34;
-  cursor: grab;
-  border-radius: 4px;
-  transition: opacity var(--transition-fast), color var(--transition-fast);
-}
-
-.table-row:hover .drag-handle {
-  opacity: 0.85;
-  color: var(--sky-vivid);
-}
-
-.drag-handle:active,
-.table-row.is-dragging .drag-handle {
-  cursor: grabbing;
 }
 
 .table-row .cell-duration {
@@ -1435,10 +1376,6 @@ a.link-name:hover {
   font-size: 0.95rem;
 }
 
-.drag-handle .icon {
-  font-size: 0.9rem;
-}
-
 .gdrive-button .icon {
   font-size: 1.05rem;
 }
@@ -1661,6 +1598,7 @@ a.link-name:hover {
 
   .table-row .cell-name {
     grid-area: 1 / 1 / 2 / 4;
+    padding-left: 18px;
   }
 
   .table-row .cell-name .cell-value {
@@ -1673,8 +1611,8 @@ a.link-name:hover {
   .table-row .cell-duration {
     grid-area: 2 / 1 / 3 / 2;
     justify-content: flex-start;
-    min-width: 116px;
-    padding-left: 50px;
+    min-width: 84px;
+    padding-left: 18px;
   }
 
   /* Lets the key and the actions be placed on the row's own grid. */
@@ -1817,15 +1755,6 @@ a.link-name:hover {
   .details-input,
   .details-textarea {
     font-size: 16px;
-  }
-
-  /* A finger on the handle drags the song instead of scrolling the page. */
-  .drag-handle {
-    width: 44px;
-    height: 44px;
-    margin: -6px 0;
-    opacity: 0.7;
-    touch-action: none;
   }
 
   .table-row .cell-value {

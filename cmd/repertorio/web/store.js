@@ -1,8 +1,8 @@
 /**
  * RepertorioStore (Go + SQLite API adapter).
  *
- * Keeps the exact interface expected by app.js while persisting all CRUD,
- * reordering, and undo-restore actions to the Go backend (/api/songs).
+ * Keeps the exact interface expected by app.js while persisting all CRUD
+ * and undo-restore actions to the Go backend (/api/songs).
  */
 (function (global) {
   "use strict";
@@ -163,7 +163,7 @@
 
   function createStore() {
     let songs = [];
-    let sortField = "custom";
+    let sortField = "name";
     let sortDirection = "asc";
 
     function loadFromAPI() {
@@ -191,9 +191,6 @@
     loadFromAPI();
 
     function list() {
-      if (sortField === "custom") {
-        return songs.slice();
-      }
       const dir = sortDirection === "asc" ? 1 : -1;
       return songs.slice().sort(function (a, b) {
         if (sortField === "duration") {
@@ -311,34 +308,6 @@
       return { ok: true, song: song };
     }
 
-    function reorder(draggedId, targetId, position) {
-      if (!draggedId || !targetId || draggedId === targetId) return false;
-      if (sortField !== "custom") {
-        songs = list();
-        sortField = "custom";
-      }
-      const fromIndex = songs.findIndex(function (item) { return item.id === draggedId; });
-      if (fromIndex === -1) return false;
-      const moved = songs.splice(fromIndex, 1)[0];
-      const targetIndex = songs.findIndex(function (item) { return item.id === targetId; });
-      if (targetIndex === -1) {
-        songs.splice(fromIndex, 0, moved);
-        return false;
-      }
-      songs.splice(position === "after" ? targetIndex + 1 : targetIndex, 0, moved);
-
-      const orderedIds = songs.map(function (item) { return item.id; });
-      fetch("/api/songs/reorder", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderedIds: orderedIds })
-      }).catch(function () {
-        loadFromAPI();
-      });
-
-      return true;
-    }
-
     function remove(id) {
       const index = songs.findIndex(function (item) { return item.id === id; });
       if (index === -1) return null;
@@ -377,10 +346,7 @@
       return getSort();
     }
 
-    /**
-     * Shows the songs by field ("custom" is the saved manual order), in the
-     * given direction ("asc" or "desc").
-     */
+    /** Sorts the songs by field in the given direction ("asc" or "desc"). */
     function setSort(field, direction) {
       sortField = field;
       sortDirection = direction;
@@ -405,7 +371,6 @@
       list: list,
       add: add,
       updateField: updateField,
-      reorder: reorder,
       remove: remove,
       restore: restore,
       toggleSort: toggleSort,

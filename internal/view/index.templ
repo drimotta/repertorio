@@ -5,8 +5,8 @@ package view
 import "software.drimotta.dev/repertorio/internal/i18n"
 
 // IndexPage renders the main Repertório sheet localized for locale, containing
-// the live header summary, the two-state pill song composer, the sortable and
-// reorderable listing, and the floating key picker and undo toast overlays.
+// the live header summary, the two-state pill song composer, the sortable
+// listing, and the floating key picker and undo toast overlays.
 templ IndexPage(locale string) {
 	@AppShell(locale, i18n.T(locale, "app.title"), pageIndex, "app.title", "/store.js", "/app.js") {
 		<main class="page">
@@ -29,7 +29,6 @@ templ IndexPage(locale string) {
 // table header and its sort buttons. Each value is a field and a direction.
 templ sortMenu(locale string) {
 	<select id="sort-menu" class="sort-menu" aria-label={ i18n.T(locale, "sort.label") } data-i18n-label="sort.label">
-		@sortOption(locale, "custom:asc", "sort.custom")
 		@sortOption(locale, "name:asc", "sort.name_asc")
 		@sortOption(locale, "name:desc", "sort.name_desc")
 		@sortOption(locale, "duration:asc", "sort.duration_asc")
@@ -138,7 +137,7 @@ templ composerSection(locale string) {
 	</section>
 }
 
-// listingSection renders the sortable and drag-reorderable repertoire table
+// listingSection renders the sortable repertoire table
 // along with its trailing column guides and footer controls.
 templ listingSection(locale string) {
 	<section class="listing-section" aria-label={ i18n.T(locale, "table.section_aria") }>

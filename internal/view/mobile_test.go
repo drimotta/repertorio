@@ -25,7 +25,7 @@ func TestPhoneStyles(t *testing.T) {
 	t.Parallel()
 	for name, wants := range map[string][]string{
 		// Safari zooms into any focused field whose text is under 16px.
-		"styles.css": {"font-size: 16px", "touch-action: none", ".details-row--meta"},
+		"styles.css": {"font-size: 16px", ".details-row--meta"},
 		"shell.css":  {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
 		"admin.css":  {"font-size: 16px", ".member-row"},
 	} {
@@ -50,15 +50,19 @@ func TestPhoneStyles(t *testing.T) {
 	}
 }
 
-// TestTouchReordering checks that songs can be dragged without a mouse, which
-// HTML drag and drop does not support reliably.
-func TestTouchReordering(t *testing.T) {
+// TestSongListHasNoManualOrder checks that songs are only sorted: the order in
+// which a band plays them belongs to its setlists.
+func TestSongListHasNoManualOrder(t *testing.T) {
 	t.Parallel()
-	script := readWebAsset(t, "app.js")
-	for _, want := range []string{`"pointerdown"`, `"pointermove"`, `"pointerup"`, `"pointercancel"`} {
-		if !strings.Contains(script, want) {
-			t.Errorf("app.js does not handle %s", want)
+	for _, name := range []string{"app.js", "store.js", "styles.css", "i18n.js"} {
+		for _, gone := range []string{"drag", "reorder", "sort.custom", `"custom"`} {
+			if strings.Contains(strings.ToLower(readWebAsset(t, name)), gone) {
+				t.Errorf("%s still mentions %q", name, gone)
+			}
 		}
+	}
+	if !strings.Contains(readWebAsset(t, "store.js"), `let sortField = "name";`) {
+		t.Error("songs do not start sorted by name")
 	}
 }
 

@@ -85,7 +85,9 @@
       : describe(songs.length, clock(songs.reduce(function (sum, s) { return sum + seconds(s); }, 0)));
 
     const used = new Set(songs.map(function (s) { return s.id; }));
-    const free = repertoire.filter(function (s) { return !used.has(s.id); });
+    const free = repertoire
+      .filter(function (s) { return !used.has(s.id); })
+      .sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }); });
     const select = $("setlist-add");
     select.replaceChildren(new Option(t("project.setlist_choose"), ""));
     free.forEach(function (s) { select.append(new Option(s.name, s.id)); });

@@ -2,8 +2,8 @@
  * Repertório UI controller.
  *
  * Connects the two-state pill composer (docs/input-state.jpg), searchable
- * major/minor key combobox, live MM:SS duration mask, sortable and
- * drag-reorderable listing (docs/input-with-listing.jpg), inline editing,
+ * major/minor key combobox, live MM:SS duration mask, sortable
+ * listing (docs/input-with-listing.jpg), inline editing,
  * and undoable deletion to RepertorioStore.
  */
 (function (global, document) {
@@ -37,9 +37,6 @@
 
   let lastDeleted = null;
   let toastTimer = null;
-  let draggedSongId = null;
-  let activeDropRow = null;
-  let activeDropPosition = null;
 
   /* ========================================================================
      MM:SS Duration Input Mask Helper
@@ -530,12 +527,6 @@
       return;
     }
 
-    // Temporarily disable row drag while editing text so selecting characters
-    // inside the input never accidentally initiates a row drag.
-    if (row) {
-      row.draggable = false;
-    }
-
     const input = document.createElement("input");
     input.type = "text";
     input.className = "inline-editor";
@@ -667,153 +658,6 @@
   }
 
   /* ========================================================================
-     Drag-and-Drop Reordering
-     ======================================================================== */
-
-  /**
-   * Clears visual drop insertion indicators from all rows.
-   */
-  function clearDropIndicators() {
-    if (activeDropRow) {
-      activeDropRow.classList.remove("drop-before", "drop-after");
-      activeDropRow = null;
-      activeDropPosition = null;
-    }
-  }
-
-  /**
-   * Marks the side of row where the dragged song would land.
-   *
-   * @param {HTMLElement} row - Row under the pointer.
-   * @param {number} clientY - Vertical position of the pointer.
-   */
-  function markDropTarget(row, clientY) {
-    const rect = row.getBoundingClientRect();
-    const position = clientY < rect.top + rect.height / 2 ? "before" : "after";
-    if (activeDropRow === row && activeDropPosition === position) return;
-    clearDropIndicators();
-    activeDropRow = row;
-    activeDropPosition = position;
-    row.classList.add(position === "before" ? "drop-before" : "drop-after");
-  }
-
-  /** Moves the dragged song to the marked place, if there is one. */
-  function dropDraggedSong() {
-    const targetId = activeDropRow && activeDropRow.dataset.songId;
-    const position = activeDropPosition;
-    clearDropIndicators();
-    if (draggedSongId && targetId && draggedSongId !== targetId &&
-        store.reorder(draggedSongId, targetId, position)) {
-      render();
-    }
-  }
-
-  /**
-   * Lets a finger or pen reorder songs by the handle. Touch screens do not
-   * support HTML5 drag and drop reliably, and there it would need a long press.
-   *
-   * @param {HTMLElement} row - Row to move.
-   * @param {HTMLElement} handle - Its drag handle.
-   */
-  function attachTouchDrag(row, handle) {
-    const EDGE = 90; // Distance from the top or bottom that scrolls the page.
-    const STEP = 9; // Pixels scrolled per frame.
-    let pointerY = 0;
-    let frame = 0;
-
-    // Runs every frame because the rows move under a finger that stays still
-    // while the page scrolls.
-    function track() {
-      if (!row.isConnected) {
-        // The list was rebuilt meanwhile, so this row can no longer be dropped.
-        finish(false);
-        return;
-      }
-      if (pointerY < EDGE) global.scrollBy(0, -STEP);
-      else if (pointerY > global.innerHeight - EDGE) global.scrollBy(0, STEP);
-
-      // The middle of the list, so that sliding sideways changes nothing.
-      const list = elements.songList.getBoundingClientRect();
-      const under = document.elementFromPoint(list.left + list.width / 2, pointerY);
-      const target = under && under.closest(".table-row");
-      if (target && target !== row) markDropTarget(target, pointerY);
-      else clearDropIndicators();
-      frame = global.requestAnimationFrame(track);
-    }
-
-    function finish(drop) {
-      if (!frame) return;
-      global.cancelAnimationFrame(frame);
-      frame = 0;
-      row.classList.remove("is-dragging");
-      if (drop) dropDraggedSong();
-      else clearDropIndicators();
-      draggedSongId = null;
-    }
-
-    handle.addEventListener("pointerdown", function (event) {
-      // The mouse keeps using HTML5 drag and drop, from anywhere in the row.
-      if (event.pointerType === "mouse" || draggedSongId) return;
-      event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
-      draggedSongId = row.dataset.songId;
-      row.classList.add("is-dragging");
-      pointerY = event.clientY;
-      frame = global.requestAnimationFrame(track);
-    });
-    handle.addEventListener("pointermove", function (event) { pointerY = event.clientY; });
-    handle.addEventListener("pointerup", function () { finish(true); });
-    handle.addEventListener("pointercancel", function () { finish(false); });
-  }
-
-  /**
-   * Attaches HTML5 drag-and-drop handlers to a table row so repertoire items
-   * can be freely reordered with a clear sky-blue drop line indicator.
-   *
-   * @param {HTMLElement} row - Rendered .table-row element.
-   */
-  function attachRowDragHandlers(row) {
-    row.draggable = true;
-
-    row.addEventListener("dragstart", function (event) {
-      // A long press can start this drag on top of one already led by a finger.
-      if (draggedSongId || row.querySelector(".inline-editor")) {
-        event.preventDefault();
-        return;
-      }
-      draggedSongId = row.dataset.songId;
-      row.classList.add("is-dragging");
-      if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", draggedSongId);
-      }
-    });
-
-    row.addEventListener("dragover", function (event) {
-      if (!draggedSongId || row.dataset.songId === draggedSongId) {
-        return;
-      }
-      event.preventDefault();
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-
-      markDropTarget(row, event.clientY);
-    });
-
-    row.addEventListener("drop", function (event) {
-      event.preventDefault();
-      dropDraggedSong();
-    });
-
-    row.addEventListener("dragend", function () {
-      draggedSongId = null;
-      row.classList.remove("is-dragging");
-      clearDropIndicators();
-    });
-  }
-
-  /* ========================================================================
      Undo Toast & Deletion
      ======================================================================== */
 
@@ -870,12 +714,10 @@
   /**
    * Synchronizes the sort menu and the header indicators (aria-sort) with
    * store.getSort().
-   * Clears all indicators when the user switches to manual drag order.
    */
   function renderSortHeaders() {
     const sort = store.getSort();
-    // The manual order has a single direction, whatever the last sort used.
-    elements.sortMenu.value = sort.field === "custom" ? "custom:asc" : sort.field + ":" + sort.direction;
+    elements.sortMenu.value = sort.field + ":" + sort.direction;
     elements.sortButtons.forEach(function (button) {
       const cell = button.closest(".table-cell");
       if (!cell) return;
@@ -930,20 +772,11 @@
       row.className = "table-row";
       row.setAttribute("role", "row");
       row.dataset.songId = song.id;
-      attachRowDragHandlers(row);
 
       const nameCell = document.createElement("div");
       nameCell.className = "table-cell cell-name";
       nameCell.setAttribute("role", "gridcell");
 
-      const handle = document.createElement("span");
-      handle.className = "drag-handle";
-      handle.title = t("list.drag");
-      handle.setAttribute("aria-hidden", "true");
-      handle.appendChild(global.RepertorioShell.icon("fa-solid fa-grip-vertical"));
-      attachTouchDrag(row, handle);
-
-      nameCell.appendChild(handle);
       nameCell.appendChild(createEditableValue(song, "name"));
 
       const durationCell = document.createElement("div");
@@ -1128,10 +961,6 @@
 
   // Delegate inline editing and row deletion inside the listing.
   elements.songList.addEventListener("click", function (event) {
-    if (event.target.closest(".drag-handle")) {
-      return;
-    }
-
     // The details link sits inside the key cell: let the browser follow it
     // without the whole-cell fallback below opening the key dropdown.
     if (event.target.closest(".details-link")) {
