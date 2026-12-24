@@ -190,7 +190,7 @@
   "details.bpm_label": "BPM",
   "details.clear_artist": "Limpar artista",
   "details.cover": "Cover?",
-  "details.cover_artist_placeholder": "Artista original (ex: Leandro & Leonardo)",
+  "details.cover_artist_placeholder": "Artista original",
   "details.file": "arquivo",
   "details.ideas": "ideias",
   "details.key_placeholder": "Tom (ex: F#m)",
