@@ -28,6 +28,9 @@ RestartSec=5
 
 # Isolation and hardening
 NoNewPrivileges=true
+# New files, such as the database, are private to the service. The socket sets
+# its own permissions so the reverse proxy can reach it.
+UMask=0077
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
