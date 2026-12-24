@@ -169,7 +169,7 @@ func TestServer_ExistingUserJoinsThroughInvite(t *testing.T) {
 
 	// Visitors get the registration form plus a way to sign in and come back.
 	anon := f.do("GET", "/signup/"+inv.Token, "", nil).Body.String()
-	for _, want := range []string{`id="signup-form"`, `id="signup-stage-name"`, `href="/login?next=/signup/` + inv.Token} {
+	for _, want := range []string{`id="signup-form"`, `id="signup-stage-name"`, `href="/login/signup/` + inv.Token} {
 		if !strings.Contains(anon, want) {
 			t.Errorf("anonymous invite page missing %q", want)
 		}

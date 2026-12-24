@@ -99,7 +99,7 @@ func TestSQLiteStore_RejoiningCreatesNewMembership(t *testing.T) {
 		t.Fatalf("role change created a record: %d, want %d", got, ended+1)
 	}
 
-	if _, err := raw.Exec(`INSERT INTO band_members (user_id, band_id) VALUES (?, ?)`, loki.ID, band.ID); err == nil {
+	if _, err := raw.Exec(`INSERT INTO band_members (id, user_id, band_id) VALUES ('m1', ?, ?)`, loki.ID, band.ID); err == nil {
 		t.Fatal("a second active membership must violate the unique index")
 	}
 	if err := st.AdminRestoreBandMember(ctx, band.ID, loki.ID); !errors.Is(err, store.ErrConflict) {

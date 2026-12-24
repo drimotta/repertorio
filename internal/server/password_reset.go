@@ -183,7 +183,7 @@ func (s *Server) buildResetLink(r *http.Request, token string) string {
 		}
 		base = scheme + "://" + host
 	}
-	return base + "/reset-password?token=" + url.QueryEscape(token)
+	return base + "/reset-password/" + url.PathEscape(token)
 }
 
 // clientIP extracts the caller IP for rate limiting, preferring the first

@@ -1136,7 +1136,8 @@ body {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  min-width: 190px;
+  width: 270px;
+  max-width: calc(100vw - 48px);
   padding: 6px;
   background: var(--surface-card);
   border: 1.5px solid var(--line-grid);
@@ -1169,6 +1170,68 @@ body {
   background: var(--sky-pale);
 }
 
+.gdrive-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gdrive-item[hidden],
+.gdrive-account[hidden] {
+  display: none;
+}
+
+.gdrive-item,
+.gdrive-item:visited {
+  text-decoration: none;
+}
+
+.gdrive-note {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.gdrive-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1.5px solid var(--line-grid);
+}
+
+.gdrive-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* Low-key action inside panes and menus, where a full button would shout. */
+.text-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+}
+
 .details-body {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -1193,7 +1256,7 @@ body {
   border-bottom: 1.5px solid var(--line-grid);
 }
 
-.details-subpane--attachments {
+.details-subpane--links {
   min-height: 150px;
 }
 
@@ -1221,22 +1284,59 @@ body {
   outline: none;
 }
 
-.attachments-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.links-header {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.attachments-empty {
+.upload-status {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.upload-status:empty {
+  display: none;
+}
+
+.upload-status.is-error {
+  color: #B3261E;
+}
+
+.links-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.links-empty {
+  margin: 0;
   font-size: 0.85rem;
   font-style: italic;
   color: var(--ink-muted);
 }
 
-.attachment-item {
+.links-group-title {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.links-group-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.link-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1245,16 +1345,7 @@ body {
   border-radius: 8px;
 }
 
-.attachment-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--sky-pale);
-  color: var(--ink-primary);
-}
-
-.attachment-link {
+.link-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -1265,7 +1356,7 @@ body {
   font-size: 0.88rem;
 }
 
-.attachment-link:hover {
+a.link-name:hover {
   color: var(--sky-vivid);
 }
 
@@ -1275,6 +1366,12 @@ body {
   .details-row--links,
   .details-body {
     grid-template-columns: 1fr;
+  }
+
+  /* The button sits at the left edge here, so the menu opens to the right. */
+  .gdrive-dropdown {
+    left: 0;
+    right: auto;
   }
 
   .details-cell + .details-cell,

@@ -2,23 +2,28 @@
 
 package view
 
-import "software.drimotta.dev/repertorio/internal/i18n"
+import (
+	"software.drimotta.dev/repertorio/internal/i18n"
+	"software.drimotta.dev/repertorio/internal/link"
+)
 
 // DetailsPage renders the song details editor localized for locale and modeled
 // after docs/details.jpg and docs/google-drive-dropdown.jpg, including cover
-// attribution, musical metadata, streaming/Drive links, lyrics, notes, and
-// attachments.
-templ DetailsPage(locale string) {
-	@AppShell(locale, i18n.T(locale, "details.page_title"), pageDetails, "details.title", "/store.js", "/details.js") {
+// attribution, musical metadata, streaming link, lyrics, notes, and the song's
+// links with their Google Drive upload menu. The page's scripts read songID from
+// the form's data-song-id attribute.
+templ DetailsPage(locale, songID string) {
+	@AppShell(locale, i18n.T(locale, "details.page_title"), pageDetails, "details.title", "/store.js", "/ui.js", "/links.js", "/drive.js", "/details.js") {
 		<main class="page details-page">
 			@detailsHeader(locale)
-			<form id="details-form" class="details-card" novalidate>
+			<form id="details-form" class="details-card" data-song-id={ songID } novalidate>
 				@detailsTopRow(locale)
 				@detailsMetaRow(locale)
 				@detailsLinksRow(locale)
 				@detailsBody(locale)
 			</form>
 		</main>
+		@linkModal(locale)
 	}
 }
 
@@ -139,7 +144,7 @@ templ detailsMetaRow(locale string) {
 }
 
 // detailsLinksRow renders Row 3 of the details card: streaming URL input with
-// quick-open link and the Google Drive attachment category menu.
+// quick-open link and the Google Drive menu.
 templ detailsLinksRow(locale string) {
 	<div class="details-row details-row--links">
 		<div class="details-cell details-cell--streaming">
@@ -156,33 +161,72 @@ templ detailsLinksRow(locale string) {
 			</a>
 		</div>
 		<div class="details-cell details-cell--gdrive">
-			<div class="gdrive-menu-wrap">
-				<button type="button" id="gdrive-btn" class="gdrive-button" aria-haspopup="menu" aria-expanded="false">
-					@IconGoogleDrive()
-					<span>GDRIVE</span>
-				</button>
-				<div id="gdrive-dropdown" class="gdrive-dropdown" role="menu" hidden>
-					@gdriveMenuItem(locale, "tab/partitura", "details.tab_sheet")
-					@gdriveMenuItem(locale, "gravação", "details.recording")
-					@gdriveMenuItem(locale, "ideias", "details.ideas")
-				</div>
-			</div>
+			@driveMenu(locale)
 		</div>
 	</div>
 }
 
-// gdriveMenuItem renders a single category choice inside the Google Drive
-// attachment menu. data-category keeps the canonical Portuguese identifier
-// expected by the API while the visible label is translated via go-i18n/v2.
-templ gdriveMenuItem(locale, category, i18nKey string) {
-	<button type="button" class="gdrive-item" role="menuitem" data-category={ category }>
-		@IconArrowUp()
-		<span data-i18n={ i18nKey }>{ i18n.T(locale, i18nKey) }</span>
-	</button>
+// driveMenu renders the Google Drive button and everything its menu can show.
+// All parts start hidden: drive.js reveals the ones matching the connection.
+templ driveMenu(locale string) {
+	<div class="gdrive-menu-wrap">
+		<button type="button" id="gdrive-btn" class="gdrive-button" aria-controls="gdrive-dropdown" aria-expanded="false">
+			@IconGoogleDrive()
+			<span>GDRIVE</span>
+		</button>
+		<div id="gdrive-dropdown" class="gdrive-dropdown" hidden>
+			<p id="drive-message" class="gdrive-note" hidden></p>
+			<a id="drive-connect" class="gdrive-item" href="/api/google-drive/connect" hidden>
+				@IconGoogleDrive()
+				<span id="drive-connect-label"></span>
+			</a>
+			<div id="drive-upload" hidden>
+				for _, category := range link.Categories {
+					<button type="button" class="gdrive-item" data-category={ string(category) }>
+						@IconArrowUp()
+						<span data-i18n={ categoryKey(category) }>{ i18n.T(locale, categoryKey(category)) }</span>
+					</button>
+				}
+				<p class="gdrive-note" data-i18n="drive.share_notice">{ i18n.T(locale, "drive.share_notice") }</p>
+			</div>
+			<div id="drive-account" class="gdrive-account" hidden>
+				<span id="drive-email" class="gdrive-email"></span>
+				<button type="button" id="drive-disconnect" class="text-button" data-i18n="drive.disconnect">{ i18n.T(locale, "drive.disconnect") }</button>
+			</div>
+		</div>
+		<input type="file" id="drive-file" hidden/>
+	</div>
+}
+
+// categoryKey returns the translation key naming a link category.
+func categoryKey(category link.Category) string {
+	return "link.category_" + string(category)
+}
+
+// linkModal renders the dialog that attaches a pasted URL to the song.
+templ linkModal(locale string) {
+	@bandModal(locale, "modal-link", "link.add", "link.save", "btn-primary") {
+		<div class="field">
+			<label for="link-url" class="field-label" data-i18n="link.url">{ i18n.T(locale, "link.url") }</label>
+			<input id="link-url" type="url" class="field-input" maxlength="2048" placeholder="https://" autocomplete="off"/>
+		</div>
+		<div class="field">
+			<label for="link-name" class="field-label" data-i18n="link.name">{ i18n.T(locale, "link.name") }</label>
+			<input id="link-name" type="text" class="field-input" maxlength="255" autocomplete="off"/>
+		</div>
+		<div class="field">
+			<label for="link-category" class="field-label" data-i18n="link.category">{ i18n.T(locale, "link.category") }</label>
+			<select id="link-category" class="field-input">
+				for _, category := range link.Categories {
+					<option value={ string(category) } data-i18n={ categoryKey(category) }>{ i18n.T(locale, categoryKey(category)) }</option>
+				}
+			</select>
+		</div>
+	}
 }
 
 // detailsBody renders Row 4 of the details card: the lyrics textarea on the
-// left and the stacked notes and attachments panes on the right.
+// left and the stacked notes and links panes on the right.
 templ detailsBody(locale string) {
 	<div class="details-body">
 		<div class="details-pane details-pane--lyrics">
@@ -202,9 +246,16 @@ templ detailsBody(locale string) {
 					placeholder={ i18n.T(locale, "details.notes_placeholder") }
 				></textarea>
 			</div>
-			<div class="details-subpane details-subpane--attachments">
-				<h2 class="details-label" data-i18n="details.attachments">{ i18n.T(locale, "details.attachments") }</h2>
-				<ul id="attachments-list" class="attachments-list"></ul>
+			<div class="details-subpane details-subpane--links">
+				<div class="links-header">
+					<h2 class="details-label" data-i18n="details.attachments">{ i18n.T(locale, "details.attachments") }</h2>
+					<button type="button" id="add-link-btn" class="text-button">
+						@IconPlus()
+						<span data-i18n="link.add">{ i18n.T(locale, "link.add") }</span>
+					</button>
+				</div>
+				<p id="upload-status" class="upload-status" role="status"></p>
+				<div id="links-list" class="links-list"></div>
 			</div>
 		</div>
 	</div>

@@ -17,7 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	"software.drimotta.dev/repertorio/internal/gdrive"
 	"software.drimotta.dev/repertorio/internal/mailer"
+	"software.drimotta.dev/repertorio/internal/sealed"
 	"software.drimotta.dev/repertorio/internal/server"
 	"software.drimotta.dev/repertorio/internal/store"
 )
@@ -68,6 +70,19 @@ func main() {
 	if smtpCfg != nil {
 		appSrv.WithMailer(mailer.NewSMTP(*smtpCfg))
 		log.Printf("SMTP relay enabled: %s:%s (from: %s)", smtpCfg.Host, smtpCfg.Port, smtpCfg.From)
+	}
+
+	driveCfg, err := gdrive.LoadConfig(os.Getenv)
+	if err != nil {
+		log.Fatalf("load Google Drive configuration: %v", err)
+	}
+	if driveCfg != nil {
+		box, err := sealed.NewBox(driveCfg.TokenKey)
+		if err != nil {
+			log.Fatalf("load Google Drive token key: %v", err)
+		}
+		appSrv.WithGoogleDrive(gdrive.New(*driveCfg), box, driveCfg.MaxUploadBytes)
+		log.Printf("Google Drive uploads enabled (redirect URI: %s)", driveCfg.RedirectURL)
 	}
 
 	srv := &http.Server{

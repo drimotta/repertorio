@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -47,6 +48,9 @@ type Server struct {
 	bandRepo      BandRepository
 	projectRepo   ProjectRepository
 	resetRepo     PasswordResetRepository
+	linkRepo      LinkRepository
+	connRepo      GoogleConnectionRepository
+	drive         *driveIntegration
 	mailer        mailer.Sender
 	baseURL       string
 	resetLimiter  *resetRateLimiter
@@ -84,6 +88,12 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
+	}
+	if lr, ok := repo.(LinkRepository); ok {
+		s.linkRepo = lr
+	}
+	if cr, ok := repo.(GoogleConnectionRepository); ok {
+		s.connRepo = cr
 	}
 	return s
 }
@@ -138,19 +148,24 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/songs/{id}", s.requireSongAccess(s.handleDeleteSong))
 
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
-	mux.HandleFunc("GET /details", s.handleDetailsPage)
+	mux.HandleFunc("GET /details/{id}", s.handleDetailsPage)
+	mux.HandleFunc("GET /details", handleLegacyDetails)
 	mux.HandleFunc("GET /band", s.handleBandPage)
 	mux.HandleFunc("GET /projects", s.handleProjectsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
+	mux.HandleFunc("GET /login/signup/{token}", s.handleInviteLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
-	mux.HandleFunc("GET /reset-password", s.handleResetPasswordPage)
+	mux.HandleFunc("GET /reset-password/{token}", s.handleResetPasswordPage)
+	mux.HandleFunc("GET /reset-password", handleLegacyResetPassword)
 	// Prevent http.FileServer from implicitly redirecting /index.html to /
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
 	s.registerBandRoutes(mux)
 	s.registerProjectRoutes(mux)
+	s.registerLinkRoutes(mux)
+	s.registerDriveRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
@@ -189,7 +204,18 @@ func (s *Server) handleIndexPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r)))
+	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r), r.PathValue("id")))
+}
+
+// handleLegacyDetails keeps links shared while songs were addressed as
+// /details?id=... working.
+func handleLegacyDetails(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Redirect(w, r, "/", http.StatusMovedPermanently)
+		return
+	}
+	http.Redirect(w, r, "/details/"+url.PathEscape(id), http.StatusMovedPermanently)
 }
 
 func (s *Server) handleBandPage(w http.ResponseWriter, r *http.Request) {
@@ -201,7 +227,15 @@ func (s *Server) handleProjectsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
-	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
+	s.renderPage(w, r, view.LoginPage(s.requestLocale(r), "/"))
+}
+
+// handleInviteLoginPage signs in someone who came from an invite and sends them
+// back to it. Building the destination here means a crafted sign-in link can
+// only ever lead to a page of this site.
+func (s *Server) handleInviteLoginPage(w http.ResponseWriter, r *http.Request) {
+	next := "/signup/" + url.PathEscape(r.PathValue("token"))
+	s.renderPage(w, r, view.LoginPage(s.requestLocale(r), next))
 }
 
 func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request) {
@@ -209,7 +243,7 @@ func (s *Server) handleForgotPasswordPage(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request) {
-	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	token := strings.TrimSpace(r.PathValue("token"))
 	valid := false
 	if token != "" && s.resetRepo != nil {
 		if _, err := s.resetRepo.ValidatePasswordResetToken(r.Context(), token); err == nil {
@@ -217,6 +251,17 @@ func (s *Server) handleResetPasswordPage(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	s.renderPage(w, r, view.ResetPasswordPage(s.requestLocale(r), token, valid))
+}
+
+// handleLegacyResetPassword keeps emails sent with /reset-password?token=...
+// working.
+func handleLegacyResetPassword(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		http.Redirect(w, r, "/forgot-password", http.StatusMovedPermanently)
+		return
+	}
+	http.Redirect(w, r, "/reset-password/"+url.PathEscape(token), http.StatusMovedPermanently)
 }
 
 func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {

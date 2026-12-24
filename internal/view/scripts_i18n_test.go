@@ -42,8 +42,6 @@ func TestPageScriptsHaveNoHardcodedText(t *testing.T) {
 		"key name":         `(?:label|group): "\pL`,
 		"accented text":    `["'][^"'\n]*[À-ÖØ-öø-ÿ][^"'\n]*["']`,
 	}
-	// The API stores this attachment category in Portuguese.
-	allowed := map[string]bool{`"gravação"`: true}
 	// Technical defaults that are never displayed.
 	technical := regexp.MustCompile(`\|\| "(?:all|after|asc|desc|name|rgb[^"]*)"`)
 	for name, script := range pageScripts(t) {
@@ -53,7 +51,7 @@ func TestPageScriptsHaveNoHardcodedText(t *testing.T) {
 		}
 		for kind, pattern := range patterns {
 			for _, match := range regexp.MustCompile(pattern).FindAllString(script, -1) {
-				if !allowed[match] && !technical.MatchString(match) {
+				if !technical.MatchString(match) {
 					t.Errorf("%s contains %s: %s", name, kind, match)
 				}
 			}
@@ -72,7 +70,7 @@ func TestPageScriptKeysAreInBothCatalogs(t *testing.T) {
 	for _, note := range []string{"C", "D", "E", "F", "G", "A", "B"} {
 		keys["note."+note] = "store.js" // Built from the key's first letter.
 	}
-	used := regexp.MustCompile(`"((?:admin|app|auth|band|composer|details|key|list|login|nav|project|recovery|signup|song)\.[a-z_]*[a-z])"`)
+	used := regexp.MustCompile(`"((?:admin|app|auth|band|composer|details|drive|key|link|list|login|nav|project|recovery|signup|song)\.[a-z_]*[a-z])"`)
 	for name, script := range pageScripts(t) {
 		for _, match := range used.FindAllStringSubmatch(script, -1) {
 			keys[match[1]] = name
@@ -103,9 +101,21 @@ func TestSongPagesRerenderOnLanguageChange(t *testing.T) {
 	t.Parallel()
 
 	scripts := pageScripts(t)
-	for _, name := range []string{"app.js", "details.js"} {
+	for _, name := range []string{"app.js", "details.js", "links.js", "drive.js"} {
 		if !strings.Contains(scripts[name], `addEventListener("repertorio:lang"`) {
 			t.Errorf("%s does not react to repertorio:lang", name)
+		}
+	}
+}
+
+// TestPageScriptsAddressPagesByPath guards against pages or API routes that take
+// their parameters from the query string instead of the path.
+func TestPageScriptsAddressPagesByPath(t *testing.T) {
+	t.Parallel()
+	query := regexp.MustCompile(`URLSearchParams|location\.search|["']/[^"'\s]*\?[a-zA-Z]+=`)
+	for name, script := range pageScripts(t) {
+		for _, match := range query.FindAllString(script, -1) {
+			t.Errorf("%s uses a query parameter: %s", name, match)
 		}
 	}
 }

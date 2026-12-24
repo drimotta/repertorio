@@ -21,7 +21,7 @@ func TestAppShellPages(t *testing.T) {
 		active string
 	}{
 		"index":    {view.IndexPage("en"), `href="/" class="nav-item is-active" aria-current="page"`},
-		"details":  {view.DetailsPage("en"), `href="/" class="nav-item is-active"`},
+		"details":  {view.DetailsPage("en", "abc-1"), `href="/" class="nav-item is-active"`},
 		"band":     {view.BandPage("en"), `href="/band" class="nav-item is-active" aria-current="page"`},
 		"projects": {view.ProjectsPage("en"), `href="/projects" class="nav-item is-active" aria-current="page"`},
 	} {
@@ -59,7 +59,7 @@ func TestAppShellPages(t *testing.T) {
 // TestSignedOutPagesHaveNoShell keeps navigation off pages without a session.
 func TestSignedOutPagesHaveNoShell(t *testing.T) {
 	t.Parallel()
-	for _, page := range []templ.Component{view.LoginPage("en"), view.ForgotPasswordPage("en"), view.SignupPage("en", "t", "", "", "")} {
+	for _, page := range []templ.Component{view.LoginPage("en", "/"), view.ForgotPasswordPage("en"), view.SignupPage("en", "t", "", "", "")} {
 		if strings.Contains(renderComponent(t, page), "sidebar") {
 			t.Error("signed-out page should not render the sidebar")
 		}

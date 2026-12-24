@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"software.drimotta.dev/repertorio/internal/link"
 	"software.drimotta.dev/repertorio/internal/view"
 )
 
@@ -61,7 +62,7 @@ func TestIndexPage(t *testing.T) {
 func TestDetailsPage(t *testing.T) {
 	t.Parallel()
 
-	ptHTML := renderComponent(t, view.DetailsPage("pt-BR"))
+	ptHTML := renderComponent(t, view.DetailsPage("pt-BR", "abc-1"))
 	required := []string{
 		`<html lang="pt-BR">`,
 		`<title>Detalhes — Repertório</title>`,
@@ -86,14 +87,25 @@ func TestDetailsPage(t *testing.T) {
 		`id="streaming-open-link"`,
 		`id="gdrive-btn"`,
 		`id="gdrive-dropdown"`,
-		`data-category="tab/partitura"`,
-		`data-category="gravação"`,
-		`data-category="ideias"`,
+		`data-category="recordings"`,
+		`data-category="tabs"`,
+		`data-category="ideas"`,
+		`data-category="others"`,
+		`id="drive-message"`,
+		`id="drive-connect"`,
+		`id="drive-disconnect"`,
+		`id="drive-file"`,
+		`id="upload-status"`,
 		`id="detail-lyrics"`,
 		`id="detail-notes"`,
-		`id="attachments-list"`,
+		`id="links-list"`,
+		`id="add-link-btn"`,
+		`id="modal-link"`,
 		`<script defer src="/i18n.js"></script>`,
 		`<script defer src="/store.js"></script>`,
+		`<script defer src="/ui.js"></script>`,
+		`<script defer src="/links.js"></script>`,
+		`<script defer src="/drive.js"></script>`,
 		`<script defer src="/details.js"></script>`,
 	}
 	for _, want := range required {
@@ -108,11 +120,27 @@ func TestDetailsPage(t *testing.T) {
 		t.Errorf("DetailsPage should use Font Awesome icons instead of inline SVG")
 	}
 
-	enHTML := renderComponent(t, view.DetailsPage("en"))
+	enHTML := renderComponent(t, view.DetailsPage("en", "abc-1"))
 	for _, want := range []string{`<html lang="en">`, `<title>Details — Repertoire</title>`, `Lyrics`, `Save`} {
 		if !strings.Contains(enHTML, want) {
 			t.Errorf("DetailsPage(en) missing localized text %q", want)
 		}
+	}
+}
+
+// TestDetailsPageLinkForm checks that pasting a link offers every category, and
+// that the dialog is outside the details form, since forms cannot be nested.
+func TestDetailsPageLinkForm(t *testing.T) {
+	t.Parallel()
+
+	html := renderComponent(t, view.DetailsPage("en", "abc-1"))
+	for _, category := range link.Categories {
+		if !strings.Contains(html, `<option value="`+string(category)+`"`) {
+			t.Errorf("link dialog is missing the %s category", category)
+		}
+	}
+	if strings.Index(html, `id="modal-link"`) < strings.Index(html, `</main>`) {
+		t.Error("link dialog should come after the page content")
 	}
 }
 
@@ -127,7 +155,7 @@ func TestDetailsPageInlineCoverField(t *testing.T) {
 		"en":    "Original artist",
 		"es":    "Artista original",
 	} {
-		html := renderComponent(t, view.DetailsPage(locale))
+		html := renderComponent(t, view.DetailsPage(locale, "abc-1"))
 		for _, want := range []string{
 			`<label class="cover-toggle" id="cover-toggle">`,
 			`placeholder="` + placeholder + `" data-i18n-placeholder="details.cover_artist_placeholder"`,
@@ -142,7 +170,7 @@ func TestDetailsPageInlineCoverField(t *testing.T) {
 func TestLoginPage(t *testing.T) {
 	t.Parallel()
 
-	ptHTML := renderComponent(t, view.LoginPage("pt-BR"))
+	ptHTML := renderComponent(t, view.LoginPage("pt-BR", "/"))
 	required := []string{
 		`<html lang="pt-BR">`,
 		`<title>Entrar — Repertório</title>`,
@@ -166,7 +194,7 @@ func TestLoginPage(t *testing.T) {
 		t.Errorf("LoginPage should use CSS classes in styles.css instead of inline style attributes")
 	}
 
-	esHTML := renderComponent(t, view.LoginPage("es"))
+	esHTML := renderComponent(t, view.LoginPage("es", "/"))
 	for _, want := range []string{`<html lang="es">`, `<title>Iniciar sesión — Repertorio</title>`, `Correo`, `Contraseña`} {
 		if !strings.Contains(esHTML, want) {
 			t.Errorf("LoginPage(es) missing localized text %q", want)
