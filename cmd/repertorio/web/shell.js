@@ -276,6 +276,36 @@
     ready.catch(function (err) { showToast(err.message, true); });
   }
 
+  // =========================================================================
+  // Table cells on phones
+  // =========================================================================
+
+  /**
+   * Copies the column names into the cells of table, because phones show each row
+   * as a card without the header. It also marks cells that phones leave out for
+   * being empty and those with several lines.
+   */
+  function labelCells(table) {
+    const names = Array.from(table.tHead.rows[0].cells, function (th) { return th.textContent.trim(); });
+    Array.from(table.tBodies[0].rows).forEach(function (row) {
+      Array.from(row.cells).forEach(function (cell, i) {
+        if (cell.colSpan > 1) return;
+        cell.dataset.label = names[i];
+        cell.classList.toggle("is-blank", cell.textContent.trim() === "—");
+        cell.classList.toggle("is-stacked", cell.children.length > 1);
+      });
+    });
+  }
+
+  document.querySelectorAll(".data-table").forEach(function (table) {
+    const label = function () { labelCells(table); };
+    // Pages rebuild their rows whenever data or the language changes. Labels are
+    // attributes, so setting them does not trigger this again.
+    new MutationObserver(label).observe(table.tBodies[0], { childList: true });
+    global.addEventListener("repertorio:lang", label);
+    label();
+  });
+
   /**
    * Builds a decorative Font Awesome icon, the script counterpart of the icon
    * helpers in internal/view/icons.templ.

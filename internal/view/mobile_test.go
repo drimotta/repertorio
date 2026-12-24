@@ -9,6 +9,46 @@ import (
 	"software.drimotta.dev/repertorio/internal/view"
 )
 
+// mobileRules returns what a stylesheet declares from its phone section to the
+// end. The section comes last so that no later rule of the file overrides it.
+func mobileRules(t *testing.T, name string) string {
+	t.Helper()
+	_, rules, found := strings.Cut(readWebAsset(t, name), "   Phones and touch screens\n")
+	if !found {
+		t.Fatalf("%s has no section for phones", name)
+	}
+	return rules
+}
+
+// TestPhoneStyles guards the rules that keep pages usable on a phone.
+func TestPhoneStyles(t *testing.T) {
+	t.Parallel()
+	for name, wants := range map[string][]string{
+		// Safari zooms into any focused field whose text is under 16px.
+		"shell.css": {"font-size: 16px", "content: attr(data-label)", "(pointer: coarse)", "min-height: 44px"},
+	} {
+		rules := mobileRules(t, name)
+		for _, want := range wants {
+			if !strings.Contains(rules, want) {
+				t.Errorf("%s has no %q for phones", name, want)
+			}
+		}
+	}
+	// The drawer always has room for its labels, however the desktop sidebar was left.
+	if !strings.Contains(readWebAsset(t, "shell.css"), "@media (min-width: 761px) {\n  .app-shell.is-collapsed") {
+		t.Error("the collapsed sidebar must only apply to wide screens")
+	}
+}
+
+// TestTableCellsCarryTheirColumnName checks that shell.js names the cells, which
+// phones show as a list without the header row.
+func TestTableCellsCarryTheirColumnName(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readWebAsset(t, "shell.js"), "dataset.label") {
+		t.Error("shell.js does not label table cells")
+	}
+}
+
 // TestDetailFieldLabelsAreTranslated covers labels that phones show, so they
 // have to follow the language switcher.
 func TestDetailFieldLabelsAreTranslated(t *testing.T) {
