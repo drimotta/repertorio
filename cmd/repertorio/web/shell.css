@@ -45,6 +45,7 @@
   .app-shell.is-collapsed .nav-count,
   .app-shell.is-collapsed .sidebar-link span,
   .app-shell.is-collapsed .sidebar-lang-slot,
+  .app-shell.is-collapsed .sidebar-band-select,
   .app-shell.is-collapsed .account-meta {
     display: none;
   }
@@ -52,10 +53,6 @@
   .app-shell.is-collapsed .nav-item {
     justify-content: center;
     padding: 9px;
-  }
-
-  .app-shell.is-collapsed .sidebar-band-select {
-    display: none;
   }
 
   .app-shell.is-collapsed .sidebar-link,
@@ -921,10 +918,6 @@ summary.band-section-title {
   border-color: var(--danger);
 }
 
-.settings-card .iti {
-  width: 100%;
-}
-
 /* ==========================================================================
    Phones and touch screens
    ========================================================================== */
@@ -996,8 +989,7 @@ summary.band-section-title {
     display: block;
   }
 
-  .data-table thead,
-  .data-table td.is-blank {
+  .data-table thead {
     display: none;
   }
 

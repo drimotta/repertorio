@@ -3,6 +3,8 @@
 package view_test
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -57,6 +59,48 @@ func TestRepeatedColorsAreTokens(t *testing.T) {
 			t.Errorf("%s has a token but is written out %d times", value, count)
 		} else if count > 1 {
 			t.Errorf("%s is written out %d times without a token", value, count)
+		}
+	}
+}
+
+// TestStylesheetsHaveNoDeadRules checks that every class styled is used by a
+// template or script, and every token by a stylesheet.
+func TestStylesheetsHaveNoDeadRules(t *testing.T) {
+	t.Parallel()
+	var markup, styles strings.Builder
+	for _, pattern := range []string{"*.templ", "../../cmd/repertorio/web/*.js"} {
+		files, err := filepath.Glob(pattern)
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no files match %s: %v", pattern, err)
+		}
+		for _, file := range files {
+			raw, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			markup.Write(raw)
+		}
+	}
+	for _, name := range ownStylesheets {
+		styles.WriteString(readCSS(t, name))
+	}
+	css := styles.String()
+
+	used := map[string]bool{}
+	for _, word := range regexp.MustCompile(`[\w-]+`).FindAllString(markup.String(), -1) {
+		used[word] = true
+	}
+	// Selectors only: file names in url() also contain dots.
+	for _, selector := range regexp.MustCompile(`[^{};]+\{`).FindAllString(css, -1) {
+		for _, class := range regexp.MustCompile(`\.([a-zA-Z][\w-]*)`).FindAllStringSubmatch(selector, -1) {
+			if !used[class[1]] {
+				t.Errorf("no template or script uses .%s", class[1])
+			}
+		}
+	}
+	for _, token := range regexp.MustCompile(`(?m)^\s+(--[\w-]+):`).FindAllStringSubmatch(css, -1) {
+		if !strings.Contains(css, "var("+token[1]+")") {
+			t.Errorf("no rule uses the token %s", token[1])
 		}
 	}
 }

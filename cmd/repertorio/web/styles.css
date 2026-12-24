@@ -527,8 +527,7 @@ body {
 }
 
 .table-header,
-.table-row,
-.table-tail {
+.table-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 128px 158px;
   align-items: stretch;
@@ -547,8 +546,7 @@ body {
 }
 
 /* Continuous vertical column dividers between Nome | Duração | Tom */
-.table-cell + .table-cell,
-.table-tail-cell + .table-tail-cell {
+.table-cell + .table-cell {
   border-left: 1.5px solid var(--line-grid);
 }
 
@@ -755,11 +753,6 @@ body {
   font-style: italic;
   background: rgba(255, 255, 255, 0.65);
   border-bottom: 1px solid var(--line-faint);
-}
-
-/* Hide trailing open column guides inside the rounded card table */
-.table-tail {
-  display: none;
 }
 
 .listing-footer {
@@ -1424,11 +1417,6 @@ a.link-name:hover {
   padding: 0;
 }
 
-.signup-row--split {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
 .signup-row--hint .details-cell {
   padding-top: 8px;
   padding-bottom: 8px;
@@ -1463,14 +1451,9 @@ a.link-name:hover {
   gap: 12px;
 }
 
-.signup-label {
-  flex: 0 0 160px;
-  width: 160px;
-  margin: 0;
-}
-
 .signup-field-cell > .details-input,
-.signup-field-cell > .iti {
+.signup-field-cell > .iti,
+.signup-band-group > .details-input {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -1487,18 +1470,12 @@ a.link-name:hover {
   min-width: 0;
 }
 
-.signup-band-group > .details-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .signup-solo-toggle {
   flex: 0 0 auto;
   margin: 0 0 0 auto;
   white-space: nowrap;
 }
 
-.signup-phone-input,
 .iti {
   width: 100%;
 }

@@ -137,8 +137,7 @@ templ composerSection(locale string) {
 	</section>
 }
 
-// listingSection renders the sortable repertoire table
-// along with its trailing column guides and footer controls.
+// listingSection renders the sortable repertoire table and its footer hint.
 templ listingSection(locale string) {
 	<section class="listing-section" aria-label={ i18n.T(locale, "table.section_aria") }>
 		<div class="repertoire-table" role="grid" aria-label={ i18n.T(locale, "table.grid_aria") }>
@@ -148,12 +147,6 @@ templ listingSection(locale string) {
 				@sortColumnHeader(locale, "cell-key", "key", "table.sort_key", "table.key", "none")
 			</div>
 			<div id="song-list" class="table-body" role="rowgroup"></div>
-			<!-- Subtle trailing column guides echoing the open ledger lines in docs/input-with-listing.jpg -->
-			<div class="table-tail" aria-hidden="true">
-				<div class="table-tail-cell cell-name"></div>
-				<div class="table-tail-cell cell-duration"></div>
-				<div class="table-tail-cell cell-key"></div>
-			</div>
 		</div>
 		<footer class="listing-footer">
 			<span class="listing-hint" data-i18n="footer.hint">{ i18n.T(locale, "footer.hint") }</span>

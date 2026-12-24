@@ -193,7 +193,7 @@ func SignupPage(locale, token, bandID, bandName, prefillEmail string) templ.Comp
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"details-input signup-phone-input\"></div></div><div class=\"details-row\"><div class=\"details-cell signup-field-cell\"><label for=\"signup-password\" class=\"sr-only\" data-i18n=\"login.password\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"details-input\"></div></div><div class=\"details-row\"><div class=\"details-cell signup-field-cell\"><label for=\"signup-password\" class=\"sr-only\" data-i18n=\"login.password\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
