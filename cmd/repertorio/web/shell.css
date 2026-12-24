@@ -525,6 +525,11 @@
   color: var(--ink-primary);
 }
 
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .icon-btn.is-danger:hover {
   background: var(--danger-bg);
   color: var(--danger);
@@ -550,6 +555,7 @@
   justify-content: center;
   padding: 16px;
   z-index: 60;
+  overflow-y: auto;
 }
 
 .modal-overlay[hidden] {
@@ -557,6 +563,8 @@
 }
 
 .modal-dialog {
+  /* Auto margins center it, yet keep its top reachable when it must scroll. */
+  margin: auto;
   width: 100%;
   max-width: 460px;
   background: #FFFFFF;
@@ -848,8 +856,9 @@ summary.band-section-title {
 
 /* Venue inputs shown inside the project dialog, set apart as one group. */
 .field-group {
-  padding: 12px 14px 2px;
-  margin-bottom: 14px;
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
   background: rgba(205, 245, 253, 0.45);
   border-radius: 9px;
 }
@@ -860,7 +869,7 @@ summary.band-section-title {
 
 .setlist-songs {
   max-height: 46vh;
-  margin: 0 0 14px;
+  margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;

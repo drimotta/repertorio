@@ -201,6 +201,7 @@
   "project.setlist_add": "Adicionar do repertório",
   "project.setlist_choose": "Selecione uma música",
   "project.setlist_empty": "Nenhuma música no setlist.",
+  "project.song": "música",
   "project.songs": "músicas",
   "project.songs_invalid": "O setlist só pode ter músicas do repertório, sem repetir.",
   "project.starts_at": "Data e hora",

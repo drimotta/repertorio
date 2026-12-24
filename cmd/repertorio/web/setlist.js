@@ -35,7 +35,7 @@
 
   /** Describes a setlist by size and running time. */
   function describe(count, duration) {
-    return count + " " + t("project.songs") + " · " + duration;
+    return count + " " + t(count === 1 ? "project.song" : "project.songs") + " · " + duration;
   }
 
   /**
