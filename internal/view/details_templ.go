@@ -341,40 +341,40 @@ func detailsMetaRow(locale string) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<div class=\"details-row details-row--meta\"><div class=\"details-cell\"><label for=\"detail-duration\" class=\"sr-only\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "<div class=\"details-row details-row--meta\"><div class=\"details-cell\"><label for=\"detail-duration\" class=\"sr-only\" data-i18n=\"composer.duration_label\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var18 string
 		templ_7745c5c3_Var18, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(locale, "composer.duration_label"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 97, Col: 91}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 97, Col: 127}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var18))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</label> <input id=\"detail-duration\" type=\"text\" class=\"details-input details-input--center details-input--tabular\" placeholder=\"00:00\" maxlength=\"5\" inputmode=\"numeric\" autocomplete=\"off\"></div><div class=\"details-cell details-cell--bpm\"><label for=\"detail-bpm\" class=\"sr-only\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 21, "</label> <input id=\"detail-duration\" type=\"text\" class=\"details-input details-input--center details-input--tabular\" placeholder=\"00:00\" maxlength=\"5\" inputmode=\"numeric\" autocomplete=\"off\"></div><div class=\"details-cell details-cell--bpm\"><label for=\"detail-bpm\" class=\"sr-only\" data-i18n=\"details.bpm_label\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var19 string
 		templ_7745c5c3_Var19, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(locale, "details.bpm_label"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 109, Col: 80}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 109, Col: 110}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var19))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</label> <input id=\"detail-bpm\" type=\"text\" class=\"details-input details-input--center details-input--tabular\" placeholder=\"120\" maxlength=\"4\" inputmode=\"numeric\" autocomplete=\"off\"> <span class=\"unit-label\">bpm</span></div><div class=\"details-cell\"><label for=\"detail-key\" class=\"sr-only\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</label> <input id=\"detail-bpm\" type=\"text\" class=\"details-input details-input--center details-input--tabular\" placeholder=\"120\" maxlength=\"4\" inputmode=\"numeric\" autocomplete=\"off\"> <span class=\"unit-label\">bpm</span></div><div class=\"details-cell\"><label for=\"detail-key\" class=\"sr-only\" data-i18n=\"composer.key_label\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var20 string
 		templ_7745c5c3_Var20, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(locale, "composer.key_label"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 122, Col: 81}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 122, Col: 112}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var20))
 		if templ_7745c5c3_Err != nil {
@@ -393,14 +393,14 @@ func detailsMetaRow(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" autocomplete=\"off\" list=\"details-key-list\"> <datalist id=\"details-key-list\"></datalist></div><div class=\"details-cell\"><label for=\"detail-tuning\" class=\"sr-only\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\" autocomplete=\"off\" list=\"details-key-list\"> <datalist id=\"details-key-list\"></datalist></div><div class=\"details-cell\"><label for=\"detail-tuning\" class=\"sr-only\" data-i18n=\"details.tuning_label\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var22 string
 		templ_7745c5c3_Var22, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(locale, "details.tuning_label"))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 134, Col: 86}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/view/details.templ`, Line: 134, Col: 119}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var22))
 		if templ_7745c5c3_Err != nil {

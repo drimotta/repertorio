@@ -94,7 +94,7 @@ templ detailsTopRow(locale string) {
 templ detailsMetaRow(locale string) {
 	<div class="details-row details-row--meta">
 		<div class="details-cell">
-			<label for="detail-duration" class="sr-only">{ i18n.T(locale, "composer.duration_label") }</label>
+			<label for="detail-duration" class="sr-only" data-i18n="composer.duration_label">{ i18n.T(locale, "composer.duration_label") }</label>
 			<input
 				id="detail-duration"
 				type="text"
@@ -106,7 +106,7 @@ templ detailsMetaRow(locale string) {
 			/>
 		</div>
 		<div class="details-cell details-cell--bpm">
-			<label for="detail-bpm" class="sr-only">{ i18n.T(locale, "details.bpm_label") }</label>
+			<label for="detail-bpm" class="sr-only" data-i18n="details.bpm_label">{ i18n.T(locale, "details.bpm_label") }</label>
 			<input
 				id="detail-bpm"
 				type="text"
@@ -119,7 +119,7 @@ templ detailsMetaRow(locale string) {
 			<span class="unit-label">bpm</span>
 		</div>
 		<div class="details-cell">
-			<label for="detail-key" class="sr-only">{ i18n.T(locale, "composer.key_label") }</label>
+			<label for="detail-key" class="sr-only" data-i18n="composer.key_label">{ i18n.T(locale, "composer.key_label") }</label>
 			<input
 				id="detail-key"
 				type="text"
@@ -131,7 +131,7 @@ templ detailsMetaRow(locale string) {
 			<datalist id="details-key-list"></datalist>
 		</div>
 		<div class="details-cell">
-			<label for="detail-tuning" class="sr-only">{ i18n.T(locale, "details.tuning_label") }</label>
+			<label for="detail-tuning" class="sr-only" data-i18n="details.tuning_label">{ i18n.T(locale, "details.tuning_label") }</label>
 			<input
 				id="detail-tuning"
 				type="text"
