@@ -785,9 +785,15 @@
   });
 })(window, document);
 
-// Create invitation modal wiring.
+/**
+ * Invitation modal: creates signup links, optionally tied to a band or email,
+ * and lists the pending ones so they can be copied or revoked.
+ */
 (function (global, document) {
   "use strict";
+
+  const Shell = global.RepertorioShell;
+  const t = global.RepertorioI18n.t;
 
   const openBtn = document.getElementById("create-invite-btn");
   const modal = document.getElementById("modal-invite");
@@ -801,141 +807,123 @@
   const submitBtn = document.getElementById("invite-submit-btn");
   const pendingList = document.getElementById("pending-invites-list");
 
-  if (!openBtn || !modal || !form) {
-    return;
+  let invites = [];
+
+  function showError(err) {
+    errorEl.textContent = err.message;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function button(label, className, onClick) {
+    const btn = el("button", className, label);
+    btn.type = "button";
+    btn.addEventListener("click", onClick);
+    return btn;
+  }
+
+  /**
+   * Copies url and confirms it on the button itself. Shell.copyInvite is not
+   * used because it reports through #shell-toast, which /admin does not render.
+   */
+  function copyLink(url, btn) {
+    global.navigator.clipboard.writeText(url).then(function () {
+      btn.textContent = t("invite.copied");
+      setTimeout(function () { btn.textContent = t("band.copy"); }, 1500);
+    }).catch(function () {
+      // Clipboard blocked: show the link selected so it can be copied by hand.
+      linkOutput.value = url;
+      resultWrap.hidden = false;
+      linkOutput.select();
+    });
+  }
+
+  function inviteRow(inv) {
+    const row = el("div", "band-invite-row");
+    const expires = t("band.expires") + " " +
+      new Date(inv.expiresAt * 1000).toLocaleDateString(global.RepertorioI18n.getLocale());
+    const info = el("div", "band-invite-link");
+    info.append(
+      el("div", "mini-row-primary", inv.bandName || t("admin.invite_any_band")),
+      el("div", "cell-muted", [inv.email, inv.token, expires].filter(Boolean).join(" · "))
+    );
+    const actions = el("div", "row-actions");
+    actions.append(
+      button(t("band.copy"), "btn btn-outline btn-sm", function (ev) {
+        copyLink(Shell.inviteURL(inv.token), ev.currentTarget);
+      }),
+      button(t("band.revoke"), "btn btn-ghost btn-sm", function (ev) {
+        ev.currentTarget.disabled = true;
+        errorEl.textContent = "";
+        Shell.api("DELETE", "/api/admin/invites/" + encodeURIComponent(inv.token))
+          .catch(showError)
+          .finally(loadPendingInvites);
+      })
+    );
+    row.append(info, actions);
+    return row;
+  }
+
+  function renderInvites() {
+    const rows = invites.map(inviteRow);
+    if (rows.length === 0) rows.push(el("p", "cell-muted", t("band.no_invites")));
+    pendingList.replaceChildren.apply(pendingList, rows);
   }
 
   function loadPendingInvites() {
-    if (!pendingList) return;
-    fetch("/api/admin/invites")
-      .then(function (res) { return res.ok ? res.json() : { invites: [] }; })
+    return Shell.api("GET", "/api/admin/invites")
       .then(function (data) {
-        const items = Array.isArray(data.invites) ? data.invites : [];
-        pendingList.innerHTML = "";
-        if (items.length === 0) {
-          const empty = document.createElement("p");
-          empty.style.cssText = "margin:0;font-size:0.85rem;opacity:0.7;";
-          empty.textContent = "No pending invitations.";
-          pendingList.appendChild(empty);
-          return;
-        }
-        items.forEach(function (inv) {
-          const row = document.createElement("div");
-          row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.85rem;padding:6px 8px;border:1px solid var(--border,#e5e7eb);border-radius:6px;";
-
-          const meta = document.createElement("div");
-          meta.style.cssText = "min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
-          const label = inv.bandName ? inv.bandName : "New band / solo";
-          meta.textContent = inv.token + " · " + label + (inv.email ? " · " + inv.email : "");
-          row.appendChild(meta);
-
-          const actions = document.createElement("div");
-          actions.style.cssText = "display:flex;gap:4px;flex-shrink:0;";
-
-          const rowCopy = document.createElement("button");
-          rowCopy.type = "button";
-          rowCopy.className = "btn btn-outline btn-sm";
-          rowCopy.textContent = "Copy";
-          rowCopy.addEventListener("click", function () {
-            const url = global.location.origin + "/signup/" + inv.token;
-            if (global.navigator && global.navigator.clipboard) {
-              global.navigator.clipboard.writeText(url).then(function () {
-                rowCopy.textContent = "Copied!";
-                setTimeout(function () { rowCopy.textContent = "Copy"; }, 1200);
-              });
-            }
-          });
-          actions.appendChild(rowCopy);
-
-          const expireBtn = document.createElement("button");
-          expireBtn.type = "button";
-          expireBtn.className = "btn btn-danger btn-sm";
-          expireBtn.textContent = "Expire";
-          expireBtn.addEventListener("click", function () {
-            expireBtn.disabled = true;
-            fetch("/api/admin/invites/" + encodeURIComponent(inv.token), { method: "DELETE" })
-              .then(function () { loadPendingInvites(); })
-              .finally(function () { expireBtn.disabled = false; });
-          });
-          actions.appendChild(expireBtn);
-
-          row.appendChild(actions);
-          pendingList.appendChild(row);
-        });
+        invites = data.invites || [];
+        renderInvites();
       })
-      .catch(function () {});
+      .catch(showError);
   }
 
   function loadBands() {
-    fetch("/api/admin/bands")
-      .then(function (res) { return res.ok ? res.json() : []; })
-      .then(function (bands) {
-        const list = Array.isArray(bands) ? bands : (bands.bands || []);
-        bandSelect.innerHTML = '<option value="">None (new band or solo artist)</option>';
-        list.forEach(function (b) {
-          const opt = document.createElement("option");
-          opt.value = b.id;
-          opt.textContent = b.name;
-          bandSelect.appendChild(opt);
-        });
+    return Shell.api("GET", "/api/admin/bands")
+      .then(function (data) {
+        const bands = Array.isArray(data) ? data : (data.bands || []);
+        // Keep the server-rendered "none" option, which i18n.js translates.
+        bandSelect.length = 1;
+        bands.forEach(function (b) { bandSelect.add(new Option(b.name, b.id)); });
       })
-      .catch(function () {});
+      .catch(showError);
   }
 
   openBtn.addEventListener("click", function () {
     errorEl.textContent = "";
     resultWrap.hidden = true;
-    linkOutput.value = "";
-    emailInput.value = "";
+    form.reset();
     loadBands();
     loadPendingInvites();
     modal.hidden = false;
   });
 
-  if (copyBtn) {
-    copyBtn.addEventListener("click", function () {
-      if (!linkOutput.value) return;
-      if (global.navigator && global.navigator.clipboard) {
-        global.navigator.clipboard.writeText(linkOutput.value).then(function () {
-          copyBtn.textContent = "Copied!";
-          setTimeout(function () { copyBtn.textContent = "Copy"; }, 1500);
-        });
-      } else {
-        linkOutput.select();
-        document.execCommand("copy");
-      }
-    });
-  }
+  copyBtn.addEventListener("click", function () {
+    copyLink(linkOutput.value, copyBtn);
+  });
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     errorEl.textContent = "";
     submitBtn.disabled = true;
-
-    fetch("/api/admin/invites", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        bandId: bandSelect.value,
-        email: emailInput.value.trim()
-      })
+    Shell.api("POST", "/api/admin/invites", {
+      bandId: bandSelect.value,
+      email: emailInput.value.trim()
     })
-      .then(function (res) {
-        return res.json().then(function (body) {
-          if (!res.ok) throw new Error(body.error || "Unable to create invitation.");
-          return body;
-        });
-      })
       .then(function (body) {
         linkOutput.value = global.location.origin + body.url;
         resultWrap.hidden = false;
-        loadPendingInvites();
+        return loadPendingInvites();
       })
-      .catch(function (err) {
-        errorEl.textContent = err.message;
-      })
-      .finally(function () {
-        submitBtn.disabled = false;
-      });
+      .catch(showError)
+      .finally(function () { submitBtn.disabled = false; });
   });
+
+  global.addEventListener("repertorio:lang", renderInvites);
 })(window, document);
