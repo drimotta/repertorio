@@ -53,8 +53,8 @@ type Server struct {
 	drive         *driveIntegration
 	mailer        mailer.Sender
 	baseURL       string
-	resetLimiter  *resetRateLimiter
-	accountLimit  *resetRateLimiter
+	resetLimiter  *rateLimiter
+	accountLimit  *rateLimiter
 	authRequired  bool
 	secureCookies bool
 	staticFS      fs.FS
@@ -67,8 +67,8 @@ type Server struct {
 func New(repo Repository, staticFS fs.FS) *Server {
 	s := &Server{
 		repo:          repo,
-		resetLimiter:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
-		accountLimit:  newResetRateLimiter(resetRateMaxReqs, resetRateWindow),
+		resetLimiter:  newRateLimiter(resetRateMaxReqs, rateWindow),
+		accountLimit:  newRateLimiter(resetRateMaxReqs, rateWindow),
 		secureCookies: true,
 		staticFS:      staticFS,
 		assets:        NewAssetManifest(staticFS),

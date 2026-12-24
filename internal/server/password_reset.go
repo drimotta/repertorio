@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"software.drimotta.dev/repertorio/internal/auth"
@@ -23,7 +22,6 @@ import (
 const (
 	minResetPasswordLen = 8
 	resetRateMaxReqs    = 5
-	resetRateWindow     = 15 * time.Minute
 )
 
 // PasswordResetRepository defines the persistence operations required by the
@@ -32,45 +30,6 @@ type PasswordResetRepository interface {
 	CreatePasswordReset(ctx context.Context, email string) (string, auth.User, error)
 	ValidatePasswordResetToken(ctx context.Context, token string) (auth.User, error)
 	CompletePasswordReset(ctx context.Context, token, newPassword string) error
-}
-
-// resetRateLimiter enforces a fixed sliding-window request cap per client IP
-// to protect the outbound SMTP relay from automated abuse.
-type resetRateLimiter struct {
-	mu      sync.Mutex
-	maxReqs int
-	window  time.Duration
-	hits    map[string][]time.Time
-}
-
-func newResetRateLimiter(maxReqs int, window time.Duration) *resetRateLimiter {
-	return &resetRateLimiter{
-		maxReqs: maxReqs,
-		window:  window,
-		hits:    make(map[string][]time.Time),
-	}
-}
-
-// allow records an attempt for key and reports whether the caller is still
-// within the rate limit window.
-func (l *resetRateLimiter) allow(key string, now time.Time) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-
-	cutoff := now.Add(-l.window)
-	prev := l.hits[key]
-	kept := prev[:0]
-	for _, ts := range prev {
-		if ts.After(cutoff) {
-			kept = append(kept, ts)
-		}
-	}
-	if len(kept) >= l.maxReqs {
-		l.hits[key] = kept
-		return false
-	}
-	l.hits[key] = append(kept, now)
-	return true
 }
 
 // handleForgotPassword initiates a password recovery email for the requested
