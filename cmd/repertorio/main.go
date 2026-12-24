@@ -100,11 +100,19 @@ func main() {
 	// Graceful shutdown on SIGINT / SIGTERM.
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, syscall.SIGINT, syscall.SIGTERM)
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-done
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
+		// Separate limit, so slow requests do not use up the time for emails.
+		jobsCtx, cancelJobs := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelJobs()
+		if err := appSrv.WaitForBackground(jobsCtx); err != nil {
+			log.Printf("stopped before all emails were sent: %v", err)
+		}
 	}()
 
 	if *socketPath != "" {
@@ -121,6 +129,7 @@ func main() {
 		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("server error: %v", err)
 		}
+		<-stopped // Serve returns as soon as Shutdown begins, not when it ends.
 		return
 	}
 
@@ -128,6 +137,7 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("server error: %v", err)
 	}
+	<-stopped
 }
 
 func envOrDefault(key, fallback string) string {
