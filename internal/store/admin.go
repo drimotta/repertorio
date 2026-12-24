@@ -392,6 +392,10 @@ func (s *SQLiteStore) AdminDeleteUser(ctx context.Context, id string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
 		return fmt.Errorf("delete user sessions: %w", err)
 	}
+	// A restored user connects again; until then no key to their Drive is kept.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM google_connections WHERE user_id = ?`, id); err != nil {
+		return fmt.Errorf("delete user google connection: %w", err)
+	}
 	return tx.Commit()
 }
 
