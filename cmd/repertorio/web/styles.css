@@ -121,6 +121,11 @@
   box-sizing: border-box;
 }
 
+/* Applies to every element, including those whose class sets a display value. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -431,10 +436,6 @@ body {
   border-radius: 14px;
   box-shadow: var(--shadow-dropdown);
   overscroll-behavior: contain;
-}
-
-.key-dropdown[hidden] {
-  display: none;
 }
 
 .key-dropdown-group {
@@ -779,10 +780,6 @@ body {
   animation: toast-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.toast[hidden] {
-  display: none;
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -999,11 +996,6 @@ body {
   min-width: 0;
 }
 
-.cover-toggle[hidden],
-.cover-artist-wrap[hidden] {
-  display: none;
-}
-
 .details-cell--bpm {
   gap: 4px;
 }
@@ -1033,11 +1025,6 @@ body {
   width: 100%;
   border: 0;
   border-radius: 12px;
-}
-
-.streaming-player[hidden],
-.delete-button[hidden] {
-  display: none;
 }
 
 .details-cell--gdrive {
@@ -1084,10 +1071,6 @@ body {
   z-index: 40;
 }
 
-.gdrive-dropdown[hidden] {
-  display: none;
-}
-
 .gdrive-item {
   display: flex;
   align-items: center;
@@ -1111,11 +1094,6 @@ body {
 .gdrive-item:disabled {
   opacity: 0.5;
   cursor: default;
-}
-
-.gdrive-item[hidden],
-.gdrive-account[hidden] {
-  display: none;
 }
 
 .gdrive-item,
@@ -1320,10 +1298,6 @@ a.link-name:hover {
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.login-fields[hidden] {
-  display: none;
 }
 
 .login-input {
@@ -1820,7 +1794,7 @@ a.link-name:hover {
     opacity: 1;
   }
 
-  .streaming-open:not([hidden]) {
+  .streaming-open {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1840,7 +1814,7 @@ a.link-name:hover {
   .sort-button,
   .save-button,
   .gdrive-button,
-  .gdrive-item:not([hidden]),
+  .gdrive-item,
   .key-dropdown-option,
   .toast-undo,
   .cover-toggle,

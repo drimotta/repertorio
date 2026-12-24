@@ -576,10 +576,6 @@
   overflow-y: auto;
 }
 
-.modal-overlay[hidden] {
-  display: none;
-}
-
 .modal-dialog {
   /* Auto margins center it, yet keep its top reachable when it must scroll. */
   margin: auto;
@@ -774,16 +770,6 @@
   z-index: 25;
 }
 
-/* `display` rules above would otherwise override the hidden attribute. */
-.field[hidden],
-.sidebar-link[hidden],
-.sidebar-band-select[hidden],
-.app-shell .btn[hidden],
-.row-actions[hidden],
-.app-toast[hidden] {
-  display: none;
-}
-
 .nav-item:focus-visible,
 .sidebar-link:focus-visible,
 .app-shell .btn:focus-visible,
@@ -854,10 +840,6 @@ summary.band-section-title {
   padding: 12px 14px 14px;
   background: rgba(205, 245, 253, 0.45);
   border-radius: 9px;
-}
-
-.field-group[hidden] {
-  display: none;
 }
 
 .setlist-songs {
@@ -1106,7 +1088,7 @@ summary.band-section-title {
     justify-content: flex-end;
   }
 
-  .section-header > .row-actions:not([hidden]) {
+  .section-header > .row-actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
