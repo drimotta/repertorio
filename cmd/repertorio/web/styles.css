@@ -1754,6 +1754,17 @@ a.link-name:hover {
   }
 
   /* Side by side no longer tells these four fields apart, so name them. */
+  /* The player takes the full width, with its buttons underneath. */
+  .details-row .details-cell--streaming:has(> .streaming-player:not([hidden])) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 12px 16px;
+  }
+
+  .streaming-player {
+    flex-basis: 100%;
+  }
+
   .details-row--meta .details-cell {
     flex-wrap: wrap;
     padding-top: 8px;
