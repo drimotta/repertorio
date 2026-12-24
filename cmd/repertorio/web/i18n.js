@@ -608,6 +608,20 @@
     currentLocale = "pt-BR";
   }
 
+  /**
+   * Mirrors the current locale into the cookie the server reads, so rendered
+   * pages, API messages, and emails use the same language as this page.
+   */
+  function writeLocaleCookie() {
+    const oneYear = 60 * 60 * 24 * 365;
+    document.cookie = "repertorio_lang=" + encodeURIComponent(currentLocale) +
+      "; path=/; max-age=" + oneYear + "; SameSite=Lax";
+  }
+
+  // The cookie can expire or be cleared while localStorage keeps the choice, so
+  // it is rewritten on every load and not only when the language changes.
+  writeLocaleCookie();
+
   function lookup(key) {
     const table = CATALOG[currentLocale] || CATALOG["pt-BR"];
     if (Object.prototype.hasOwnProperty.call(table, key)) return table[key];
@@ -666,9 +680,7 @@
     } catch (_err) {
       // Ignore storage restrictions.
     }
-    // Mirror the selected locale into a cookie so server-rendered templ pages
-    // localize immediately on subsequent navigations.
-    document.cookie = "repertorio_lang=" + encodeURIComponent(next) + "; path=/; SameSite=Lax";
+    writeLocaleCookie();
     applyDOM();
     global.dispatchEvent(new CustomEvent("repertorio:lang", { detail: next }));
   }
