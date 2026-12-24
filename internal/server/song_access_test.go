@@ -31,7 +31,6 @@ func TestServer_SongsRequireBandMembership(t *testing.T) {
 	}
 	first := mustSong(f.band.ID, "Panis et Circenses")
 	second := mustSong(f.band.ID, "Bat Macumba")
-	foreign := mustSong(own.ID, "Alheia")
 	deleted := mustSong(f.band.ID, "Apagada")
 	if _, err := f.st.Delete(ctx, deleted.ID); err != nil {
 		t.Fatal(err)
@@ -44,7 +43,6 @@ func TestServer_SongsRequireBandMembership(t *testing.T) {
 		{"edit details", "PUT", path + "/details", `{"name":"Hacked"}`},
 		{"edit field", "PATCH", path, `{"field":"name","value":"Hacked"}`},
 		{"delete", "DELETE", path, ""},
-		{"reorder", "PUT", "/api/songs/reorder", `{"orderedIds":["` + second.ID + `","` + first.ID + `"]}`},
 		{"create", "POST", "/api/songs", `{"bandId":"` + f.band.ID + `","name":"Injected"}`},
 		{"restore", "POST", "/api/songs/restore", `{"id":"new-id","bandId":"` + f.band.ID + `","name":"Injected"}`},
 	}
@@ -67,12 +65,6 @@ func TestServer_SongsRequireBandMembership(t *testing.T) {
 	}
 	checkUntouched("outsider")
 
-	// A mixed reorder applies to the caller's own songs only.
-	if rec := f.do("PUT", "/api/songs/reorder", `{"orderedIds":["`+second.ID+`","`+first.ID+`","`+foreign.ID+`"]}`, f.outsidC); rec.Code != 200 {
-		t.Errorf("mixed reorder = %d, want 200", rec.Code)
-	}
-	checkUntouched("mixed reorder")
-
 	for _, a := range []struct {
 		attempt
 		want int
@@ -80,7 +72,6 @@ func TestServer_SongsRequireBandMembership(t *testing.T) {
 		{attempt{"read details", "GET", path, ""}, 200},
 		{attempt{"edit details", "PUT", path + "/details", `{"name":"Panis"}`}, 200},
 		{attempt{"edit field", "PATCH", path, `{"field":"key","value":"C"}`}, 200},
-		{attempt{"reorder, ignoring unknown IDs", "PUT", "/api/songs/reorder", `{"orderedIds":["temp-1","` + second.ID + `","` + first.ID + `"]}`}, 200},
 		{attempt{"delete", "DELETE", path, ""}, 200},
 		{attempt{"undo delete", "POST", "/api/songs/restore", `{"id":"` + first.ID + `","bandId":"` + f.band.ID + `","name":"Panis"}`}, 201},
 		{attempt{"create in active band", "POST", "/api/songs", `{"name":"Nova"}`}, 201},

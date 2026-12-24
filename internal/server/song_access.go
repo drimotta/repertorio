@@ -3,7 +3,6 @@
 package server
 
 import (
-	"errors"
 	"net/http"
 
 	"software.drimotta.dev/repertorio/internal/store"
@@ -48,25 +47,4 @@ func (s *Server) checkBandAccess(r *http.Request, bandID string) error {
 	}
 	_, err := s.bandRepo.GetBandMembership(r.Context(), bandID, user.ID)
 	return err
-}
-
-// accessibleSongs keeps the IDs the caller may modify, preserving their order.
-// Unknown IDs are dropped rather than rejected because the client can briefly
-// send songs that are still being created or were just deleted elsewhere.
-func (s *Server) accessibleSongs(r *http.Request, ids []string) ([]string, error) {
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		err := s.checkSongAccess(r, id)
-		if errors.Is(err, store.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	if len(out) == 0 && len(ids) > 0 {
-		return nil, store.ErrNotFound
-	}
-	return out, nil
 }

@@ -25,7 +25,7 @@ func newTestStore(t *testing.T) *store.SQLiteStore {
 	return s
 }
 
-func TestSQLiteStore_CRUDAndReorder(t *testing.T) {
+func TestSQLiteStore_CRUD(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	s := newTestStore(t)
@@ -63,29 +63,6 @@ func TestSQLiteStore_CRUDAndReorder(t *testing.T) {
 	}
 	if updated.Key != "Em" {
 		t.Fatalf("got key %q, want %q", updated.Key, "Em")
-	}
-
-	// Reorder: move newly created song to the front.
-	list, err = s.List(ctx)
-	if err != nil {
-		t.Fatalf("List failed: %v", err)
-	}
-	orderedIDs := make([]string, 0, len(list))
-	orderedIDs = append(orderedIDs, created.ID)
-	for _, item := range list {
-		if item.ID != created.ID {
-			orderedIDs = append(orderedIDs, item.ID)
-		}
-	}
-	if err := s.Reorder(ctx, orderedIDs); err != nil {
-		t.Fatalf("Reorder failed: %v", err)
-	}
-	list, err = s.List(ctx)
-	if err != nil {
-		t.Fatalf("List after reorder failed: %v", err)
-	}
-	if list[0].ID != created.ID {
-		t.Fatalf("expected %s at position 0, got %s", created.ID, list[0].ID)
 	}
 
 	// Delete.

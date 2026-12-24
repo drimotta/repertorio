@@ -34,7 +34,6 @@ type Repository interface {
 	UpdateField(ctx context.Context, id, field, rawValue string) (song.Song, error)
 	GetDetails(ctx context.Context, id string) (song.Details, error)
 	UpdateDetails(ctx context.Context, id string, in song.Details) (song.Details, error)
-	Reorder(ctx context.Context, orderedIDs []string) error
 	Delete(ctx context.Context, id string) (song.Song, error)
 	Restore(ctx context.Context, item song.Song) error
 }
@@ -146,7 +145,6 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/songs", s.requireAuth(s.handleListSongs))
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
-	mux.HandleFunc("PUT /api/songs/reorder", s.requireAuth(s.handleReorderSongs))
 	mux.HandleFunc("POST /api/songs/restore", s.requireAuth(s.handleRestoreSong))
 	mux.HandleFunc("GET /api/songs/{id}", s.requireSongAccess(s.handleGetSongDetails))
 	mux.HandleFunc("PUT /api/songs/{id}/details", s.requireSongAccess(s.handleUpdateSongDetails))
@@ -374,26 +372,6 @@ func (s *Server) handleUpdateSongField(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
-}
-
-func (s *Server) handleReorderSongs(w http.ResponseWriter, r *http.Request) {
-	var payload struct {
-		OrderedIDs []string `json:"orderedIds"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		writeError(w, http.StatusBadRequest, "", reqMsg(r, "http.bad_request"))
-		return
-	}
-	ids, err := s.accessibleSongs(r, payload.OrderedIDs)
-	if err != nil {
-		handleRepoError(w, r, err)
-		return
-	}
-	if err := s.repo.Reorder(r.Context(), ids); err != nil {
-		handleRepoError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) handleDeleteSong(w http.ResponseWriter, r *http.Request) {
