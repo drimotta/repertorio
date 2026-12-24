@@ -78,7 +78,8 @@ func (s *SQLiteStore) createUser(ctx context.Context, email, phone, name, passwo
 }
 
 // AuthenticateUser verifies an email/password pair against non-deleted users
-// and returns the matching active user.
+// and returns the matching active user. An unknown email takes as long as a wrong
+// password, so timing does not reveal who has an account.
 func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password string) (auth.User, error) {
 	normEmail := strings.ToLower(strings.TrimSpace(email))
 	var (
@@ -92,6 +93,7 @@ func (s *SQLiteStore) AuthenticateUser(ctx context.Context, email, password stri
 		WHERE email = ? AND deleted_at IS NULL
 	`, normEmail).Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &adminInt, &u.Locale, &hash, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
+		auth.SpendVerification(password)
 		return auth.User{}, ErrUnauthorized
 	}
 	if err != nil {

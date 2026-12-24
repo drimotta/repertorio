@@ -135,6 +135,14 @@ func VerifyPassword(password, encoded string) bool {
 	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
 
+// SpendVerification does the work of checking password without having a hash to
+// check it against. Call it when an account does not exist, so that the reply
+// takes as long as for one that does.
+func SpendVerification(password string) {
+	// Same cost settings as HashPassword; the values themselves do not matter.
+	_, _ = pbkdf2.Key(sha256.New, password, make([]byte, saltBytes), pbkdf2Iterations, keyBytes)
+}
+
 // NewSessionToken generates a cryptographically random 32-byte hex session token.
 func NewSessionToken() (string, error) {
 	buf := make([]byte, 32)
