@@ -140,6 +140,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
 	mux.HandleFunc("GET /band", s.handleBandPage)
+	mux.HandleFunc("GET /projects", s.handleProjectsPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
@@ -188,6 +189,10 @@ func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleBandPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.BandPage(s.requestLocale(r)))
+}
+
+func (s *Server) handleProjectsPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.ProjectsPage(s.requestLocale(r)))
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {

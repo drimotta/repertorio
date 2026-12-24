@@ -20,9 +20,10 @@ func TestAppShellPages(t *testing.T) {
 		page   templ.Component
 		active string
 	}{
-		"index":   {view.IndexPage("en"), `href="/" class="nav-item is-active" aria-current="page"`},
-		"details": {view.DetailsPage("en"), `href="/" class="nav-item is-active"`},
-		"band":    {view.BandPage("en"), `href="/band" class="nav-item is-active" aria-current="page"`},
+		"index":    {view.IndexPage("en"), `href="/" class="nav-item is-active" aria-current="page"`},
+		"details":  {view.DetailsPage("en"), `href="/" class="nav-item is-active"`},
+		"band":     {view.BandPage("en"), `href="/band" class="nav-item is-active" aria-current="page"`},
+		"projects": {view.ProjectsPage("en"), `href="/projects" class="nav-item is-active" aria-current="page"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -76,5 +77,24 @@ func TestBandPage(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Errorf("BandPage missing %q", want)
 		}
+	}
+}
+
+func TestProjectsPage(t *testing.T) {
+	t.Parallel()
+	html := renderComponent(t, view.ProjectsPage("en"))
+	for _, want := range []string{
+		`<title>Projects — Repertoire</title>`, `id="upcoming-rows"`, `id="past-rows"`, `id="tour-rows"`, `id="venue-rows"`,
+		`id="modal-project"`, `type="datetime-local"`, `id="project-venue"`, `id="project-tour"`,
+		`id="modal-setlist"`, `id="modal-venue"`, `id="modal-delete"`,
+		`src="/ui.js"`, `src="/setlist.js"`, `src="/projects.js"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("ProjectsPage missing %q", want)
+		}
+	}
+	// Editing controls stay hidden until the caller is known to be an owner.
+	if !strings.Contains(html, `id="project-create-actions" class="row-actions" hidden`) {
+		t.Error("create actions must start hidden")
 	}
 }

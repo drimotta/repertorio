@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// ProjectsPage renders the band's rehearsals, shows, tours, and venues. Rows
+// are filled in by projects.js; owner-only controls start hidden and the API
+// enforces the role.
+templ ProjectsPage(locale string) {
+	@AppShell(locale, i18n.T(locale, "project.page_title"), pageProjects, "nav.projects", "/ui.js", "/setlist.js", "/projects.js") {
+		<main class="app-content" id="projects-content">
+			<div class="section-header">
+				<div>
+					<h1 class="section-title" data-i18n="nav.projects">{ i18n.T(locale, "nav.projects") }</h1>
+					<p class="section-subtitle" data-i18n="project.subtitle">{ i18n.T(locale, "project.subtitle") }</p>
+				</div>
+				<div id="project-create-actions" class="row-actions" hidden>
+					@createButton(locale, "new-rehearsal-btn", "project.new_rehearsal")
+					@createButton(locale, "new-show-btn", "project.new_show")
+					@createButton(locale, "new-tour-btn", "project.new_tour")
+				</div>
+			</div>
+			<section class="band-section" aria-labelledby="upcoming-heading">
+				<h2 id="upcoming-heading" class="band-section-title" data-i18n="project.upcoming">{ i18n.T(locale, "project.upcoming") }</h2>
+				@projectTable(locale, "upcoming-rows", stopColumns)
+			</section>
+			<section class="band-section" aria-labelledby="tours-heading">
+				<h2 id="tours-heading" class="band-section-title" data-i18n="project.tours">{ i18n.T(locale, "project.tours") }</h2>
+				@projectTable(locale, "tour-rows", []string{"project.name", "project.dates", "project.setlist"})
+			</section>
+			<details id="past-section" class="band-section" hidden>
+				<summary class="band-section-title" data-i18n="project.past">{ i18n.T(locale, "project.past") }</summary>
+				@projectTable(locale, "past-rows", stopColumns)
+			</details>
+			<section id="venues-section" class="band-section" aria-labelledby="venues-heading" hidden>
+				<div class="section-header">
+					<h2 id="venues-heading" class="band-section-title" data-i18n="project.venues">{ i18n.T(locale, "project.venues") }</h2>
+					@createButton(locale, "new-venue-btn", "project.new_venue")
+				</div>
+				@projectTable(locale, "venue-rows", []string{"project.name", "project.address", "project.city"})
+			</section>
+		</main>
+		@projectModals(locale)
+	}
+}
+
+// stopColumns heads the tables of rehearsals and shows, past and upcoming.
+var stopColumns = []string{"project.starts_at", "project.kind", "project.venue", "project.tour", "project.setlist"}
+
+// createButton renders one "new ..." button.
+templ createButton(locale, id, labelKey string) {
+	<button type="button" id={ id } class="btn btn-outline">
+		@IconPlus()
+		<span data-i18n={ labelKey }>{ i18n.T(locale, labelKey) }</span>
+	</button>
+}
+
+// projectTable renders an empty table with translated headings and a trailing
+// actions column.
+templ projectTable(locale, bodyID string, columns []string) {
+	<div class="table-card">
+		<div class="table-scroll">
+			<table class="data-table">
+				<thead>
+					<tr>
+						for _, key := range columns {
+							<th scope="col" data-i18n={ key }>{ i18n.T(locale, key) }</th>
+						}
+						<th scope="col" class="col-actions" data-i18n="admin.actions">{ i18n.T(locale, "admin.actions") }</th>
+					</tr>
+				</thead>
+				<tbody id={ bodyID }></tbody>
+			</table>
+		</div>
+	</div>
+}
+
+// projectModals renders the project, setlist, venue, and deletion dialogs. One
+// project dialog serves every kind; projects.js hides what a tour does not have.
+templ projectModals(locale string) {
+	@bandModal(locale, "modal-project", "project.new_show", "admin.save", "btn-primary") {
+		<div class="field">
+			<label id="project-name-label" for="project-name" class="field-label" data-i18n="project.name_optional">{ i18n.T(locale, "project.name_optional") }</label>
+			<input id="project-name" type="text" class="field-input" maxlength="120" autocomplete="off"/>
+		</div>
+		<div class="field" data-stop-field>
+			<label for="project-starts-at" class="field-label" data-i18n="project.starts_at">{ i18n.T(locale, "project.starts_at") }</label>
+			<input id="project-starts-at" type="datetime-local" class="field-input"/>
+		</div>
+		<div class="field" data-stop-field>
+			<label for="project-venue" class="field-label" data-i18n="project.venue">{ i18n.T(locale, "project.venue") }</label>
+			<select id="project-venue" class="field-input"></select>
+		</div>
+		<div id="project-new-venue" class="field-group" hidden>
+			@venueFields(locale, "project-venue")
+		</div>
+		<div class="field" data-stop-field>
+			<label for="project-tour" class="field-label" data-i18n="project.tour">{ i18n.T(locale, "project.tour") }</label>
+			<select id="project-tour" class="field-input"></select>
+		</div>
+	}
+	@bandModal(locale, "modal-setlist", "project.setlist", "admin.save", "btn-primary") {
+		<p id="setlist-summary" class="section-subtitle" aria-live="polite"></p>
+		<ol id="setlist-songs" class="setlist-songs"></ol>
+		<div class="field" id="setlist-add-field">
+			<label for="setlist-add" class="field-label" data-i18n="project.setlist_add">{ i18n.T(locale, "project.setlist_add") }</label>
+			<select id="setlist-add" class="field-input"></select>
+		</div>
+	}
+	@bandModal(locale, "modal-venue", "project.new_venue", "admin.save", "btn-primary") {
+		@venueFields(locale, "venue")
+	}
+	@bandModal(locale, "modal-delete", "project.delete_title", "project.delete", "btn-danger") {
+		<p class="confirm-text"><span data-i18n="project.delete_confirm">{ i18n.T(locale, "project.delete_confirm") }</span> <strong id="delete-name"></strong></p>
+		<p id="delete-hint" class="section-subtitle"></p>
+	}
+}
+
+// venueFields renders the inputs of a venue, both in its own dialog and inline
+// while scheduling. prefix keeps the element IDs unique.
+templ venueFields(locale, prefix string) {
+	<div class="field">
+		<label for={ prefix + "-name" } class="field-label" data-i18n="project.name">{ i18n.T(locale, "project.name") }</label>
+		<input id={ prefix + "-name" } type="text" class="field-input" maxlength="120" autocomplete="off"/>
+	</div>
+	<div class="field">
+		<label for={ prefix + "-address" } class="field-label" data-i18n="project.address">{ i18n.T(locale, "project.address") }</label>
+		<input id={ prefix + "-address" } type="text" class="field-input" maxlength="200" autocomplete="off"/>
+	</div>
+	<div class="field">
+		<label for={ prefix + "-city" } class="field-label" data-i18n="project.city">{ i18n.T(locale, "project.city") }</label>
+		<input id={ prefix + "-city" } type="text" class="field-input" maxlength="80" autocomplete="off"/>
+	</div>
+}
