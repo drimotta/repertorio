@@ -104,3 +104,40 @@ func TestStylesheetsHaveNoDeadRules(t *testing.T) {
 		}
 	}
 }
+
+// TestRulesDoNotRepeatEachOther checks that no two rules share most of a
+// component. Give the elements a common class, or group the selectors, instead.
+func TestRulesDoNotRepeatEachOther(t *testing.T) {
+	t.Parallel()
+	const tooMany = 8 // Fewer are common idioms, such as a bare button with a centered icon.
+	type rule struct {
+		selector string
+		body     map[string]bool
+	}
+	var rules []rule
+	for _, name := range ownStylesheets {
+		// Rules inside @media are indented, so this matches only the main ones.
+		for _, m := range regexp.MustCompile(`(?m)^([^\s@{}][^{}]*)\{([^{}]*)\}`).FindAllStringSubmatch(readCSS(t, name), -1) {
+			r := rule{strings.Join(strings.Fields(m[1]), " "), map[string]bool{}}
+			for _, declaration := range strings.Split(m[2], ";\n") {
+				if declaration = strings.Join(strings.Fields(declaration), " "); declaration != "" {
+					r.body[declaration] = true
+				}
+			}
+			rules = append(rules, r)
+		}
+	}
+	for i, a := range rules {
+		for _, b := range rules[i+1:] {
+			shared := 0
+			for declaration := range a.body {
+				if b.body[declaration] {
+					shared++
+				}
+			}
+			if shared >= tooMany {
+				t.Errorf("%q and %q share %d declarations", a.selector, b.selector, shared)
+			}
+		}
+	}
+}
