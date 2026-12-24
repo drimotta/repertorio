@@ -26,6 +26,8 @@
     tuning: document.getElementById("detail-tuning"),
     streaming: document.getElementById("detail-streaming"),
     streamingOpen: document.getElementById("streaming-open-link"),
+    player: document.getElementById("streaming-player"),
+    removeStreamingBtn: document.getElementById("remove-streaming-btn"),
     lyrics: document.getElementById("detail-lyrics"),
     notes: document.getElementById("detail-notes"),
     saveBtn: document.getElementById("save-details-btn"),
@@ -78,6 +80,42 @@
     }
   }
 
+  /** Names the player for screen readers in the current language. */
+  function updatePlayerTitle() {
+    const frame = els.player.querySelector("iframe");
+    if (frame) frame.title = t("details.player_title", { service: frame.dataset.service });
+  }
+
+  /**
+   * Shows the player of the saved streaming link in place of its input, or the
+   * input when there is no player.
+   * @param {?{service: string, url: string, height: number}} player Sent by the
+   *   server, which only builds addresses of services it knows.
+   */
+  function showPlayer(player) {
+    els.streaming.hidden = Boolean(player);
+    els.player.hidden = !player;
+    els.removeStreamingBtn.hidden = !player;
+    if (!player) {
+      els.player.replaceChildren(); // Also stops the music.
+      return;
+    }
+    const current = els.player.querySelector("iframe");
+    // Saving other fields must not interrupt a song that is playing.
+    if (current && current.src === player.url) return;
+
+    const frame = document.createElement("iframe");
+    frame.className = "streaming-frame";
+    frame.dataset.service = player.service;
+    frame.height = player.height;
+    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    // The site's own policy hides the referrer, which YouTube needs to play.
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.src = player.url;
+    els.player.replaceChildren(frame);
+    updatePlayerTitle();
+  }
+
   function loadDetails() {
     if (!songId) {
       setStatus(t("details.no_song"), true);
@@ -107,6 +145,7 @@
         els.notes.value = d.notes || "";
         syncCoverVisibility();
         syncStreamingLink();
+        showPlayer(d.streamingPlayer);
         songName = d.name || "";
         isLoaded = true;
         updatePageTitle();
@@ -153,6 +192,8 @@
         els.duration.value = saved.duration || "";
         prevDuration = els.duration.value;
         els.key.value = saved.key || "";
+        // The link may have been edited again while the request ran.
+        if (els.streaming.value === payload.streamingUrl) showPlayer(saved.streamingPlayer);
         songName = saved.name || "";
         updatePageTitle();
         setStatus(t("details.saved"));
@@ -187,6 +228,16 @@
 
   els.streaming.addEventListener("input", syncStreamingLink);
 
+  // Like clearing the cover artist, this only takes effect once saved.
+  els.removeStreamingBtn.addEventListener("click", function () {
+    els.streaming.value = "";
+    isDirty = true;
+    showPlayer(null);
+    syncStreamingLink();
+    // The clicked button is now hidden; keep keyboard focus in the same cell.
+    els.streaming.focus();
+  });
+
   els.form.addEventListener("input", function () { isDirty = true; });
   els.clearCoverBtn.addEventListener("click", function () { isDirty = true; });
   els.saveBtn.addEventListener("click", saveDetails);
@@ -200,6 +251,7 @@
     // Before the song arrives there is nothing to redraw.
     if (!isLoaded) return;
     updatePageTitle();
+    updatePlayerTitle();
   });
 
   global.RepertorioDetails = {

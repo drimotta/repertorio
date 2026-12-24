@@ -145,7 +145,8 @@ templ detailsMetaRow(locale string) {
 }
 
 // detailsLinksRow renders Row 3 of the details card: streaming URL input with
-// quick-open link and the Google Drive menu.
+// quick-open link and the Google Drive menu. Once a link with a player is saved,
+// details.js shows the player and its remove button in place of the input.
 templ detailsLinksRow(locale string) {
 	<div class="details-row details-row--links">
 		<div class="details-cell details-cell--streaming">
@@ -157,9 +158,21 @@ templ detailsLinksRow(locale string) {
 				placeholder={ i18n.T(locale, "details.streaming_label") }
 				autocomplete="off"
 			/>
+			<div id="streaming-player" class="streaming-player" hidden></div>
 			<a id="streaming-open-link" class="streaming-open" href="#" target="_blank" rel="noopener noreferrer" hidden title={ i18n.T(locale, "details.open_link") } aria-label={ i18n.T(locale, "details.open_link") }>
 				@IconExternalLink()
 			</a>
+			<button
+				type="button"
+				id="remove-streaming-btn"
+				class="delete-button"
+				hidden
+				title={ i18n.T(locale, "details.remove_player") }
+				aria-label={ i18n.T(locale, "details.remove_player") }
+				data-i18n-label="details.remove_player"
+			>
+				@IconTrash()
+			</button>
 		</div>
 		<div class="details-cell details-cell--gdrive">
 			@driveMenu(locale)
