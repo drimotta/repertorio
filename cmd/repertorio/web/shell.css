@@ -787,6 +787,7 @@
 .sidebar-link[hidden],
 .sidebar-band-select[hidden],
 .app-shell .btn[hidden],
+.row-actions[hidden],
 .app-toast[hidden] {
   display: none;
 }
