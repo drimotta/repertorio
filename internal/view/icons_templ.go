@@ -158,8 +158,8 @@ func IconTrash() templ.Component {
 	})
 }
 
-// IconGoogleDrive renders the Google Drive mark on the attachment menu button
-// in the song details view.
+// IconGoogleDrive renders the Google Drive mark on the upload menu of the song
+// details view.
 func IconGoogleDrive() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -185,8 +185,8 @@ func IconGoogleDrive() templ.Component {
 	})
 }
 
-// IconArrowUp renders the upward arrow of the upload/add items inside the
-// Google Drive attachment menu.
+// IconArrowUp renders the upward arrow of the upload items inside the Google
+// Drive menu.
 func IconArrowUp() templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

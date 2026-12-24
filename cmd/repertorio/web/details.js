@@ -1,7 +1,8 @@
 /**
  * Song details page controller (docs/details.jpg & docs/google-drive-dropdown.jpg).
  * Loads and persists extended song metadata via GET /api/songs/{id} and
- * PUT /api/songs/{id}/details.
+ * PUT /api/songs/{id}/details. The song's links are handled by links.js, and
+ * uploads to Google Drive by drive.js.
  */
 (function (global, document) {
   "use strict";
@@ -10,13 +11,6 @@
   const songId = params.get("id");
   const StoreAPI = global.RepertorioStore;
   const t = global.RepertorioI18n.t;
-
-  // Attachment categories are stored in Portuguese; these are their labels.
-  const CATEGORY_KEYS = {
-    "tab/partitura": "details.tab_sheet",
-    "gravação": "details.recording",
-    "ideias": "details.ideas"
-  };
 
   const els = {
     form: document.getElementById("details-form"),
@@ -33,19 +27,16 @@
     tuning: document.getElementById("detail-tuning"),
     streaming: document.getElementById("detail-streaming"),
     streamingOpen: document.getElementById("streaming-open-link"),
-    gdriveBtn: document.getElementById("gdrive-btn"),
-    gdriveDropdown: document.getElementById("gdrive-dropdown"),
     lyrics: document.getElementById("detail-lyrics"),
     notes: document.getElementById("detail-notes"),
-    attachmentsList: document.getElementById("attachments-list"),
     saveBtn: document.getElementById("save-details-btn"),
     saveStatus: document.getElementById("save-status")
   };
 
-  let attachments = [];
   let prevDuration = "";
   let songName = "";
   let isLoaded = false;
+  let isDirty = false; // Whether the form has edits that were not saved.
 
   /** Fills the major/minor suggestions with names in the current language. */
   function renderKeyOptions() {
@@ -55,13 +46,6 @@
       opt.label = entry.label;
       return opt;
     }));
-  }
-
-  /** Returns the translated name of a stored attachment category. */
-  function categoryLabel(category) {
-    if (!category) return t("details.file");
-    const key = CATEGORY_KEYS[category];
-    return key ? t(key) : category;
   }
 
   /** Shows the saved song name in the browser tab. */
@@ -95,50 +79,6 @@
     }
   }
 
-  function renderAttachments() {
-    els.attachmentsList.textContent = "";
-    if (!attachments.length) {
-      const empty = document.createElement("li");
-      empty.className = "attachments-empty";
-      empty.textContent = t("details.attachments_empty");
-      els.attachmentsList.appendChild(empty);
-      return;
-    }
-
-    attachments.forEach(function (att, idx) {
-      const li = document.createElement("li");
-      li.className = "attachment-item";
-
-      const badge = document.createElement("span");
-      badge.className = "attachment-badge";
-      badge.textContent = categoryLabel(att.category);
-
-      const link = document.createElement("a");
-      link.className = "attachment-link";
-      link.textContent = att.name || att.url;
-      link.href = att.url || "#";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "delete-button";
-      del.title = t("details.remove_attachment");
-      del.setAttribute("aria-label", del.title + ": " + link.textContent);
-      del.appendChild(global.RepertorioShell.icon("fa-solid fa-xmark"));
-      del.addEventListener("click", function () {
-        attachments.splice(idx, 1);
-        renderAttachments();
-        saveDetails();
-      });
-
-      li.appendChild(badge);
-      li.appendChild(link);
-      li.appendChild(del);
-      els.attachmentsList.appendChild(li);
-    });
-  }
-
   function loadDetails() {
     if (!songId) {
       setStatus(t("details.no_song"), true);
@@ -166,10 +106,8 @@
         els.streaming.value = d.streamingUrl || "";
         els.lyrics.value = d.lyrics || "";
         els.notes.value = d.notes || "";
-        attachments = Array.isArray(d.attachments) ? d.attachments : [];
         syncCoverVisibility();
         syncStreamingLink();
-        renderAttachments();
         songName = d.name || "";
         isLoaded = true;
         updatePageTitle();
@@ -179,8 +117,10 @@
       });
   }
 
+  /** Saves the form; the promise tells whether it worked. */
   function saveDetails() {
-    if (!songId) return;
+    if (!songId) return Promise.resolve(false);
+    isDirty = false; // Edits made while the request runs count as new.
     setStatus(t("details.saving"));
 
     // The server only knows Portuguese key names, so "D minor" is sent as "Dm".
@@ -196,11 +136,10 @@
       tuning: els.tuning.value,
       streamingUrl: els.streaming.value,
       lyrics: els.lyrics.value,
-      notes: els.notes.value,
-      attachments: attachments
+      notes: els.notes.value
     };
 
-    fetch("/api/songs/" + encodeURIComponent(songId) + "/details", {
+    return fetch("/api/songs/" + encodeURIComponent(songId) + "/details", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -218,9 +157,12 @@
         songName = saved.name || "";
         updatePageTitle();
         setStatus(t("details.saved"));
+        return true;
       })
       .catch(function (err) {
+        isDirty = true;
         setStatus(err.message, true);
+        return false;
       });
   }
 
@@ -246,41 +188,8 @@
 
   els.streaming.addEventListener("input", syncStreamingLink);
 
-  // GDRIVE dropdown toggle and menu items.
-  els.gdriveBtn.addEventListener("click", function (event) {
-    event.stopPropagation();
-    const open = !els.gdriveDropdown.hidden;
-    els.gdriveDropdown.hidden = open;
-    els.gdriveBtn.setAttribute("aria-expanded", String(!open));
-  });
-
-  els.gdriveDropdown.addEventListener("click", function (event) {
-    const item = event.target.closest(".gdrive-item");
-    if (!item) return;
-    const category = item.dataset.category;
-    els.gdriveDropdown.hidden = true;
-    els.gdriveBtn.setAttribute("aria-expanded", "false");
-
-    const name = global.prompt(t("details.prompt_name", { category: categoryLabel(category) }));
-    if (!name) return;
-    const url = global.prompt(t("details.prompt_url"), "https://drive.google.com/");
-    if (url === null) return;
-
-    attachments.push({
-      id: "att-" + Date.now(),
-      category: category,
-      name: name.trim(),
-      url: url.trim()
-    });
-    renderAttachments();
-    saveDetails();
-  });
-
-  document.addEventListener("click", function () {
-    els.gdriveDropdown.hidden = true;
-    els.gdriveBtn.setAttribute("aria-expanded", "false");
-  });
-
+  els.form.addEventListener("input", function () { isDirty = true; });
+  els.clearCoverBtn.addEventListener("click", function () { isDirty = true; });
   els.saveBtn.addEventListener("click", saveDetails);
   els.form.addEventListener("submit", function (event) {
     event.preventDefault();
@@ -291,9 +200,19 @@
     renderKeyOptions();
     // Before the song arrives there is nothing to redraw.
     if (!isLoaded) return;
-    renderAttachments();
     updatePageTitle();
   });
+
+  global.RepertorioDetails = {
+    /**
+     * Saves pending edits before leaving the page. Resolves to false when they
+     * could not be saved, in which case the caller should stay.
+     */
+    savePending: function () {
+      // Saving an unloaded form would overwrite the song with blanks.
+      return isLoaded && isDirty ? saveDetails() : Promise.resolve(true);
+    }
+  };
 
   renderKeyOptions();
   loadDetails();

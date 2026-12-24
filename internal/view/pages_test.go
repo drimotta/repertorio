@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"software.drimotta.dev/repertorio/internal/link"
 	"software.drimotta.dev/repertorio/internal/view"
 )
 
@@ -86,14 +87,25 @@ func TestDetailsPage(t *testing.T) {
 		`id="streaming-open-link"`,
 		`id="gdrive-btn"`,
 		`id="gdrive-dropdown"`,
-		`data-category="tab/partitura"`,
-		`data-category="gravação"`,
-		`data-category="ideias"`,
+		`data-category="recordings"`,
+		`data-category="tabs"`,
+		`data-category="ideas"`,
+		`data-category="others"`,
+		`id="drive-message"`,
+		`id="drive-connect"`,
+		`id="drive-disconnect"`,
+		`id="drive-file"`,
+		`id="upload-status"`,
 		`id="detail-lyrics"`,
 		`id="detail-notes"`,
-		`id="attachments-list"`,
+		`id="links-list"`,
+		`id="add-link-btn"`,
+		`id="modal-link"`,
 		`<script defer src="/i18n.js"></script>`,
 		`<script defer src="/store.js"></script>`,
+		`<script defer src="/ui.js"></script>`,
+		`<script defer src="/links.js"></script>`,
+		`<script defer src="/drive.js"></script>`,
 		`<script defer src="/details.js"></script>`,
 	}
 	for _, want := range required {
@@ -113,6 +125,22 @@ func TestDetailsPage(t *testing.T) {
 		if !strings.Contains(enHTML, want) {
 			t.Errorf("DetailsPage(en) missing localized text %q", want)
 		}
+	}
+}
+
+// TestDetailsPageLinkForm checks that pasting a link offers every category, and
+// that the dialog is outside the details form, since forms cannot be nested.
+func TestDetailsPageLinkForm(t *testing.T) {
+	t.Parallel()
+
+	html := renderComponent(t, view.DetailsPage("en"))
+	for _, category := range link.Categories {
+		if !strings.Contains(html, `<option value="`+string(category)+`"`) {
+			t.Errorf("link dialog is missing the %s category", category)
+		}
+	}
+	if strings.Index(html, `id="modal-link"`) < strings.Index(html, `</main>`) {
+		t.Error("link dialog should come after the page content")
 	}
 }
 
