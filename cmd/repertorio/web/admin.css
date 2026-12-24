@@ -31,11 +31,7 @@
 }
 
 .kpi-card {
-  background: var(--surface-card);
-  border: 1px solid var(--line-card);
-  border-radius: var(--radius-card);
   padding: 18px 20px;
-  box-shadow: var(--shadow-card);
 }
 
 .kpi-label {
@@ -67,11 +63,7 @@
 }
 
 .panel-card {
-  background: var(--surface-card);
-  border: 1px solid var(--line-card);
-  border-radius: var(--radius-card);
   padding: 16px 18px;
-  box-shadow: var(--shadow-card);
 }
 
 .panel-card-header {

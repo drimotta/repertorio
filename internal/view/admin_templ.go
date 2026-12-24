@@ -515,7 +515,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</p></div></div><div class=\"kpi-grid\"><article class=\"kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.users\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "</p></div></div><div class=\"kpi-grid\"><article class=\"card kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.users\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -541,7 +541,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></div></article><article class=\"kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.bands\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 40, "</span></div></article><article class=\"card kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.bands\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -567,7 +567,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</div></article><article class=\"kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.songs\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 42, "</div></article><article class=\"card kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.songs\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -593,7 +593,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</div></article><article class=\"kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.sessions\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 44, "</div></article><article class=\"card kpi-card\"><div class=\"kpi-label\" data-i18n=\"admin.sessions\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -619,7 +619,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</div></article></div><div class=\"overview-panels\"><div class=\"panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_users\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</div></article></div><div class=\"overview-panels\"><div class=\"card panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_users\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -653,7 +653,7 @@ func adminOverviewSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</button></div><div id=\"overview-recent-users\" class=\"mini-list\"></div></div><div class=\"panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_bands\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "</button></div><div id=\"overview-recent-users\" class=\"mini-list\"></div></div><div class=\"card panel-card\"><div class=\"panel-card-header\"><h2 class=\"panel-card-title\" data-i18n=\"admin.recent_bands\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -820,7 +820,7 @@ func adminUsersSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</button></div></div><div class=\"table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "</button></div></div><div class=\"card table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1005,7 +1005,7 @@ func adminBandsSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" data-i18n-placeholder=\"admin.search_bands\"></div></div><div class=\"table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "\" data-i18n-placeholder=\"admin.search_bands\"></div></div><div class=\"card table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1190,7 +1190,7 @@ func adminSongsSection(locale string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, "</option></select></div><div class=\"table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 90, "</option></select></div><div class=\"card table-card\"><div class=\"table-scroll\"><table class=\"data-table\"><thead><tr><th data-i18n=\"admin.name\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

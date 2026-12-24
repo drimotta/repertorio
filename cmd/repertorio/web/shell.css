@@ -312,12 +312,16 @@
 
 /* Tables & Badges */
 
-.table-card {
+/* The white box that holds one subject. Add a class for its padding. */
+.card {
   background: var(--surface-card);
   border: 1px solid var(--line-card);
   border-radius: var(--radius-card);
-  overflow: hidden;
   box-shadow: var(--shadow-card);
+}
+
+.table-card {
+  overflow: hidden;
 }
 
 .table-scroll {
@@ -861,10 +865,6 @@ summary.band-section-title {
   gap: 12px;
   margin-bottom: 20px;
   padding: 18px 20px 20px;
-  background: var(--surface-card);
-  border: 1px solid var(--line-card);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
 }
 
 .settings-card .band-section-title,
