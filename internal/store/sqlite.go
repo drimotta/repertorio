@@ -36,7 +36,7 @@ type SQLiteStore struct {
 // DefaultSeedBandID and DefaultSeedBandName identify the demo band created
 // during seeding so seeded songs are always scoped to a valid band.
 const (
-	DefaultSeedBandID   = "seed-band-1"
+	DefaultSeedBandID   = "019b4d2f-0000-7000-88a5-811dd38a5110"
 	DefaultSeedBandName = "Banda Exemplo"
 )
 
@@ -492,7 +492,8 @@ func (s *SQLiteStore) Delete(ctx context.Context, id string) (song.Song, error) 
 
 // Restore clears deleted_at on a soft-deleted song (preserving its original
 // created_at and extended metadata such as lyrics), or inserts
-// a new row if no persisted record exists yet for item.ID.
+// a new row if no persisted record exists yet for item.ID. The new row gets a
+// generated ID if item.ID is not a UUIDv7.
 //
 // A song never changes bands here: if item.ID belongs to another band than
 // item.BandID, Restore returns ErrNotFound. Otherwise a member of one band
@@ -524,7 +525,9 @@ func (s *SQLiteStore) Restore(ctx context.Context, item song.Song) error {
 
 	now := unixNow()
 	id := strings.TrimSpace(item.ID)
-	if id != "" {
+	// The browser names a song "temp-..." until its creation finishes. If that
+	// song is removed and restored meanwhile, it gets a real ID here.
+	if isUUIDv7(id) {
 		var ownerBandID string
 		err := s.db.QueryRowContext(ctx, `SELECT band_id FROM songs WHERE id = ?`, id).Scan(&ownerBandID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -599,4 +602,10 @@ func newID() (string, error) {
 		return "", fmt.Errorf("generate uuidv7: %w", err)
 	}
 	return id.String(), nil
+}
+
+// isUUIDv7 reports whether id has the canonical form that newID generates.
+func isUUIDv7(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed.Version() == 7 && parsed.String() == id
 }

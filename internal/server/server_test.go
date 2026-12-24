@@ -133,7 +133,7 @@ func TestServer_APILifecycle(t *testing.T) {
 	}
 
 	// POST /api/songs creates a new band-scoped song.
-	body := bytes.NewBufferString(`{"bandId":"seed-band-1","name":"Pais e Filhos","duration":"5:08","key":"f#m"}`)
+	body := bytes.NewBufferString(`{"bandId":"` + store.DefaultSeedBandID + `","name":"Pais e Filhos","duration":"5:08","key":"f#m"}`)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/songs", body))
 	if rec.Code != http.StatusCreated {
@@ -192,14 +192,14 @@ func TestServer_DetailsEndpoints(t *testing.T) {
 	// PUT /api/songs/{id}/details updates extended metadata.
 	payload := `{"name":"Caos Honesto","duration":"4:20","key":"em","isCover":true,"coverArtist":"Artista Teste","bpm":"120","tuning":"Drop F#","streamingUrl":"https://open.spotify.com/track/1","lyrics":"Linha 1","notes":"Nota 1"}`
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/songs/seed-1/details", bytes.NewBufferString(payload)))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/songs/"+song.SeedSongs[0].ID+"/details", bytes.NewBufferString(payload)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT details status = %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
 
 	// GET /api/songs/{id} returns saved details.
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/songs/seed-1", nil))
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/songs/"+song.SeedSongs[0].ID, nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET details status = %d, want 200 (%s)", rec.Code, rec.Body.String())
 	}
