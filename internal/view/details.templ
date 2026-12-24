@@ -9,7 +9,7 @@ import "software.drimotta.dev/repertorio/internal/i18n"
 // attribution, musical metadata, streaming/Drive links, lyrics, notes, and
 // attachments.
 templ DetailsPage(locale string) {
-	@Layout(locale, i18n.T(locale, "details.page_title"), "/i18n.js", "/store.js", "/details.js") {
+	@AppShell(locale, i18n.T(locale, "details.page_title"), pageDetails, "details.title", "/store.js", "/details.js") {
 		<main class="page details-page">
 			@detailsHeader(locale)
 			<form id="details-form" class="details-card" novalidate>

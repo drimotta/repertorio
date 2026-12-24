@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package view
+
+import "software.drimotta.dev/repertorio/internal/i18n"
+
+// BandPage renders the band management page. Members and invites are filled in
+// by band.js; owner-only controls start hidden and the API enforces the role.
+templ BandPage(locale string) {
+	@AppShell(locale, i18n.T(locale, "band.page_title"), pageBand, "nav.band", "/band.js") {
+		<main class="app-content" id="band-content">
+			<div class="section-header">
+				<div>
+					<h1 id="band-heading" class="section-title">{ i18n.T(locale, "nav.band") }</h1>
+					<p class="section-subtitle" data-i18n="band.subtitle">{ i18n.T(locale, "band.subtitle") }</p>
+				</div>
+				<button type="button" id="band-rename-btn" class="btn btn-outline" data-i18n="band.rename" hidden>{ i18n.T(locale, "band.rename") }</button>
+			</div>
+			<section class="band-section" aria-labelledby="members-heading">
+				<h2 id="members-heading" class="band-section-title" data-i18n="band.members">{ i18n.T(locale, "band.members") }</h2>
+				<div class="table-card">
+					<div class="table-scroll">
+						<table class="data-table">
+							<thead>
+								<tr>
+									for _, key := range []string{"band.name", "band.stage_name", "band.instrument", "band.role", "band.contact"} {
+										<th scope="col" data-i18n={ key }>{ i18n.T(locale, key) }</th>
+									}
+									<th scope="col" class="col-actions" data-i18n="admin.actions">{ i18n.T(locale, "admin.actions") }</th>
+								</tr>
+							</thead>
+							<tbody id="band-members"></tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+			<section id="band-invites-section" class="band-section" aria-labelledby="invites-heading" hidden>
+				<div class="section-header">
+					<div>
+						<h2 id="invites-heading" class="band-section-title" data-i18n="band.invites">{ i18n.T(locale, "band.invites") }</h2>
+						<p class="section-subtitle" data-i18n="band.invites_hint">{ i18n.T(locale, "band.invites_hint") }</p>
+					</div>
+					<button type="button" id="band-invite-btn" class="btn btn-primary">
+						@IconPlus()
+						<span data-i18n="band.new_invite">{ i18n.T(locale, "band.new_invite") }</span>
+					</button>
+				</div>
+				<div id="band-invites" class="band-invites"></div>
+			</section>
+		</main>
+		@bandModals(locale)
+	}
+}
+
+// bandModals renders the rename, edit-member, and remove-member dialogs.
+templ bandModals(locale string) {
+	@bandModal(locale, "modal-rename", "band.rename", "admin.save", "btn-primary") {
+		<div class="field">
+			<label for="rename-name" class="field-label" data-i18n="admin.band_name">{ i18n.T(locale, "admin.band_name") }</label>
+			<input id="rename-name" type="text" class="field-input" maxlength="120" autocomplete="off"/>
+		</div>
+	}
+	@bandModal(locale, "modal-member", "band.edit_member", "admin.save", "btn-primary") {
+		<div class="field">
+			<label for="member-stage-name" class="field-label" data-i18n="band.stage_name">{ i18n.T(locale, "band.stage_name") }</label>
+			<input id="member-stage-name" type="text" class="field-input" maxlength="80" autocomplete="off"/>
+		</div>
+		<div class="field">
+			<label for="member-instrument" class="field-label" data-i18n="band.instrument">{ i18n.T(locale, "band.instrument") }</label>
+			<input id="member-instrument" type="text" class="field-input" maxlength="80" autocomplete="off"/>
+		</div>
+		<div class="field" id="member-role-field">
+			<label for="member-role" class="field-label" data-i18n="band.role">{ i18n.T(locale, "band.role") }</label>
+			<select id="member-role" class="field-input">
+				<option value="member" data-i18n="band.role_member">{ i18n.T(locale, "band.role_member") }</option>
+				<option value="owner" data-i18n="band.role_owner">{ i18n.T(locale, "band.role_owner") }</option>
+			</select>
+		</div>
+	}
+	@bandModal(locale, "modal-remove", "band.remove_title", "band.remove", "btn-danger") {
+		<p class="confirm-text"><span data-i18n="band.remove_confirm">{ i18n.T(locale, "band.remove_confirm") }</span> <strong id="remove-name"></strong></p>
+	}
+}
+
+// bandModal renders one dialog as a form with a title, an error line, and
+// cancel/submit buttons around the slotted fields.
+templ bandModal(locale, id, titleKey, submitKey, submitClass string) {
+	<div id={ id } class="modal-overlay" hidden>
+		<div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby={ id + "-title" }>
+			<div class="modal-header">
+				<h2 id={ id + "-title" } class="modal-title" data-i18n={ titleKey }>{ i18n.T(locale, titleKey) }</h2>
+				<button type="button" class="icon-btn" data-close-modal aria-label={ i18n.T(locale, "admin.close") }>
+					@IconClose()
+				</button>
+			</div>
+			<form class="modal-form" novalidate>
+				{ children... }
+				<p class="form-error" role="alert"></p>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline" data-close-modal data-i18n="admin.cancel">{ i18n.T(locale, "admin.cancel") }</button>
+					<button type="submit" class={ "btn", submitClass } data-i18n={ submitKey }>{ i18n.T(locale, submitKey) }</button>
+				</div>
+			</form>
+		</div>
+	</div>
+}

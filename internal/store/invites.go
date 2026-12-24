@@ -30,6 +30,10 @@ var (
 	ErrBandNameRequired = errors.New("band name is required")
 	// ErrInvalidPhone is returned when a provided phone number fails E.164 format validation.
 	ErrInvalidPhone = errors.New("invalid phone number")
+	// ErrInviteUnbound is returned when an existing user tries to join a band using an unbound invite.
+	ErrInviteUnbound = errors.New("invite is not bound to a band")
+	// ErrAlreadyBandMember is returned when a user redeems an invite for a band they already belong to.
+	ErrAlreadyBandMember = errors.New("user is already a member of this band")
 )
 
 var (
@@ -92,6 +96,8 @@ type AcceptInviteInput struct {
 	PasswordConfirm string
 	BandName        string
 	SoloArtist      bool
+	StageName       string
+	Instrument      string
 }
 
 // CreateInvite creates a new persisted invite token. If bandID is empty, the invite
@@ -249,11 +255,13 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 	}
 
 	var band auth.Band
+	normStage := strings.TrimSpace(in.StageName)
+	normInst := strings.TrimSpace(in.Instrument)
 	if inv.BandID != "" {
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
-			VALUES (?, ?, 'member', ?, ?, NULL)
-		`, userID, inv.BandID, now, now); err != nil {
+			INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+			VALUES (?, ?, 'member', ?, ?, ?, ?)
+		`, userID, inv.BandID, normStage, normInst, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add invited user to band: %w", err)
 		}
 		band = auth.Band{ID: inv.BandID, Name: inv.BandName, Role: "member"}
@@ -273,9 +281,9 @@ func (s *SQLiteStore) AcceptInvite(ctx context.Context, in AcceptInviteInput) (a
 			return auth.User{}, auth.Band{}, fmt.Errorf("create band from invite: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO band_members (user_id, band_id, role, created_at, updated_at)
-			VALUES (?, ?, 'owner', ?, ?)
-		`, userID, bandID, now, now); err != nil {
+			INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+			VALUES (?, ?, 'owner', ?, ?, ?, ?)
+		`, userID, bandID, normStage, normInst, now, now); err != nil {
 			return auth.User{}, auth.Band{}, fmt.Errorf("add owner to new band: %w", err)
 		}
 		band = auth.Band{ID: bandID, Name: targetName, Role: "owner", CreatedAt: now, UpdatedAt: now}
@@ -353,6 +361,113 @@ func (s *SQLiteStore) ExpireInvite(ctx context.Context, token string) error {
 	`, now, strings.TrimSpace(token))
 	if err != nil {
 		return fmt.Errorf("expire invite: %w", err)
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return ErrInviteNotFound
+	}
+	return nil
+}
+
+// AcceptBandInviteForUser redeems a band-bound invite token on behalf of an
+// already-registered user, adding them to the band with optional stage_name
+// and instrument and marking the invite used inside a single transaction.
+//
+// Membership is checked before burning the token so an accidental click by an
+// existing band mate leaves the invite usable for the intended recipient.
+// Someone removed earlier gets a new membership, always as a regular member;
+// the record of their previous one is left untouched.
+func (s *SQLiteStore) AcceptBandInviteForUser(ctx context.Context, token, userID, stageName, instrument string) (auth.Band, error) {
+	inv, err := s.GetInvite(ctx, token)
+	if err != nil {
+		return auth.Band{}, err
+	}
+	if inv.BandID == "" {
+		return auth.Band{}, ErrInviteUnbound
+	}
+
+	inBand, err := s.IsUserInBand(ctx, userID, inv.BandID)
+	if err != nil {
+		return auth.Band{}, err
+	}
+	if inBand {
+		return auth.Band{}, ErrAlreadyBandMember
+	}
+
+	now := unixNow()
+	normStage := strings.TrimSpace(stageName)
+	normInst := strings.TrimSpace(instrument)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return auth.Band{}, fmt.Errorf("begin accept band invite tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO band_members (user_id, band_id, role, stage_name, instrument, created_at, updated_at)
+		VALUES (?, ?, 'member', ?, ?, ?, ?)
+	`, userID, inv.BandID, normStage, normInst, now, now); err != nil {
+		if isUniqueConstraintErr(err) {
+			return auth.Band{}, ErrAlreadyBandMember
+		}
+		return auth.Band{}, fmt.Errorf("insert band member from invite: %w", err)
+	}
+
+	res, err := tx.ExecContext(ctx, `
+		UPDATE invites SET used_at = ? WHERE token = ? AND used_at IS NULL
+	`, now, inv.Token)
+	if err != nil {
+		return auth.Band{}, fmt.Errorf("mark band invite used: %w", err)
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return auth.Band{}, ErrInviteUsed
+	}
+
+	if err := tx.Commit(); err != nil {
+		return auth.Band{}, fmt.Errorf("commit accept band invite tx: %w", err)
+	}
+	return auth.Band{ID: inv.BandID, Name: inv.BandName, Role: "member"}, nil
+}
+
+// ListPendingBandInvites returns all unused, unexpired invite tokens scoped
+// strictly to bandID so band owners can inspect or revoke open links without
+// seeing invites belonging to other bands.
+func (s *SQLiteStore) ListPendingBandInvites(ctx context.Context, bandID string) ([]Invite, error) {
+	now := unixNow()
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT i.token, i.band_id, b.name, i.email, i.expires_at, i.created_at
+		FROM invites i
+		JOIN bands b ON b.id = i.band_id
+		WHERE i.band_id = ? AND b.deleted_at IS NULL AND i.used_at IS NULL AND i.expires_at > ?
+		ORDER BY i.created_at DESC
+	`, strings.TrimSpace(bandID), now)
+	if err != nil {
+		return nil, fmt.Errorf("list pending band invites: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]Invite, 0)
+	for rows.Next() {
+		var inv Invite
+		if err := rows.Scan(&inv.Token, &inv.BandID, &inv.BandName, &inv.Email, &inv.ExpiresAt, &inv.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan band invite: %w", err)
+		}
+		out = append(out, inv)
+	}
+	return out, rows.Err()
+}
+
+// ExpireBandInvite immediately expires a pending invite token only if it
+// belongs to bandID, preventing cross-band invite revocation.
+func (s *SQLiteStore) ExpireBandInvite(ctx context.Context, bandID, token string) error {
+	now := unixNow()
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE invites
+		SET expires_at = ?
+		WHERE token = ? AND band_id = ? AND used_at IS NULL
+	`, now, strings.TrimSpace(token), strings.TrimSpace(bandID))
+	if err != nil {
+		return fmt.Errorf("expire band invite: %w", err)
 	}
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		return ErrInviteNotFound

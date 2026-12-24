@@ -26,6 +26,9 @@ const langCookieName = "repertorio_lang"
 // Repository defines the persistence operations required by the HTTP handlers.
 type Repository interface {
 	List(ctx context.Context) ([]song.Song, error)
+	ListByBand(ctx context.Context, bandID string) ([]song.Song, error)
+	// SongBandID returns the band owning a song, for access checks.
+	SongBandID(ctx context.Context, id string) (string, error)
 	Create(ctx context.Context, raw song.CreateInput) (song.Song, error)
 	UpdateField(ctx context.Context, id, field, rawValue string) (song.Song, error)
 	GetDetails(ctx context.Context, id string) (song.Details, error)
@@ -33,13 +36,6 @@ type Repository interface {
 	Reorder(ctx context.Context, orderedIDs []string) error
 	Delete(ctx context.Context, id string) (song.Song, error)
 	Restore(ctx context.Context, item song.Song) error
-	ResetDemo(ctx context.Context) error
-}
-
-// BandSongRepository is optionally implemented by repositories that support
-// scoping song listings to a specific band.
-type BandSongRepository interface {
-	ListByBand(ctx context.Context, bandID string) ([]song.Song, error)
 }
 
 // Server wires HTTP routes to a Repository and static web asset filesystem.
@@ -48,6 +44,7 @@ type Server struct {
 	authRepo      AuthRepository
 	adminRepo     AdminRepository
 	inviteRepo    InviteRepository
+	bandRepo      BandRepository
 	resetRepo     PasswordResetRepository
 	mailer        mailer.Sender
 	baseURL       string
@@ -77,6 +74,9 @@ func New(repo Repository, staticFS fs.FS) *Server {
 	}
 	if inv, ok := repo.(InviteRepository); ok {
 		s.inviteRepo = inv
+	}
+	if br, ok := repo.(BandRepository); ok {
+		s.bandRepo = br
 	}
 	if pr, ok := repo.(PasswordResetRepository); ok {
 		s.resetRepo = pr
@@ -121,7 +121,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/auth/band", s.requireAuth(s.handleSwitchBand))
 	mux.HandleFunc("POST /api/bands", s.requireAuth(s.handleCreateBand))
 	mux.HandleFunc("POST /api/auth/signup/{token}", s.handleSignupSubmit)
-	mux.HandleFunc("POST /api/invites", s.requireAuth(s.handleCreateBandMateInvite))
 	mux.HandleFunc("POST /api/auth/forgot-password", s.handleForgotPassword)
 	mux.HandleFunc("POST /api/auth/reset-password", s.handleResetPassword)
 
@@ -129,14 +128,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/songs", s.requireAuth(s.handleCreateSong))
 	mux.HandleFunc("PUT /api/songs/reorder", s.requireAuth(s.handleReorderSongs))
 	mux.HandleFunc("POST /api/songs/restore", s.requireAuth(s.handleRestoreSong))
-	mux.HandleFunc("POST /api/songs/reset", s.requireAuth(s.handleResetDemo))
-	mux.HandleFunc("GET /api/songs/{id}", s.requireAuth(s.handleGetSongDetails))
-	mux.HandleFunc("PUT /api/songs/{id}/details", s.requireAuth(s.handleUpdateSongDetails))
-	mux.HandleFunc("PATCH /api/songs/{id}", s.requireAuth(s.handleUpdateSongField))
-	mux.HandleFunc("DELETE /api/songs/{id}", s.requireAuth(s.handleDeleteSong))
+	mux.HandleFunc("GET /api/songs/{id}", s.requireSongAccess(s.handleGetSongDetails))
+	mux.HandleFunc("PUT /api/songs/{id}/details", s.requireSongAccess(s.handleUpdateSongDetails))
+	mux.HandleFunc("PATCH /api/songs/{id}", s.requireSongAccess(s.handleUpdateSongField))
+	mux.HandleFunc("DELETE /api/songs/{id}", s.requireSongAccess(s.handleDeleteSong))
 
 	mux.HandleFunc("GET /{$}", s.handleIndexPage)
 	mux.HandleFunc("GET /details", s.handleDetailsPage)
+	mux.HandleFunc("GET /band", s.handleBandPage)
 	mux.HandleFunc("GET /login", s.handleLoginPage)
 	mux.HandleFunc("GET /signup/{token}", s.handleSignupPage)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotPasswordPage)
@@ -145,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	// so clean routes are enforced strictly.
 	mux.HandleFunc("GET /index.html", http.NotFound)
 
+	s.registerBandRoutes(mux)
 	s.registerAdminRoutes(mux)
 
 	if s.staticFS != nil {
@@ -181,6 +181,10 @@ func (s *Server) handleDetailsPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.DetailsPage(s.requestLocale(r)))
 }
 
+func (s *Server) handleBandPage(w http.ResponseWriter, r *http.Request) {
+	s.renderPage(w, r, view.BandPage(s.requestLocale(r)))
+}
+
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, view.LoginPage(s.requestLocale(r)))
 }
@@ -205,7 +209,7 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 		items []song.Song
 		err   error
 	)
-	if br, ok := s.repo.(BandSongRepository); ok && s.authRequired && s.authRepo != nil {
+	if s.authRequired && s.authRepo != nil {
 		if user, ok := s.currentUser(r); ok {
 			bandID, _, berr := s.activeBandID(r, user)
 			if berr != nil {
@@ -215,7 +219,7 @@ func (s *Server) handleListSongs(w http.ResponseWriter, r *http.Request) {
 			if bandID == "" {
 				items = []song.Song{}
 			} else {
-				items, err = br.ListByBand(r.Context(), bandID)
+				items, err = s.repo.ListByBand(r.Context(), bandID)
 			}
 		} else {
 			items = []song.Song{}
@@ -245,6 +249,13 @@ func (s *Server) handleCreateSong(w http.ResponseWriter, r *http.Request) {
 			if bandID, _, err := s.activeBandID(r, user); err == nil && bandID != "" {
 				in.BandID = bandID
 			}
+		}
+	}
+	// Without any band, the store rejects the song with a validation error.
+	if strings.TrimSpace(in.BandID) != "" {
+		if err := s.checkBandAccess(r, strings.TrimSpace(in.BandID)); err != nil {
+			handleRepoError(w, err)
+			return
 		}
 	}
 	created, err := s.repo.Create(r.Context(), in)
@@ -306,7 +317,12 @@ func (s *Server) handleReorderSongs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
 		return
 	}
-	if err := s.repo.Reorder(r.Context(), payload.OrderedIDs); err != nil {
+	ids, err := s.accessibleSongs(r, payload.OrderedIDs)
+	if err != nil {
+		handleRepoError(w, err)
+		return
+	}
+	if err := s.repo.Reorder(r.Context(), ids); err != nil {
 		handleRepoError(w, err)
 		return
 	}
@@ -329,27 +345,16 @@ func (s *Server) handleRestoreSong(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "", "Corpo da requisição inválido.")
 		return
 	}
+	// The store refuses IDs owned by a band other than item.BandID.
+	if err := s.checkBandAccess(r, strings.TrimSpace(item.BandID)); err != nil {
+		handleRepoError(w, err)
+		return
+	}
 	if err := s.repo.Restore(r.Context(), item); err != nil {
 		handleRepoError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, item)
-}
-
-func (s *Server) handleResetDemo(w http.ResponseWriter, r *http.Request) {
-	if err := s.repo.ResetDemo(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao restaurar o exemplo.")
-		return
-	}
-	items, err := s.repo.List(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Erro ao carregar o repertório.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"songs":   items,
-		"summary": song.ComputeSummary(items),
-	})
 }
 
 func handleRepoError(w http.ResponseWriter, err error) {

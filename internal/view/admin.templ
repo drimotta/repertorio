@@ -8,13 +8,13 @@ import "software.drimotta.dev/repertorio/internal/i18n"
 // locale using Repertório's shared DocumentShell, fingerprinted assets, and
 // Lucide-style inline SVG icons.
 templ AdminPage(locale string) {
-	@DocumentShell(locale, i18n.T(locale, "admin.page_title"), "admin-body", []string{"/admin.css"}, "/i18n.js", "/admin.js") {
-		<div id="admin-shell" class="admin-shell">
+	@DocumentShell(locale, i18n.T(locale, "admin.page_title"), "admin-body", []string{"/shell.css", "/admin.css"}, "/i18n.js", "/shell.js", "/admin.js") {
+		<div id="admin-shell" class="app-shell" data-app-shell>
 			@adminSidebar(locale)
-			<div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
-			<div class="admin-main">
+			<div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
+			<div class="app-main">
 				@adminTopbar(locale)
-				<main class="admin-content">
+				<main class="app-content">
 					@adminOverviewSection(locale)
 					@adminUsersSection(locale)
 					@adminBandsSection(locale)
@@ -23,20 +23,20 @@ templ AdminPage(locale string) {
 			</div>
 		</div>
 		@adminModals(locale)
-		<div id="admin-toast" class="admin-toast" role="status" aria-live="polite" hidden></div>
+		<div id="admin-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 	}
 }
 
 // adminSidebar renders the collapsible navigation rail with entity counts,
 // back-to-app navigation, and the signed-in admin account summary.
 templ adminSidebar(locale string) {
-	<aside id="admin-sidebar" class="admin-sidebar" aria-label={ i18n.T(locale, "admin.nav_aria") }>
+	<aside id="admin-sidebar" class="app-sidebar" aria-label={ i18n.T(locale, "admin.nav_aria") }>
 		<div class="sidebar-brand">
 			<a href="/admin" class="sidebar-brand-link">
 				<span class="sidebar-brand-title" data-i18n="app.title">{ i18n.T(locale, "app.title") }</span>
 				<span class="badge badge-admin" data-i18n="admin.admin_badge">{ i18n.T(locale, "admin.admin_badge") }</span>
 			</a>
-			<button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" aria-label={ i18n.T(locale, "admin.close") }>
+			<button type="button" class="icon-btn mobile-only" data-sidebar-close aria-label={ i18n.T(locale, "admin.close") }>
 				@IconClose()
 			</button>
 		</div>
@@ -63,7 +63,7 @@ templ adminSidebar(locale string) {
 			</button>
 		</nav>
 		<div class="sidebar-footer">
-			<a href="/" class="sidebar-back-link">
+			<a href="/" class="sidebar-link">
 				@IconArrowLeft()
 				<span data-i18n="admin.back">{ i18n.T(locale, "admin.back") }</span>
 			</a>
@@ -84,11 +84,9 @@ templ adminSidebar(locale string) {
 // adminTopbar renders the sticky top header with sidebar toggle, breadcrumb,
 // and global refresh button.
 templ adminTopbar(locale string) {
-	<header class="admin-topbar">
+	<header class="app-topbar">
 		<div class="topbar-left">
-			<button type="button" id="sidebar-toggle-btn" class="icon-btn" aria-label={ i18n.T(locale, "admin.toggle_menu") }>
-				@IconPanelLeft()
-			</button>
+			@sidebarToggle(locale)
 			<div class="topbar-breadcrumb">
 				<span class="crumb-root" data-i18n="admin.admin_badge">{ i18n.T(locale, "admin.admin_badge") }</span>
 				<span class="crumb-sep">/</span>

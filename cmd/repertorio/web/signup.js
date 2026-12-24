@@ -116,7 +116,9 @@
         password: password,
         passwordConfirm: passwordConfirm,
         bandName: bandName,
-        soloArtist: soloArtist
+        soloArtist: soloArtist,
+        stageName: document.getElementById("signup-stage-name").value.trim(),
+        instrument: document.getElementById("signup-instrument").value.trim()
       })
     })
       .then(function (res) {

@@ -12,6 +12,15 @@
   const errorEl = document.getElementById("login-error");
   const submitBtn = document.getElementById("login-submit");
 
+  /**
+   * Returns where to go after signing in. Only invite pages are accepted from
+   * ?next= so a crafted login link cannot redirect users to another site.
+   */
+  function nextPath() {
+    const next = new URLSearchParams(global.location.search).get("next") || "";
+    return /^\/signup\/[A-Za-z0-9]+$/.test(next) ? next : "/";
+  }
+
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     errorEl.textContent = "";
@@ -34,7 +43,7 @@
         });
       })
       .then(function () {
-        global.location.href = "/";
+        global.location.href = nextPath();
       })
       .catch(function (err) {
         errorEl.textContent = err.message;

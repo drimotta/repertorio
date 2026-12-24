@@ -1,0 +1,232 @@
+/**
+ * RepertorioShell — sidebar and account controller shared by all signed-in pages.
+ *
+ * Handles the collapse toggle and mobile drawer everywhere (including /admin).
+ * On public pages it also loads the session once and fills in the band
+ * switcher, invite button, admin link, and account summary. Page scripts reuse
+ * that session through RepertorioShell.ready instead of fetching it again.
+ */
+(function (global, document) {
+  "use strict";
+
+  const COLLAPSED_KEY = "repertorio.sidebar.collapsed";
+  const MOBILE = global.matchMedia("(max-width: 760px)");
+
+  const shell = document.querySelector("[data-app-shell]");
+  const backdrop = document.querySelector("[data-sidebar-backdrop]");
+  const toggle = document.querySelector("[data-sidebar-toggle]");
+  const closeBtn = document.querySelector("[data-sidebar-close]");
+
+  function t(key) {
+    return global.RepertorioI18n.t(key);
+  }
+
+  function syncToggle() {
+    const open = MOBILE.matches
+      ? shell.classList.contains("is-mobile-open")
+      : !shell.classList.contains("is-collapsed");
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+
+  function setDrawer(open) {
+    shell.classList.toggle("is-mobile-open", open);
+    backdrop.hidden = !open;
+    syncToggle();
+  }
+
+  function closeDrawer() {
+    if (!shell.classList.contains("is-mobile-open")) return;
+    setDrawer(false);
+    toggle.focus();
+  }
+
+  try {
+    shell.classList.toggle("is-collapsed", global.localStorage.getItem(COLLAPSED_KEY) === "1");
+  } catch (_err) {
+    // Storage may be blocked; the sidebar simply starts expanded.
+  }
+
+  toggle.addEventListener("click", function () {
+    if (MOBILE.matches) {
+      const opening = !shell.classList.contains("is-mobile-open");
+      setDrawer(opening);
+      if (opening) closeBtn.focus();
+      return;
+    }
+    const collapsed = shell.classList.toggle("is-collapsed");
+    syncToggle();
+    try {
+      global.localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+    } catch (_err) {
+      // Ignore storage restrictions.
+    }
+  });
+  closeBtn.addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") closeDrawer();
+  });
+  MOBILE.addEventListener("change", function () {
+    setDrawer(false);
+  });
+  syncToggle();
+
+  // =========================================================================
+  // Requests, toast, and invites (reused by band.js)
+  // =========================================================================
+
+  /** Sends a JSON request, returning the body or throwing the server's message. */
+  async function api(method, url, body) {
+    const opts = { method: method, headers: {} };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+      global.location.href = "/login";
+    }
+    const data = await res.json().catch(function () { return null; });
+    if (!res.ok) {
+      throw new Error((data && data.error) || t("band.request_failed"));
+    }
+    return data;
+  }
+
+  let toastTimer = null;
+  function showToast(message, isError) {
+    const el = document.getElementById("shell-toast");
+    el.textContent = message;
+    el.classList.toggle("is-error", Boolean(isError));
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 5000);
+  }
+
+  function inviteURL(token) {
+    return global.location.origin + "/signup/" + token;
+  }
+
+  /** Copies an invite link; when the clipboard is unavailable, shows the link. */
+  async function copyInvite(token) {
+    const url = inviteURL(token);
+    try {
+      await global.navigator.clipboard.writeText(url);
+      showToast(t("invite.copied") + " " + url);
+    } catch (_err) {
+      showToast(url);
+    }
+  }
+
+  /** Creates an invite for bandId, copies its link, and notifies the page. */
+  async function createInvite(bandId) {
+    const invite = await api("POST", "/api/bands/" + encodeURIComponent(bandId) + "/invites");
+    await copyInvite(invite.token);
+    global.dispatchEvent(new CustomEvent("repertorio:invite"));
+  }
+
+  // =========================================================================
+  // Session-dependent sidebar controls (public pages only)
+  // =========================================================================
+
+  function currentBand(me) {
+    return (me.bands || []).find(function (b) { return b.id === me.currentBandId; }) || null;
+  }
+
+  function renderSession(me) {
+    const band = currentBand(me);
+    document.getElementById("shell-user-name").textContent = me.user.name;
+    document.getElementById("shell-user-email").textContent = me.user.email;
+    document.getElementById("shell-admin-link").hidden = !me.user.isAdmin;
+    document.getElementById("shell-invite-btn").hidden = !band || band.role !== "owner";
+    if (band) document.getElementById("shell-band-name").textContent = band.name;
+
+    const select = document.getElementById("band-switcher");
+    select.replaceChildren.apply(select, (me.bands || []).map(function (b) {
+      return new Option(b.name, b.id, false, b.id === me.currentBandId);
+    }));
+    select.hidden = select.options.length < 2;
+  }
+
+  function bindSession(me) {
+    const inviteBtn = document.getElementById("shell-invite-btn");
+    inviteBtn.addEventListener("click", function () {
+      inviteBtn.disabled = true;
+      createInvite(me.currentBandId)
+        .catch(function (err) { showToast(err.message, true); })
+        .finally(function () { inviteBtn.disabled = false; });
+    });
+
+    document.getElementById("band-switcher").addEventListener("change", function (ev) {
+      api("POST", "/api/auth/band", { bandId: ev.target.value })
+        .then(function () {
+          // A song belongs to one band, so its page makes no sense after switching.
+          if (global.location.pathname === "/details") global.location.href = "/";
+          else global.location.reload();
+        })
+        .catch(function (err) {
+          ev.target.value = me.currentBandId;
+          showToast(err.message, true);
+        });
+    });
+  }
+
+  /** Replaces the page with a "create your band" form for users without one. */
+  function renderOnboarding() {
+    const main = document.querySelector(".app-main > main");
+    main.className = "page login-page";
+    main.innerHTML =
+      '<form class="details-card signup-card" novalidate>' +
+        '<div class="details-row"><div class="details-cell"><h1 class="signup-heading" data-i18n="band.create_title"></h1></div></div>' +
+        '<div class="details-row"><div class="details-cell">' +
+          '<input id="first-band-name" type="text" class="details-input" maxlength="120" data-i18n-placeholder="band.create_name" data-i18n-label="band.create_name"/>' +
+        '</div></div>' +
+        '<div class="details-row signup-row--footer"><div class="details-cell signup-cell--footer">' +
+          '<p class="composer-feedback login-error" role="alert"></p>' +
+          '<button type="submit" class="save-button login-submit" data-i18n="band.create_submit"></button>' +
+        '</div></div>' +
+      '</form>';
+    global.RepertorioI18n.applyDOM();
+    main.querySelector("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      api("POST", "/api/bands", { name: document.getElementById("first-band-name").value.trim() })
+        .then(function () { global.location.reload(); })
+        .catch(function (err) { main.querySelector(".login-error").textContent = err.message; });
+    });
+  }
+
+  function loadSession() {
+    return api("GET", "/api/auth/me").then(function (me) {
+      renderSession(me);
+      bindSession(me);
+      if (!me.bands || me.bands.length === 0) {
+        if (global.location.pathname !== "/details") renderOnboarding();
+      }
+      return me;
+    });
+  }
+
+  // /admin renders its own account footer, so only public pages load the session.
+  const logoutBtn = document.getElementById("shell-logout-btn");
+  let ready = Promise.resolve(null);
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", function () {
+      fetch("/api/auth/logout", { method: "POST" }).finally(function () {
+        global.location.href = "/login";
+      });
+    });
+    ready = loadSession();
+    ready.catch(function (err) { showToast(err.message, true); });
+  }
+
+  global.RepertorioShell = {
+    ready: ready,
+    api: api,
+    closeDrawer: closeDrawer,
+    copyInvite: copyInvite,
+    createInvite: createInvite,
+    inviteURL: inviteURL,
+    renderSession: renderSession,
+    showToast: showToast
+  };
+})(window, document);

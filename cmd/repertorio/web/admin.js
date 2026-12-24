@@ -349,7 +349,7 @@
       sec.classList.toggle("is-visible", sec.id === "section-" + section);
     });
     document.getElementById("topbar-section-title").textContent = sectionLabel(section);
-    closeMobileSidebar();
+    global.RepertorioShell.closeDrawer();
   }
 
   function openModal(id) {
@@ -368,11 +368,6 @@
     document.getElementById("confirm-message").textContent = message;
     state.pendingConfirm = onConfirm;
     openModal("modal-confirm");
-  }
-
-  function closeMobileSidebar() {
-    document.getElementById("admin-shell").classList.remove("is-mobile-open");
-    document.getElementById("sidebar-backdrop").hidden = true;
   }
 
   // =========================================================================
@@ -428,7 +423,8 @@
     if (!band) return;
     try {
       const data = await api("GET", "/api/admin/bands/" + encodeURIComponent(band.id) + "/members");
-      const members = data.members || [];
+      // The API also returns ended memberships, one per past stay in the band.
+      const members = (data.members || []).filter(function (m) { return !m.deletedAt; });
       const memberIds = new Set(members.map(function (m) { return m.userId; }));
 
       const sel = document.getElementById("member-user-select");
@@ -516,20 +512,6 @@
         switchSection(btn.dataset.jump);
       });
     });
-
-    // Sidebar collapse / mobile drawer
-    document.getElementById("sidebar-toggle-btn").addEventListener("click", function () {
-      const shell = document.getElementById("admin-shell");
-      if (global.innerWidth <= 760) {
-        const opening = !shell.classList.contains("is-mobile-open");
-        shell.classList.toggle("is-mobile-open", opening);
-        document.getElementById("sidebar-backdrop").hidden = !opening;
-      } else {
-        shell.classList.toggle("is-collapsed");
-      }
-    });
-    document.getElementById("sidebar-close-btn").addEventListener("click", closeMobileSidebar);
-    document.getElementById("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
 
     // Refresh & Logout
     document.getElementById("refresh-all-btn").addEventListener("click", function () {

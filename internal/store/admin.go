@@ -71,16 +71,19 @@ type AdminBand struct {
 	DeletedAt   int64  `json:"deletedAt,omitempty"`
 }
 
-// AdminBandMember represents a user's membership and role within a band,
-// including lifecycle and soft-delete timestamps.
+// AdminBandMember represents a user's membership, persona, and role within a
+// band, including lifecycle and soft-delete timestamps.
 type AdminBandMember struct {
-	UserID    string `json:"userId"`
-	UserName  string `json:"userName"`
-	UserEmail string `json:"userEmail"`
-	Role      string `json:"role"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
-	DeletedAt int64  `json:"deletedAt,omitempty"`
+	UserID     string `json:"userId"`
+	UserName   string `json:"userName"`
+	UserEmail  string `json:"userEmail"`
+	UserPhone  string `json:"userPhone,omitempty"`
+	Role       string `json:"role"`
+	StageName  string `json:"stageName"`
+	Instrument string `json:"instrument"`
+	CreatedAt  int64  `json:"createdAt"`
+	UpdatedAt  int64  `json:"updatedAt"`
+	DeletedAt  int64  `json:"deletedAt,omitempty"`
 }
 
 // AdminSong represents a song record with its associated band metadata and
@@ -668,7 +671,8 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT u.id, u.name, u.email, bm.role, bm.created_at, bm.updated_at, bm.deleted_at
+		SELECT u.id, u.name, u.email, u.phone, bm.role, bm.stage_name, bm.instrument,
+		       bm.created_at, bm.updated_at, bm.deleted_at
 		FROM band_members bm
 		JOIN users u ON u.id = bm.user_id
 		WHERE bm.band_id = ?
@@ -689,7 +693,7 @@ func (s *SQLiteStore) AdminListBandMembers(ctx context.Context, bandID string) (
 			deletedAt sql.NullInt64
 		)
 		if err := rows.Scan(
-			&m.UserID, &m.UserName, &m.UserEmail, &m.Role,
+			&m.UserID, &m.UserName, &m.UserEmail, &m.UserPhone, &m.Role, &m.StageName, &m.Instrument,
 			&m.CreatedAt, &m.UpdatedAt, &deletedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan band member: %w", err)
@@ -718,10 +722,9 @@ func (s *SQLiteStore) AdminUpsertBandMember(ctx context.Context, bandID, userID,
 	if _, err := s.db.ExecContext(ctx, `
 		INSERT INTO band_members (user_id, band_id, role, created_at, updated_at, deleted_at)
 		VALUES (?, ?, ?, ?, ?, NULL)
-		ON CONFLICT(user_id, band_id) DO UPDATE SET
+		ON CONFLICT(user_id, band_id) WHERE deleted_at IS NULL DO UPDATE SET
 			role = excluded.role,
-			updated_at = excluded.updated_at,
-			deleted_at = NULL
+			updated_at = excluded.updated_at
 	`, userID, bandID, role, now, now); err != nil {
 		return fmt.Errorf("upsert band member: %w", err)
 	}
@@ -749,8 +752,9 @@ func (s *SQLiteStore) AdminRemoveBandMember(ctx context.Context, bandID, userID 
 	return nil
 }
 
-// AdminRestoreBandMember clears deleted_at on a soft-deleted membership when
-// both the band and user remain active.
+// AdminRestoreBandMember clears deleted_at on the most recently ended membership
+// when both the band and user remain active. It returns ErrConflict if the user
+// has since rejoined, because only one membership may be active at a time.
 func (s *SQLiteStore) AdminRestoreBandMember(ctx context.Context, bandID, userID string) error {
 	if err := s.requireActiveBand(ctx, bandID); err != nil {
 		return err
@@ -762,8 +766,16 @@ func (s *SQLiteStore) AdminRestoreBandMember(ctx context.Context, bandID, userID
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE band_members
 		SET deleted_at = NULL, updated_at = ?
-		WHERE band_id = ? AND user_id = ? AND deleted_at IS NOT NULL
+		WHERE id = (
+			SELECT id FROM band_members
+			WHERE band_id = ? AND user_id = ? AND deleted_at IS NOT NULL
+			ORDER BY deleted_at DESC, id DESC
+			LIMIT 1
+		)
 	`, now, bandID, userID)
+	if isUniqueConstraintErr(err) {
+		return ErrConflict
+	}
 	if err != nil {
 		return fmt.Errorf("restore band member: %w", err)
 	}

@@ -3,6 +3,8 @@
 package i18n_test
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 
 	"software.drimotta.dev/repertorio/internal/i18n"
@@ -78,6 +80,38 @@ func TestTranslateUIKeys(t *testing.T) {
 	for _, tc := range cases {
 		if got := i18n.T(tc.locale, tc.key); got != tc.want {
 			t.Errorf("T(%q, %q) = %q, want %q", tc.locale, tc.key, got, tc.want)
+		}
+	}
+}
+
+// TestCatalogsShareKeys guards against a key being added to one locale only,
+// which would silently fall back to Portuguese for other users.
+func TestCatalogsShareKeys(t *testing.T) {
+	t.Parallel()
+
+	load := func(locale string) map[string]string {
+		raw, err := os.ReadFile("locales/active." + locale + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]string
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	base := load("pt-BR")
+	for _, locale := range []string{"en", "es"} {
+		other := load(locale)
+		for key := range base {
+			if _, ok := other[key]; !ok {
+				t.Errorf("%s is missing %q", locale, key)
+			}
+		}
+		for key := range other {
+			if _, ok := base[key]; !ok {
+				t.Errorf("pt-BR is missing %q (present in %s)", key, locale)
+			}
 		}
 	}
 }

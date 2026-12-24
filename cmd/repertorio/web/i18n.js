@@ -18,7 +18,6 @@
       "table.duration": "Duração",
       "table.key": "Tom",
       "footer.hint": "Clique em um campo para editar · Arraste para reordenar",
-      "footer.reset": "Restaurar exemplo",
       "toast.undo": "Desfazer",
       "login.title": "Entrar",
       "login.email": "E-mail",
@@ -116,7 +115,43 @@
       "admin.view_all_f": "Ver todas →",
       "invite.band_mate": "Convidar membro",
       "invite.copied": "Copiado!",
-      "invite.error": "Erro"
+      "invite.error": "Erro",
+      "nav.menu": "Menu",
+      "nav.band": "Banda",
+      "nav.admin": "Administração",
+      "nav.current_band": "Banda atual",
+      "band.subtitle": "Integrantes, instrumentos e convites da banda.",
+      "band.rename": "Renomear banda",
+      "band.members": "Integrantes",
+      "band.name": "Nome",
+      "band.stage_name": "Nome artístico",
+      "band.instrument": "Instrumento",
+      "band.role": "Papel",
+      "band.role_owner": "Proprietário",
+      "band.role_member": "Membro",
+      "band.contact": "Contato",
+      "band.you": "você",
+      "band.edit": "Editar",
+      "band.edit_member": "Editar integrante",
+      "band.remove": "Remover",
+      "band.remove_title": "Remover integrante",
+      "band.remove_confirm": "Esta pessoa perderá o acesso à banda:",
+      "band.invites": "Convites pendentes",
+      "band.invites_hint": "Cada link vale para uma pessoa, com ou sem conta no Repertório.",
+      "band.no_invites": "Nenhum convite pendente.",
+      "band.new_invite": "Gerar link de convite",
+      "band.copy": "Copiar link",
+      "band.revoke": "Revogar",
+      "band.expires": "Expira em",
+      "band.saved": "Alterações salvas.",
+      "band.removed": "Integrante removido.",
+      "band.revoked": "Convite revogado.",
+      "band.request_failed": "Não foi possível concluir a ação.",
+      "band.create_title": "Crie sua banda",
+      "band.create_name": "Nome da banda ou artista",
+      "band.create_submit": "Criar banda",
+      "join.submit": "Entrar na banda",
+      "join.have_account": "Já tem conta? Entre para aceitar o convite"
     },
     en: {
       "app.title": "Repertoire",
@@ -127,7 +162,6 @@
       "table.duration": "Length",
       "table.key": "Key",
       "footer.hint": "Click any field to edit · Drag to reorder",
-      "footer.reset": "Restore example",
       "toast.undo": "Undo",
       "login.title": "Sign in",
       "login.email": "Email",
@@ -225,7 +259,43 @@
       "admin.view_all_f": "View all →",
       "invite.band_mate": "Invite band mate",
       "invite.copied": "Copied!",
-      "invite.error": "Error"
+      "invite.error": "Error",
+      "nav.menu": "Menu",
+      "nav.band": "Band",
+      "nav.admin": "Admin panel",
+      "nav.current_band": "Current band",
+      "band.subtitle": "Band members, instruments, and invitations.",
+      "band.rename": "Rename band",
+      "band.members": "Members",
+      "band.name": "Name",
+      "band.stage_name": "Stage name",
+      "band.instrument": "Instrument",
+      "band.role": "Role",
+      "band.role_owner": "Owner",
+      "band.role_member": "Member",
+      "band.contact": "Contact",
+      "band.you": "you",
+      "band.edit": "Edit",
+      "band.edit_member": "Edit member",
+      "band.remove": "Remove",
+      "band.remove_title": "Remove member",
+      "band.remove_confirm": "This person will lose access to the band:",
+      "band.invites": "Pending invitations",
+      "band.invites_hint": "Each link works for one person, with or without an existing account.",
+      "band.no_invites": "No pending invitations.",
+      "band.new_invite": "Create invite link",
+      "band.copy": "Copy link",
+      "band.revoke": "Revoke",
+      "band.expires": "Expires",
+      "band.saved": "Changes saved.",
+      "band.removed": "Member removed.",
+      "band.revoked": "Invitation revoked.",
+      "band.request_failed": "Unable to complete the action.",
+      "band.create_title": "Create your band",
+      "band.create_name": "Band or artist name",
+      "band.create_submit": "Create band",
+      "join.submit": "Join band",
+      "join.have_account": "Already have an account? Sign in to accept"
     },
     es: {
       "app.title": "Repertorio",
@@ -236,7 +306,6 @@
       "table.duration": "Duración",
       "table.key": "Tono",
       "footer.hint": "Haz clic en un campo para editar · Arrastra para reordenar",
-      "footer.reset": "Restaurar ejemplo",
       "toast.undo": "Deshacer",
       "login.title": "Iniciar sesión",
       "login.email": "Correo",
@@ -334,7 +403,43 @@
       "admin.view_all_f": "Ver todas →",
       "invite.band_mate": "Invitar miembro",
       "invite.copied": "¡Copiado!",
-      "invite.error": "Error"
+      "invite.error": "Error",
+      "nav.menu": "Menú",
+      "nav.band": "Banda",
+      "nav.admin": "Administración",
+      "nav.current_band": "Banda actual",
+      "band.subtitle": "Integrantes, instrumentos e invitaciones de la banda.",
+      "band.rename": "Renombrar banda",
+      "band.members": "Integrantes",
+      "band.name": "Nombre",
+      "band.stage_name": "Nombre artístico",
+      "band.instrument": "Instrumento",
+      "band.role": "Rol",
+      "band.role_owner": "Propietario",
+      "band.role_member": "Miembro",
+      "band.contact": "Contacto",
+      "band.you": "tú",
+      "band.edit": "Editar",
+      "band.edit_member": "Editar integrante",
+      "band.remove": "Quitar",
+      "band.remove_title": "Quitar integrante",
+      "band.remove_confirm": "Esta persona perderá el acceso a la banda:",
+      "band.invites": "Invitaciones pendientes",
+      "band.invites_hint": "Cada enlace sirve para una persona, con o sin cuenta.",
+      "band.no_invites": "No hay invitaciones pendientes.",
+      "band.new_invite": "Crear enlace de invitación",
+      "band.copy": "Copiar enlace",
+      "band.revoke": "Revocar",
+      "band.expires": "Vence el",
+      "band.saved": "Cambios guardados.",
+      "band.removed": "Integrante quitado.",
+      "band.revoked": "Invitación revocada.",
+      "band.request_failed": "No se pudo completar la acción.",
+      "band.create_title": "Crea tu banda",
+      "band.create_name": "Nombre de la banda o artista",
+      "band.create_submit": "Crear banda",
+      "join.submit": "Unirse a la banda",
+      "join.have_account": "¿Ya tienes cuenta? Inicia sesión para aceptar"
     }
   };
 
@@ -374,6 +479,14 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
       const val = lookup(el.dataset.i18nPlaceholder);
       if (val !== null) el.placeholder = val;
+    });
+    // Icon-only controls (such as the collapsed sidebar) carry their name in
+    // attributes rather than in visible text.
+    document.querySelectorAll("[data-i18n-label]").forEach(function (el) {
+      const val = lookup(el.dataset.i18nLabel);
+      if (val === null) return;
+      el.setAttribute("aria-label", val);
+      if (el.title) el.title = val;
     });
     document.querySelectorAll("[data-lang-btn]").forEach(function (btn) {
       const active = btn.dataset.langBtn === currentLocale;
@@ -431,144 +544,6 @@
     if (slot) {
       slot.replaceChildren(bar);
     } else {
-      const path = global.location && global.location.pathname ? global.location.pathname : "";
-      if (path !== "/login" && !path.startsWith("/signup/")) {
-        const inviteBtn = document.createElement("button");
-        inviteBtn.type = "button";
-        inviteBtn.dataset.i18n = "invite.band_mate";
-        inviteBtn.textContent = t("invite.band_mate");
-        inviteBtn.style.cssText =
-          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--sky-vivid);font-weight:600;";
-        inviteBtn.addEventListener("click", function () {
-          inviteBtn.disabled = true;
-          fetch("/api/invites", { method: "POST" })
-            .then(function (res) {
-              return res.json().then(function (body) {
-                if (!res.ok) throw new Error(body.error || "Unable to create invite.");
-                return body;
-              });
-            })
-            .then(function (body) {
-              const url = global.location.origin + body.url;
-              if (global.navigator && global.navigator.clipboard) {
-                global.navigator.clipboard.writeText(url).catch(function () {});
-              }
-              inviteBtn.textContent = t("invite.copied");
-              setTimeout(function () {
-                inviteBtn.textContent = t("invite.band_mate");
-              }, 2000);
-            })
-            .catch(function () {
-              inviteBtn.textContent = t("invite.error");
-              setTimeout(function () {
-                inviteBtn.textContent = t("invite.band_mate");
-              }, 1500);
-            })
-            .finally(function () {
-              inviteBtn.disabled = false;
-            });
-        });
-        bar.prepend(inviteBtn);
-
-        const inviteSep = document.createElement("span");
-        inviteSep.textContent = "·";
-        inviteSep.setAttribute("aria-hidden", "true");
-        inviteSep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-        bar.insertBefore(inviteSep, inviteBtn.nextSibling);
-
-        const sep = document.createElement("span");
-        sep.textContent = "·";
-        sep.setAttribute("aria-hidden", "true");
-        sep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-        bar.appendChild(sep);
-
-        const logoutBtn = document.createElement("button");
-        logoutBtn.type = "button";
-        logoutBtn.dataset.i18n = "admin.logout";
-        logoutBtn.textContent = t("admin.logout");
-        logoutBtn.style.cssText =
-          "border:0;background:transparent;cursor:pointer;font-family:var(--font-body);padding:2px 6px;color:var(--ink-muted);";
-        logoutBtn.addEventListener("click", function () {
-          fetch("/api/auth/logout", { method: "POST" }).finally(function () {
-            global.location.href = "/login";
-          });
-        });
-        bar.appendChild(logoutBtn);
-
-        fetch("/api/auth/me")
-          .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (me) {
-            if (!me || !Array.isArray(me.bands)) return;
-            if (me.bands.length > 1) {
-              const select = document.createElement("select");
-              select.id = "band-switcher";
-              select.setAttribute("aria-label", "Current band");
-              select.style.cssText =
-                "border:1px solid var(--sky-mid, #bae6fd);background:#fff;border-radius:6px;padding:2px 6px;font-family:var(--font-body);font-size:0.78rem;color:var(--ink);cursor:pointer;";
-              me.bands.forEach(function (b) {
-                const opt = document.createElement("option");
-                opt.value = b.id;
-                opt.textContent = b.name;
-                if (b.id === me.currentBandId) opt.selected = true;
-                select.appendChild(opt);
-              });
-              select.addEventListener("change", function () {
-                fetch("/api/auth/band", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ bandId: select.value })
-                }).then(function (r) {
-                  if (r.ok) global.location.reload();
-                });
-              });
-              const bandSep = document.createElement("span");
-              bandSep.textContent = "·";
-              bandSep.setAttribute("aria-hidden", "true");
-              bandSep.style.cssText = "color:var(--ink-muted);padding:2px 0;";
-              bar.insertBefore(select, inviteSep.nextSibling);
-              bar.insertBefore(bandSep, select.nextSibling);
-            } else if (me.bands.length === 0 && (path === "/" || path === "")) {
-              const main = document.querySelector("main.page");
-              if (!main) return;
-              inviteBtn.style.display = "none";
-              inviteSep.style.display = "none";
-              main.innerHTML =
-                '<header class="page-header login-header"><h1 class="page-title">' + t("app.title") + '</h1></header>' +
-                '<form id="create-first-band-form" class="details-card signup-card" style="max-width:460px;margin:0 auto;">' +
-                  '<div class="details-row"><div class="details-cell"><h2 class="signup-heading">Create your band</h2></div></div>' +
-                  '<div class="details-row"><div class="details-cell"><input id="first-band-name" type="text" class="details-input" placeholder="Band or artist name" required/></div></div>' +
-                  '<div class="details-row signup-row--footer"><div class="details-cell signup-cell--footer">' +
-                    '<p id="first-band-error" class="composer-feedback login-error" role="alert" style="display:none;"></p>' +
-                    '<button type="submit" class="save-button login-submit">Create band</button>' +
-                  '</div></div>' +
-                '</form>';
-              const bForm = document.getElementById("create-first-band-form");
-              const bInput = document.getElementById("first-band-name");
-              const bErr = document.getElementById("first-band-error");
-              bForm.addEventListener("submit", function (e) {
-                e.preventDefault();
-                bErr.style.display = "none";
-                fetch("/api/bands", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ name: bInput.value.trim() })
-                })
-                  .then(function (r) {
-                    return r.json().then(function (body) {
-                      if (!r.ok) throw new Error(body.error || "Unable to create band.");
-                      return body;
-                    });
-                  })
-                  .then(function () { global.location.reload(); })
-                  .catch(function (err) {
-                    bErr.textContent = err.message;
-                    bErr.style.display = "";
-                  });
-              });
-            }
-          })
-          .catch(function () {});
-      }
       document.body.prepend(bar);
     }
     applyDOM();

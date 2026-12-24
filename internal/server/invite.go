@@ -45,6 +45,15 @@ func (s *Server) handleSignupPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Signed-in users redeem band invites with their existing account instead
+	// of registering a second one.
+	if inv.BandID != "" {
+		if _, ok := s.currentUser(r); ok {
+			s.renderPage(w, r, view.JoinBandPage(locale, inv.Token, inv.BandName))
+			return
+		}
+	}
+
 	s.renderPage(w, r, view.SignupPage(locale, inv.Token, inv.BandID, inv.BandName, inv.Email))
 }
 
@@ -63,6 +72,8 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 		PasswordConfirm string `json:"passwordConfirm"`
 		BandName        string `json:"bandName"`
 		SoloArtist      bool   `json:"soloArtist"`
+		StageName       string `json:"stageName"`
+		Instrument      string `json:"instrument"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		writeError(w, http.StatusBadRequest, "", reqMsg(r, "signup.invalid_request"))
@@ -78,6 +89,8 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 		PasswordConfirm: payload.PasswordConfirm,
 		BandName:        payload.BandName,
 		SoloArtist:      payload.SoloArtist,
+		StageName:       payload.StageName,
+		Instrument:      payload.Instrument,
 	})
 	if err != nil {
 		switch {
@@ -117,38 +130,5 @@ func (s *Server) handleSignupSubmit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"user":  user,
 		"bands": []auth.Band{band},
-	})
-}
-
-// handleCreateBandMateInvite creates a 6-character invite bound to the
-// authenticated user's current band and records the creator's user ID.
-func (s *Server) handleCreateBandMateInvite(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.inviteRepo.(*store.SQLiteStore)
-	if !ok || s.authRepo == nil {
-		writeError(w, http.StatusNotImplemented, "", reqMsg(r, "auth.not_configured"))
-		return
-	}
-	user, ok := s.currentUser(r)
-	if !ok {
-		writeError(w, http.StatusUnauthorized, "", reqMsg(r, "auth.unauthorized"))
-		return
-	}
-	bandID, _, err := s.activeBandID(r, user)
-	if err != nil || bandID == "" {
-		writeError(w, http.StatusBadRequest, "", "No band assigned to your account.")
-		return
-	}
-	inv, err := st.CreateInviteBy(r.Context(), bandID, "", user.ID, 0)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "", "Failed to create invite.")
-		return
-	}
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"token":     inv.Token,
-		"url":       "/signup/" + inv.Token,
-		"bandId":    inv.BandID,
-		"bandName":  inv.BandName,
-		"createdBy": user.ID,
-		"expiresAt": inv.ExpiresAt,
 	})
 }
