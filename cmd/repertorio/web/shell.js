@@ -75,7 +75,10 @@
   // Requests, toast, and invites (reused by band.js)
   // =========================================================================
 
-  /** Sends a JSON request, returning the body or throwing the server's message. */
+  /**
+   * Sends a JSON request, returning the body or throwing the server's message
+   * with, in err.field, the form field it refers to.
+   */
   async function api(method, url, body) {
     const opts = { method: method, headers: {} };
     if (body !== undefined) {
@@ -88,7 +91,9 @@
     }
     const data = await res.json().catch(function () { return null; });
     if (!res.ok) {
-      throw new Error((data && data.error) || t("band.request_failed"));
+      const err = new Error((data && data.error) || t("band.request_failed"));
+      err.field = (data && data.field) || "";
+      throw err;
     }
     return data;
   }
@@ -124,6 +129,55 @@
     await copyInvite(invite.token);
     global.dispatchEvent(new CustomEvent("repertorio:invite"));
   }
+
+  // =========================================================================
+  // Language saved on the account
+  // =========================================================================
+
+  let savedLocale = null; // Null until the account is known, "" if never chosen.
+  let switchedEarly = false; // Language changed before the account was known.
+  let saving = Promise.resolve();
+
+  /**
+   * Saves locale as the default language of the account. Requests run one at a
+   * time, so after quick changes the last choice is the one that stays.
+   *
+   * @param {string} locale
+   * @returns {Promise<void>} Rejects when the language could not be saved.
+   */
+  function saveLanguage(locale) {
+    savedLocale = locale;
+    const request = saving.then(function () {
+      return api("PUT", "/api/account/language", { locale: locale });
+    });
+    saving = request.catch(function () {});
+    return request;
+  }
+
+  function saveSwitchedLanguage(locale) {
+    saveLanguage(locale).catch(function (err) { showToast(err.message, true); });
+  }
+
+  /**
+   * Shows the page in the account's default language, which may have been chosen
+   * on another device. A choice made while the page loaded wins over it.
+   *
+   * @param {{locale: (string|undefined)}} user The signed-in user.
+   */
+  function syncLanguage(user) {
+    const I18n = global.RepertorioI18n;
+    savedLocale = user.locale || "";
+    if (switchedEarly) {
+      if (I18n.getLocale() !== savedLocale) saveSwitchedLanguage(I18n.getLocale());
+    } else if (savedLocale && savedLocale !== I18n.getLocale()) {
+      I18n.setLocale(savedLocale);
+    }
+  }
+
+  global.addEventListener("repertorio:lang", function (ev) {
+    if (savedLocale === null) switchedEarly = true;
+    else if (ev.detail !== savedLocale) saveSwitchedLanguage(ev.detail);
+  });
 
   // =========================================================================
   // Session-dependent sidebar controls (public pages only)
@@ -197,10 +251,13 @@
 
   function loadSession() {
     return api("GET", "/api/auth/me").then(function (me) {
+      syncLanguage(me.user);
       renderSession(me);
       bindSession(me);
       if (!me.bands || me.bands.length === 0) {
-        if (!global.location.pathname.startsWith("/details/")) renderOnboarding();
+        // The account can be managed without a band, and a song page shows its own error.
+        const path = global.location.pathname;
+        if (path !== "/settings" && !path.startsWith("/details/")) renderOnboarding();
       }
       return me;
     });
@@ -243,6 +300,8 @@
     createInvite: createInvite,
     inviteURL: inviteURL,
     renderSession: renderSession,
-    showToast: showToast
+    saveLanguage: saveLanguage,
+    showToast: showToast,
+    syncLanguage: syncLanguage
   };
 })(window, document);

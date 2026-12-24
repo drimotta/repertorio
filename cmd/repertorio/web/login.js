@@ -33,7 +33,9 @@
           return body;
         });
       })
-      .then(function () {
+      .then(function (body) {
+        // Set before leaving, so the next page is already rendered in it.
+        if (body.user.locale) global.RepertorioI18n.setLocale(body.user.locale);
         global.location.href = form.dataset.next;
       })
       .catch(function (err) {

@@ -113,6 +113,8 @@
         api("GET", "/api/admin/bands"),
         api("GET", "/api/admin/songs")
       ]);
+      // Only on the first load: a refresh could undo a change still being saved.
+      if (!state.me && meData.user) global.RepertorioShell.syncLanguage(meData.user);
       state.me = meData.user || null;
       state.stats = stats || state.stats;
       state.users = (usersRes && usersRes.users) || [];
