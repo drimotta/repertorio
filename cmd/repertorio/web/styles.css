@@ -1368,6 +1368,12 @@ a.link-name:hover {
     grid-template-columns: 1fr;
   }
 
+  /* The button sits at the left edge here, so the menu opens to the right. */
+  .gdrive-dropdown {
+    left: 0;
+    right: auto;
+  }
+
   .details-cell + .details-cell,
   .details-pane--side {
     border-left: 0;
