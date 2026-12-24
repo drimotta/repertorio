@@ -71,7 +71,7 @@ func TestBandPage(t *testing.T) {
 	for _, want := range []string{
 		`<title>Band — Repertoire</title>`, `id="band-heading"`, `id="band-rename-btn"`, `id="band-members"`,
 		`id="band-invites"`, `id="modal-member"`, `id="member-stage-name"`, `id="member-instrument"`,
-		`id="member-role"`, `id="modal-remove"`, `id="modal-rename"`, `src="/band.js"`,
+		`id="member-role"`, `id="modal-remove"`, `id="modal-rename"`, `src="/ui.js"`, `src="/band.js"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("BandPage missing %q", want)
