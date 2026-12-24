@@ -89,6 +89,8 @@ func main() {
 		Addr:              *addr,
 		Handler:           appSrv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
+		// Bodies have their own time limit in the server package.
+		IdleTimeout: 2 * time.Minute,
 	}
 
 	// Graceful shutdown on SIGINT / SIGTERM.
