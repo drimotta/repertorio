@@ -17,13 +17,21 @@ const FolderName = "Repertório"
 
 const folderMIMEType = "application/vnd.google-apps.folder"
 
-// Upload describes a file to store in the user's Drive.
-type Upload struct {
+// File describes a file about to be stored in the user's Drive.
+type File struct {
 	Name        string
 	ContentType string
-	// Size must be the exact length of Body.
+	// Size must be the exact length of the content.
 	Size int64
-	Body io.Reader
+}
+
+// Session is an upload the browser can complete by sending the content to URL.
+type Session struct {
+	// FileID is the ID the file will have once the content arrives.
+	FileID string
+	// URL accepts this one file without further credentials, so it must only
+	// reach the user who is uploading.
+	URL string
 }
 
 // Uploaded describes a stored file.
@@ -36,32 +44,77 @@ type Uploaded struct {
 	Shared bool
 }
 
-// Upload stores a file in the app's folder and lets anyone with the link view
-// it. The body is streamed, never held in memory or on disk.
-func (c *Client) Upload(ctx context.Context, refreshToken string, file Upload) (Uploaded, error) {
+// StartUpload prepares an upload into the app's folder whose content the
+// browser sends straight to Google. Call FinishUpload once it has.
+func (c *Client) StartUpload(ctx context.Context, refreshToken string, file File) (Session, error) {
+	token, err := c.accessToken(ctx, refreshToken)
+	if err != nil {
+		return Session{}, err
+	}
+	// Choosing the ID now lets FinishUpload find the file on its own, instead of
+	// trusting an ID reported by the browser.
+	var generated struct {
+		IDs []string `json:"ids"`
+	}
+	if err := c.callDrive(ctx, token, http.MethodGet, "/files/generateIds?count=1", nil, &generated); err != nil {
+		return Session{}, err
+	}
+	if len(generated.IDs) == 0 {
+		return Session{}, errors.New("gdrive: Google returned no file ID")
+	}
+	address, err := c.openSession(ctx, token, generated.IDs[0], file)
+	if err != nil {
+		return Session{}, err
+	}
+	return Session{FileID: generated.IDs[0], URL: address}, nil
+}
+
+// FinishUpload confirms that the content of fileID arrived and lets anyone with
+// the link view it. It returns ErrFileMissing when there is no such file.
+func (c *Client) FinishUpload(ctx context.Context, refreshToken, fileID string) (Uploaded, error) {
 	token, err := c.accessToken(ctx, refreshToken)
 	if err != nil {
 		return Uploaded{}, err
 	}
-	folderID, err := c.ensureFolder(ctx, token)
-	if err != nil {
+	var stored storedFile
+	path := "/files/" + url.PathEscape(fileID) + "?fields=id,webViewLink"
+	if err := c.callDrive(ctx, token, http.MethodGet, path, nil, &stored); err != nil {
 		return Uploaded{}, err
 	}
-	session, err := c.startSession(ctx, token, folderID, file)
-	if err != nil {
-		return Uploaded{}, err
-	}
-	out, err := c.sendFile(ctx, session, file)
-	if err != nil {
-		return Uploaded{}, err
-	}
+	return c.share(ctx, token, stored), nil
+}
 
-	// From here on the file exists, so finish even if the browser goes away,
-	// and report a refused share instead of failing the upload.
-	err = c.callDrive(context.WithoutCancel(ctx), token, http.MethodPost, "/files/"+url.PathEscape(out.FileID)+"/permissions",
+// Upload sends content through this server, in a single stream that is never
+// held in memory or on disk.
+func (c *Client) Upload(ctx context.Context, refreshToken string, file File, content io.Reader) (Uploaded, error) {
+	token, err := c.accessToken(ctx, refreshToken)
+	if err != nil {
+		return Uploaded{}, err
+	}
+	address, err := c.openSession(ctx, token, "", file)
+	if err != nil {
+		return Uploaded{}, err
+	}
+	stored, err := c.sendContent(ctx, address, file, content)
+	if err != nil {
+		return Uploaded{}, err
+	}
+	return c.share(ctx, token, stored), nil
+}
+
+// storedFile is the part of a Drive file in use.
+type storedFile struct {
+	ID          string `json:"id"`
+	WebViewLink string `json:"webViewLink"`
+}
+
+// share lets anyone with the link view the file. The file exists by now, so it
+// finishes even if the browser goes away, and reports a refusal instead of
+// failing the upload.
+func (c *Client) share(ctx context.Context, token string, file storedFile) Uploaded {
+	err := c.callDrive(context.WithoutCancel(ctx), token, http.MethodPost, "/files/"+url.PathEscape(file.ID)+"/permissions",
 		map[string]string{"type": "anyone", "role": "reader"}, nil)
-	out.Shared = err == nil
-	return out, nil
+	return Uploaded{FileID: file.ID, URL: file.WebViewLink, Shared: err == nil}
 }
 
 // ensureFolder returns the ID of the app's folder, creating it when missing.
@@ -92,18 +145,30 @@ func (c *Client) ensureFolder(ctx context.Context, token string) (string, error)
 	return created.ID, err
 }
 
-// startSession opens a resumable upload, the kind Google recommends above 5 MB,
-// and returns the address that takes the content.
-func (c *Client) startSession(ctx context.Context, token, folderID string, file Upload) (string, error) {
+// openSession opens a resumable upload in the app's folder, the kind Google
+// recommends above 5 MB, and returns the address that takes the content.
+// Without a fileID, Google picks one.
+func (c *Client) openSession(ctx context.Context, token, fileID string, file File) (string, error) {
+	folderID, err := c.ensureFolder(ctx, token)
+	if err != nil {
+		return "", err
+	}
+	metadata := map[string]any{"name": file.Name, "parents": []string{folderID}}
+	if fileID != "" {
+		metadata["id"] = fileID
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	req, err := jsonRequest(ctx, token, http.MethodPost, c.cfg.Endpoints.Upload+"/files?uploadType=resumable&fields=id,webViewLink",
-		map[string]any{"name": file.Name, "parents": []string{folderID}})
+	req, err := jsonRequest(ctx, token, http.MethodPost, c.cfg.Endpoints.Upload+"/files?uploadType=resumable&fields=id,webViewLink", metadata)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("X-Upload-Content-Type", file.ContentType)
 	req.Header.Set("X-Upload-Content-Length", strconv.FormatInt(file.Size, 10))
+	// Google ties a session to the site that opened it: without this header,
+	// browsers may refuse to send the content from our pages.
+	req.Header.Set("Origin", c.origin())
 	res, err := c.http.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("gdrive: %w", err)
@@ -112,20 +177,30 @@ func (c *Client) startSession(ctx context.Context, token, folderID string, file 
 	if err := decodeDrive(res, nil); err != nil {
 		return "", err
 	}
-	session := res.Header.Get("Location")
-	if session == "" {
+	address := res.Header.Get("Location")
+	if address == "" {
 		return "", errors.New("gdrive: Google returned no upload address")
 	}
-	return session, nil
+	return address, nil
 }
 
-// sendFile sends the whole content in one request. An interrupted upload is not
-// resumed, because the content streams from the browser and cannot be replayed;
-// Google discards the unfinished session.
-func (c *Client) sendFile(ctx context.Context, session string, file Upload) (Uploaded, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, session, file.Body)
+// origin returns the scheme and host of this app. Users are on the same site as
+// the redirect URL, or connecting their account would not have worked.
+func (c *Client) origin() string {
+	u, err := url.Parse(c.cfg.RedirectURL)
 	if err != nil {
-		return Uploaded{}, fmt.Errorf("gdrive: %w", err)
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+// sendContent sends the whole content in one request. An interrupted upload is
+// not resumed, because the content streams from the browser and cannot be
+// replayed; Google discards the unfinished session.
+func (c *Client) sendContent(ctx context.Context, address string, file File, content io.Reader) (storedFile, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, address, content)
+	if err != nil {
+		return storedFile{}, fmt.Errorf("gdrive: %w", err)
 	}
 	req.ContentLength = file.Size
 	req.Header.Set("Content-Type", file.ContentType)
@@ -137,15 +212,10 @@ func (c *Client) sendFile(ctx context.Context, session string, file Upload) (Upl
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
 		}
-		return Uploaded{}, fmt.Errorf("gdrive: send file: %w", err)
+		return storedFile{}, fmt.Errorf("gdrive: send file: %w", err)
 	}
 	defer res.Body.Close()
-	var stored struct {
-		ID          string `json:"id"`
-		WebViewLink string `json:"webViewLink"`
-	}
-	if err := decodeDrive(res, &stored); err != nil {
-		return Uploaded{}, err
-	}
-	return Uploaded{FileID: stored.ID, URL: stored.WebViewLink}, nil
+	var stored storedFile
+	err = decodeDrive(res, &stored)
+	return stored, err
 }

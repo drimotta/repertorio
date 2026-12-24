@@ -38,9 +38,10 @@ type Google struct {
 
 	mu       sync.Mutex
 	files    []*File
-	pending  map[string]*File // Upload sessions by ID.
-	refresh  map[string]bool  // Live refresh tokens.
-	codes    map[string]bool  // Unused authorization codes.
+	pending  map[string]*File  // Upload sessions by ID.
+	origins  map[string]string // Site allowed to use each session from a browser.
+	refresh  map[string]bool   // Live refresh tokens.
+	codes    map[string]bool   // Unused authorization codes.
 	sequence int
 
 	denyConsent, withholdScope, refuseSharing, storageFull bool
@@ -48,17 +49,20 @@ type Google struct {
 
 // New starts a fake Google; callers must Close it.
 func New() *Google {
-	g := &Google{pending: map[string]*File{}, refresh: map[string]bool{}, codes: map[string]bool{}}
+	g := &Google{pending: map[string]*File{}, origins: map[string]string{}, refresh: map[string]bool{}, codes: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /auth", g.authorize)
 	mux.HandleFunc("POST /token", g.token)
 	mux.HandleFunc("POST /revoke", g.revoke)
 	mux.HandleFunc("GET /drive/about", g.authorized(g.about))
 	mux.HandleFunc("GET /drive/files", g.authorized(g.list))
+	mux.HandleFunc("GET /drive/files/generateIds", g.authorized(g.generateID))
+	mux.HandleFunc("GET /drive/files/{id}", g.authorized(g.get))
 	mux.HandleFunc("POST /drive/files", g.authorized(g.createFolder))
 	mux.HandleFunc("POST /drive/files/{id}/permissions", g.authorized(g.share))
 	mux.HandleFunc("POST /upload/files", g.authorized(g.startUpload))
 	mux.HandleFunc("PUT /upload/session/{id}", g.finishUpload)
+	mux.HandleFunc("OPTIONS /upload/session/{id}", g.preflight)
 	g.Server = httptest.NewServer(mux)
 	return g
 }
@@ -240,8 +244,8 @@ func (g *Google) createFolder(w http.ResponseWriter, r *http.Request) {
 
 func (g *Google) startUpload(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Name    string
-		Parents []string
+		ID, Name string
+		Parents  []string
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || len(in.Parents) != 1 || r.FormValue("uploadType") != "resumable" {
 		fail(w, http.StatusBadRequest, "badRequest")
@@ -253,13 +257,55 @@ func (g *Google) startUpload(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "storageQuotaExceeded")
 		return
 	}
-	f := &File{ID: g.nextID("file"), Name: in.Name, MIMEType: r.Header.Get("X-Upload-Content-Type"), Parent: in.Parents[0]}
+	if in.ID == "" {
+		in.ID = g.nextID("file")
+	}
+	f := &File{ID: in.ID, Name: in.Name, MIMEType: r.Header.Get("X-Upload-Content-Type"), Parent: in.Parents[0]}
 	g.pending[f.ID] = f
+	g.origins[f.ID] = r.Header.Get("Origin")
 	w.Header().Set("Location", g.URL+"/upload/session/"+f.ID)
 	w.WriteHeader(http.StatusOK)
 }
 
+func (g *Google) generateID(w http.ResponseWriter, _ *http.Request) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	reply(w, http.StatusOK, map[string]any{"ids": []string{g.nextID("file")}})
+}
+
+func (g *Google) get(w http.ResponseWriter, r *http.Request) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, f := range g.files {
+		if f.ID == r.PathValue("id") {
+			reply(w, http.StatusOK, map[string]string{"id": f.ID, "webViewLink": viewLink(f.ID)})
+			return
+		}
+	}
+	fail(w, http.StatusNotFound, "notFound")
+}
+
+// viewLink is the address that opens a stored file.
+func viewLink(id string) string { return "https://drive.google.com/file/d/" + id + "/view" }
+
+// allowOrigin lets a browser use a session only from the site named when the
+// session was started, the strictest behavior reported for Google's uploads.
+func (g *Google) allowOrigin(w http.ResponseWriter, r *http.Request) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if origin := g.origins[r.PathValue("id")]; origin != "" && origin == r.Header.Get("Origin") {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+	}
+}
+
+func (g *Google) preflight(w http.ResponseWriter, r *http.Request) {
+	g.allowOrigin(w, r)
+	w.Header().Set("Access-Control-Allow-Methods", "PUT")
+	w.Header().Set("Access-Control-Allow-Headers", "content-type")
+}
+
 func (g *Google) finishUpload(w http.ResponseWriter, r *http.Request) {
+	g.allowOrigin(w, r)
 	content, err := io.ReadAll(r.Body)
 	if err != nil || r.ContentLength < 0 {
 		fail(w, http.StatusBadRequest, "badRequest")
@@ -275,7 +321,7 @@ func (g *Google) finishUpload(w http.ResponseWriter, r *http.Request) {
 	delete(g.pending, f.ID)
 	f.Content = content
 	g.files = append(g.files, f)
-	reply(w, http.StatusOK, map[string]string{"id": f.ID, "webViewLink": "https://drive.google.com/file/d/" + f.ID + "/view"})
+	reply(w, http.StatusOK, map[string]string{"id": f.ID, "webViewLink": viewLink(f.ID)})
 }
 
 func (g *Google) share(w http.ResponseWriter, r *http.Request) {

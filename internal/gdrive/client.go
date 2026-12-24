@@ -36,6 +36,8 @@ var (
 	ErrScopeDenied = errors.New("gdrive: Drive permission not granted")
 	// ErrStorageFull means the user's Google account has no space left.
 	ErrStorageFull = errors.New("gdrive: storage quota exceeded")
+	// ErrFileMissing means the file is not in the user's Drive.
+	ErrFileMissing = errors.New("gdrive: file not found")
 )
 
 // Client talks to Google on behalf of users identified by refresh tokens.
@@ -260,6 +262,8 @@ func driveError(status int, body []byte) error {
 		return ErrAccessRevoked
 	case reason == "storageQuotaExceeded":
 		return ErrStorageFull
+	case status == http.StatusNotFound:
+		return ErrFileMissing
 	}
 	return fmt.Errorf("gdrive: Drive request failed: status %d, reason %q", status, reason)
 }

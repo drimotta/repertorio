@@ -141,9 +141,9 @@ func (s *Server) handleDriveUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uploaded, err := s.drive.client.Upload(r.Context(), token, gdrive.Upload{
-		Name: form.fileName(), ContentType: form.contentType(), Size: form.size, Body: form.file,
-	})
+	uploaded, err := s.drive.client.Upload(r.Context(), token, gdrive.File{
+		Name: form.fileName(), ContentType: form.contentType(), Size: form.size,
+	}, form.file)
 	if err != nil {
 		s.writeUploadError(w, r, user.ID, conn.SealedToken, err)
 		return

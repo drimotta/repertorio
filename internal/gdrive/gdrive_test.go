@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -42,9 +43,7 @@ func connect(t *testing.T, c *gdrive.Client, g *gdrivetest.Google) string {
 }
 
 func upload(c *gdrive.Client, token, name string) (gdrive.Uploaded, error) {
-	return c.Upload(context.Background(), token, gdrive.Upload{
-		Name: name, ContentType: "audio/mpeg", Size: 5, Body: strings.NewReader("notes"),
-	})
+	return c.Upload(context.Background(), token, gdrive.File{Name: name, ContentType: "audio/mpeg", Size: 5}, strings.NewReader("notes"))
 }
 
 func TestLoadConfig(t *testing.T) {
@@ -196,11 +195,59 @@ func TestClient_UploadErrorHidesSession(t *testing.T) {
 	c, google := newClient(t)
 	token := connect(t, c, google)
 
-	_, err := c.Upload(context.Background(), token, gdrive.Upload{
-		Name: "a.mp3", ContentType: "audio/mpeg", Size: 50, Body: strings.NewReader("short"),
-	})
+	_, err := c.Upload(context.Background(), token, gdrive.File{Name: "a.mp3", ContentType: "audio/mpeg", Size: 50}, strings.NewReader("short"))
 	if err == nil || strings.Contains(err.Error(), "/session/") {
 		t.Errorf("err = %v, want a failure without the upload address", err)
+	}
+}
+
+// TestClient_DirectUpload has the browser's part done by a plain HTTP client:
+// it sends the content to the session address without any Google credentials.
+func TestClient_DirectUpload(t *testing.T) {
+	t.Parallel()
+	c, google := newClient(t)
+	token := connect(t, c, google)
+	ctx := context.Background()
+
+	session, err := c.StartUpload(ctx, token, gdrive.File{Name: "Ensaio.mp3", ContentType: "audio/mpeg", Size: 5})
+	if err != nil || session.FileID == "" || session.URL == "" {
+		t.Fatalf("StartUpload = %+v, %v", session, err)
+	}
+	if _, err := c.FinishUpload(ctx, token, session.FileID); !errors.Is(err, gdrive.ErrFileMissing) {
+		t.Errorf("finishing before the content arrived: %v, want ErrFileMissing", err)
+	}
+
+	req, _ := http.NewRequest(http.MethodPut, session.URL, strings.NewReader("notes"))
+	req.Header.Set("Origin", "https://app.example")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if got := res.Header.Get("Access-Control-Allow-Origin"); res.StatusCode != 200 || got != "https://app.example" {
+		t.Errorf("PUT = %d, allowed origin %q: the browser would be blocked", res.StatusCode, got)
+	}
+
+	got, err := c.FinishUpload(ctx, token, session.FileID)
+	if err != nil || got.FileID != session.FileID || !strings.Contains(got.URL, session.FileID) || !got.Shared {
+		t.Errorf("FinishUpload = %+v, %v", got, err)
+	}
+	files := google.Files()
+	if len(files) != 2 || files[1].Name != "Ensaio.mp3" || files[1].Parent != files[0].ID || !files[1].Shared {
+		t.Errorf("files = %+v", files)
+	}
+
+	google.RefuseSharing(true)
+	if got, err := c.FinishUpload(ctx, token, session.FileID); err != nil || got.Shared {
+		t.Errorf("sharing refused: %+v, %v, want an unshared upload", got, err)
+	}
+	google.FillStorage(true)
+	if _, err := c.StartUpload(ctx, token, gdrive.File{Name: "b", ContentType: "a/b", Size: 1}); !errors.Is(err, gdrive.ErrStorageFull) {
+		t.Errorf("full account: %v, want ErrStorageFull", err)
+	}
+	google.RevokeAll()
+	if _, err := c.FinishUpload(ctx, token, session.FileID); !errors.Is(err, gdrive.ErrAccessRevoked) {
+		t.Errorf("revoked access: %v, want ErrAccessRevoked", err)
 	}
 }
 
